@@ -35,9 +35,9 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include <windows.h>
-#include <psapi.h>
 #endif
+#include <windows.h>   // (host/posix's on Linux)
+#include <psapi.h>
 #if defined(__linux__) && defined(__GLIBC__)
 #include <malloc.h>
 #endif

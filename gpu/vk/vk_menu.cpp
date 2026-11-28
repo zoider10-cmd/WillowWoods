@@ -6446,10 +6446,16 @@ bool preview_end_asked() {
     const int64_t now = prof_now();
     if (now < next) return false;
     next = now + 250000000;   // (a look every quarter second)
+#ifdef _WIN32
     char v[8];
     return GetEnvironmentVariableA("MAKO_MQ_PREVIEW_END", v, sizeof v) > 0 && v[0] == '1';
+#else
+    const char* v = getenv("MAKO_MQ_PREVIEW_END");
+    return v && v[0] == '1';
+#endif
 }
 void back_to_launcher() {   // (Mako Launcher.exe beside the game, then the window closes as the player would close it)
+#ifdef _WIN32   // (Linux has no such launcher: the window just closes)
     char path[MAX_PATH];
     DWORD n = GetModuleFileNameA(nullptr, path, MAX_PATH);
     while (n > 0 && path[n - 1] != '\\' && path[n - 1] != '/') n--;
@@ -6465,6 +6471,7 @@ void back_to_launcher() {   // (Mako Launcher.exe beside the game, then the wind
             logf("menu: master quest preview over: back to the launcher");
         } else logf("menu: master quest preview over: the launcher could not start (%lu)", GetLastError());
     }
+#endif
     if (const HWND window = app_window()) PostMessageA(window, WM_CLOSE, 0, 0);
 }
 void draw_preview_end(ui::Ctx& c) {

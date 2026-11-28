@@ -23,7 +23,11 @@ struct Fix {
 
 inline bool read_file(const std::filesystem::path& p, std::vector<uint8_t>& out) {
     FILE* f = nullptr;
+#ifdef _WIN32
     if (_wfopen_s(&f, p.c_str(), L"rb") || !f) return false;
+#else
+    if (!(f = fopen(p.c_str(), "rb"))) return false;
+#endif
     out.clear();
     uint8_t buf[1 << 16];
     for (size_t n; (n = fread(buf, 1, sizeof buf, f)) > 0;) out.insert(out.end(), buf, buf + n);
