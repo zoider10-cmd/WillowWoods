@@ -945,13 +945,25 @@ constexpr const char* kWorldEdges[][2] = {
 /// Where Link is (OOT_LINK_X, _Z: hundredths; _YAW: thousandths of a radian; OOT_LINK_Y, his height: hundredths), from the
 /// game side ten times a second
 std::atomic<int> link_place[4] = {INT_MIN, INT_MIN, 0, INT_MIN};
-/// How many steps every area of the map is from one (kWorldEdges; a dungeon is one from the area it lies in, as the game has
-/// it: a shuffled door is not told here), 99 one not reached; steps[i] for kWorldMap[i]. False: from is not on the map
+/// How many steps every area of the map is from one (kWorldEdges; a dungeon is one from the area it is reached from,
+/// tracker_dungeon_parent), 99 one not reached; steps[i] for kWorldMap[i]. False: from is not on the map
 constexpr int kWorldAreas = sizeof kWorldMap / sizeof kWorldMap[0];
 int tracker_world_area(const char* area) {
     for (int i = 0; i < kWorldAreas; i++)
         if (!strcmp(kWorldMap[i].area, area)) return i;
     return -1;
+}
+/// The area a dungeon of the map is reached from: the one its door lies in (kWorldMap's parent), or with Dungeon entrances the
+/// one of the door it is behind, once that door is found (tracker_door_seen; the owner's logic list, item 15, 2026-11-28:
+/// "In logic now" took a moved dungeon to be beside its own door). An unfound door tells nothing: its own door's, as before.
+/// nullptr: not a dungeon
+const char* tracker_dungeon_parent(int i) {
+    for (int k = 0; k < tracker_door_count; k++)
+        if (tracker_door_seen[k] && !strcmp(tracker_door_to[k], kWorldMap[i].area)) {
+            const int door = tracker_world_area(tracker_door_from[k]);
+            if (door >= 0 && kWorldMap[door].parent) return kWorldMap[door].parent;
+        }
+    return kWorldMap[i].parent;
 }
 bool tracker_area_steps(const char* from, int steps[kWorldAreas]) {
     for (int i = 0; i < kWorldAreas; i++) steps[i] = 99;
@@ -967,7 +979,7 @@ bool tracker_area_steps(const char* from, int steps[kWorldAreas]) {
         };
         for (const auto& e : kWorldEdges) join(tracker_world_area(e[0]), tracker_world_area(e[1]));
         for (int i = 0; i < kWorldAreas; i++)
-            if (kWorldMap[i].parent) join(i, tracker_world_area(kWorldMap[i].parent));
+            if (kWorldMap[i].parent) join(i, tracker_world_area(tracker_dungeon_parent(i)));
     }
     return true;
 }
