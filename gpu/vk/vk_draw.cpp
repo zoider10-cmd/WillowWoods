@@ -456,8 +456,6 @@ std::atomic<uint64_t> pools_extra{0};   // (descriptor pools made because a reco
 std::deque<RecordingRes> res;   // (a deque: a recording thread keeps its own in place while another is added)
 thread_local RecordingRes* cur = nullptr;
 
-bool mem_guard_pool_ok();   // (vk_mem_guard.cpp, HeyListen cc778191: false when an integrated AMD GPU's memory is at its ceiling)
-void mem_guard_draw_left_out();
 VkDescriptorPool make_pool(bool force = false) {
     // (each recording's pool: 8192 sets of up to 32768 descriptors a type, for the programs with more descriptors than the push limit,
     // 24 or 48 pools at once, and the driver may keep host memory for all of that. A pool that runs out is followed by another of the same

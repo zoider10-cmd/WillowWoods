@@ -505,6 +505,10 @@ uint64_t test_vram_bytes(uint64_t heap);
 /// vram_usage asked of the driver now (VMA asks again for a new frame index), for the status line; false when the driver
 /// gives no budget (VK_EXT_memory_budget): used is then the game's own allocations
 bool vram_usage_now(uint64_t* used, uint64_t* budget);
+/// (vk_mem_guard.cpp, HeyListen cc778191) RX_VK_MEM_GUARD: false when an integrated AMD GPU's memory is at its ceiling (make_pool
+/// makes none then); a draw left out for want of that pool is counted
+bool mem_guard_pool_ok();
+void mem_guard_draw_left_out();
 void vma_log_heaps();
 void vma_log_image_blocks();   // (the image pools' blocks: what they hold, and their free ranges)
 PFN_vkGetInstanceProcAddr instance_proc();   // vk_main.cpp
