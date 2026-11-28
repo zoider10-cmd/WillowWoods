@@ -456,7 +456,9 @@ std::atomic<uint64_t> pools_extra{0};   // (descriptor pools made because a reco
 std::deque<RecordingRes> res;   // (a deque: a recording thread keeps its own in place while another is added)
 thread_local RecordingRes* cur = nullptr;
 
-VkDescriptorPool make_pool() {
+bool mem_guard_pool_ok();   // (vk_mem_guard.cpp, HeyListen cc778191: false when an integrated AMD GPU's memory is at its ceiling)
+void mem_guard_draw_left_out();
+VkDescriptorPool make_pool(bool force = false) {
     // (each recording's pool: 8192 sets of up to 32768 descriptors a type, for the programs with more descriptors than the push limit,
     // 24 or 48 pools at once, and the driver may keep host memory for all of that. A pool that runs out is followed by another of the same
     // size (cur->extra), so a smaller one is safe, and costs a pool made and destroyed per recording in a scene that needs more: the
@@ -471,6 +473,10 @@ VkDescriptorPool make_pool() {
     ci.maxSets = 8192 / div;
     ci.poolSizeCount = (uint32_t)std::size(sizes);
     ci.pPoolSizes = sizes;
+    // (HeyListen cc778191, 51a2fd34) RX_VK_MEM_GUARD: AMD's Windows driver for an integrated GPU aborts the game inside
+    // vkCreateDescriptorPool when the memory the GPU reaches is full, so then none is asked and the caller's draw is left out.
+    // A recording's own pool (force) is always made
+    if (!force && !mem_guard_pool_ok()) return VK_NULL_HANDLE;
     VkDescriptorPool p = VK_NULL_HANDLE;
     return vkCreateDescriptorPool(dev.device, &ci, nullptr, &p) == VK_SUCCESS ? p : VK_NULL_HANDLE;
 }
@@ -5032,7 +5038,10 @@ bool bind_descriptors(VkCommandBuffer cmd, VkPipelineBindPoint bp, const Program
     VkDescriptorSet set = VK_NULL_HANDLE;
     if (vkAllocateDescriptorSets(dev.device, &ai, &set) != VK_SUCCESS) {
         const VkDescriptorPool pool = make_pool();
-        if (!pool) return false;
+        if (!pool) {   // (the draw left out, as when the set is refused below; the memory guard counts it)
+            mem_guard_draw_left_out();
+            return false;
+        }
         ai.descriptorPool = pool;
         if (vkAllocateDescriptorSets(dev.device, &ai, &set) != VK_SUCCESS) {
             vkDestroyDescriptorPool(dev.device, pool, nullptr);
@@ -6232,7 +6241,7 @@ void draw_begin_recording(int slot, VkCommandBuffer cmd, uint64_t value) {
     if ((size_t)slot >= res.size()) res.resize((size_t)slot + 1);
     RecordingRes& r = res[slot];
     if (!r.pool) {
-        r.pool = make_pool();
+        r.pool = make_pool(true);   // (a slot has a pool of its own always: the memory guard keeps the extra ones back)
     } else {
         {
             rec::OwnSlot own;   // (RX_VK_RECORDER_OWN: the slot's own pools, vk_recorder.h; begin_recording's slot_begin)

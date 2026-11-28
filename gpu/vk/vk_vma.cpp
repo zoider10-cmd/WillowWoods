@@ -653,6 +653,8 @@ bool vram_usage_now(uint64_t* used, uint64_t* budget) {
     vmaSetCurrentFrameIndex(vma, ++budget_frame);
     return vram_usage(used, budget) && dev.memory_budget;
 }
+/// (HeyListen cc778191) the allocator is made: the memory guard (vk_mem_guard.cpp) reads the heaps only then
+bool vma_up() { return vma != VK_NULL_HANDLE; }
 bool system_heap_usage(uint64_t* used, uint64_t* budget) {
     vmaSetCurrentFrameIndex(vma, ++budget_frame);
     VmaBudget b[VK_MAX_MEMORY_HEAPS]{};
