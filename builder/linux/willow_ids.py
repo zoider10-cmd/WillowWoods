@@ -12,15 +12,15 @@ SEED_MAX = 0x7fffffff
 # (an ID's forms, the shortest first: its bits, the settings it holds, its version)
 FORMS = ((75, 16, 1), (100, 28, 2), (125, 41, 3), (150, 53, 4), (175, 66, 5))
 LENGTHS = "15, 20, 25, 30 or 35 characters"
-_table = None
+_rows = None
 
 
 class BadID(ValueError):
     pass
 
 
-def read_table(text):
-    """[(key, label, [choices])] of OOT_RANDO_SETTINGS, in its order (a setting's place is its place in an ID)"""
+def read_rows(text):
+    """[(key, label, what it does, [choices])] of OOT_RANDO_SETTINGS, in its order (a setting's place is its place in an ID)"""
     start = text.index("#define OOT_RANDO_SETTINGS(X)")
     lines = []
     for line in text[start:].split("\n"):   # (the macro: its first line and each one after a line that ends in \\)
@@ -44,20 +44,30 @@ def read_table(text):
         elif t == ")":
             depth -= 1
             if not depth:
-                _name, label, key, _help = args[:4]
-                rows.append((key, label, args[4:]))
+                _name, label, key, about = args[:4]
+                rows.append((key, label, about, args[4:]))
                 args = None
-    if not rows or any(not re.fullmatch(r"rando_\w+", k) or not 2 <= len(c) <= 4 or not all(c) for k, _, c in rows):
+    if not rows or any(not re.fullmatch(r"rando_\w+", k) or not 2 <= len(c) <= 4 or not all(c) for k, _, _, c in rows):
         raise ValueError("the settings' table in oot_rando.h could not be read")
     return rows
 
 
-def table():
-    global _table
-    if _table is None:
+def all_rows():
+    global _rows
+    if _rows is None:
         with open(HEADER, encoding="utf-8") as f:
-            _table = read_table(f.read())
-    return _table
+            _rows = read_rows(f.read())
+    return _rows
+
+
+def table():
+    """[(key, label, [choices])]"""
+    return [(key, label, choices) for key, label, _, choices in all_rows()]
+
+
+def helps():
+    """{key: what the setting does}"""
+    return {key: about for key, _, about, _ in all_rows()}
 
 
 def _sum(bits):

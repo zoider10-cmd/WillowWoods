@@ -114,6 +114,84 @@ class WillowPlay(unittest.TestCase):
         self.put("hookshot_options.ini", "rando_on=1\nrando_seed=5\nrando_chests=3\nrando_hints=0\nrando_frogs=0\n")
         self.assertFalse(self.wp.seed_differs(str(self.game), "Save 3"))
 
+    # ---- a run's items never move ----
+    def run_on_a_seed(self):
+        """Save 3 on a seed with a spoiler, then a setting that moves no item changed"""
+        self.put("mods/rando-seed/spoiler.txt", "Chest -> Bow\n\nthe Gossip Stones' hints (what)\n  a hint\n")
+        self.put("mods/rando-seed/entrances.txt", "Forest Fire\n")
+        self.put("mods/rando-seed/checks.txt", "the list")
+        self.wp.seed_keep(str(self.game), "Save 3")
+        self.put("hookshot_options.ini", self.read("hookshot_options.ini").replace("rando_hints=1", "rando_hints=0"))
+
+    def writes(self, *spoilers):
+        """a seed tool that writes these, one a run: (spoiler, entrances). What it found there is kept in self.found"""
+        left, self.found = list(spoilers), []
+
+        def ran(game, script, mod, on, log):
+            if script == "rando_seed.py":
+                self.found.append(((self.game / "mods/rando-seed/checks.txt").exists(), self.read("mods/rando-seed/spoiler.txt")))
+                spoiler, doors = left.pop(0)
+                self.put("mods/rando-seed/spoiler.txt", spoiler)
+                self.put("mods/rando-seed/entrances.txt", doors)
+                self.put("mods/rando-seed/checks.txt", "a new list")
+                self.put("mods/rando-seed/only_new.txt", "new")
+        return ran
+
+    def test_a_seed_written_again_in_place_is_kept(self):
+        self.run_on_a_seed()
+        self.assertTrue(self.prepare(self.ask(), self.writes(("Chest -> Bow\r\n", "Forest Fire\r\n"))))
+        self.assertIn("rando_hints=0", self.read("user/save_slots/seeds/Save 3.txt"))
+        self.assertTrue((self.game / "user/save_slots/seeds/Save 3/only_new.txt").exists())
+
+    def test_one_that_moved_is_written_once_more_from_the_kept_seed_without_the_list(self):
+        for moved in (("Chest -> Hammer\n", "Forest Fire\n"), ("Chest -> Bow\n", "Forest Water\n")):
+            with self.subTest(moved=moved):
+                self.put("hookshot_options.ini", "rando_on=1\nrando_seed=5\nrando_chests=3\nrando_hints=1\n")
+                self.run_on_a_seed()
+                self.assertTrue(self.prepare(self.ask(), self.writes(moved, ("Chest -> Bow\n", "Forest Fire\n"))))
+                self.assertEqual([True, False], [there for there, _ in self.found])
+                self.assertIn("Chest -> Bow", self.found[1][1], "from the kept seed, not the one that moved")
+                self.assertIn("rando_hints=0", self.read("user/save_slots/seeds/Save 3.txt"))
+
+    def test_one_that_still_moves_is_never_kept(self):
+        for answer, started in (("yes", True), ("no", False), (None, False)):
+            with self.subTest(answer=answer):
+                self.put("hookshot_options.ini", "rando_on=1\nrando_seed=5\nrando_chests=3\nrando_hints=1\n")
+                self.run_on_a_seed()
+                kept = {k: v for k, v in self.tree().items() if k.startswith("user/")}
+                files = {k: v for k, v in self.tree().items() if k.startswith("mods/")}
+                moved = ("Chest -> Hammer\n", "Forest Fire\n")
+                self.assertEqual(started, self.prepare(self.ask(answer), self.writes(moved, moved)))
+                self.assertEqual(kept, {k: v for k, v in self.tree().items() if k.startswith("user/")})
+                self.assertEqual(files, {k: v for k, v in self.tree().items() if k.startswith("mods/")})
+                self.assertIn("rando_hints=1", self.read("hookshot_options.ini"))
+
+    def test_a_tool_that_fails_half_way_leaves_the_run_its_own_seed(self):
+        self.run_on_a_seed()
+        files = {k: v for k, v in self.tree().items() if k.startswith("mods/")}
+
+        def half(game, script, mod, on, log):
+            self.put("mods/rando-seed/spoiler.txt", "half")
+            return "it stopped"
+        self.assertFalse(self.prepare(self.ask("no"), half))
+        self.assertEqual(files, {k: v for k, v in self.tree().items() if k.startswith("mods/")})
+
+    def test_the_hints_alone_may_change(self):
+        self.run_on_a_seed()
+        for spoiler in ("Chest -> Bow\n\nthe Gossip Stones' hints (what)\n  another\n", "Chest -> Bow\n"):
+            self.put("mods/rando-seed/spoiler.txt", spoiler)
+            self.assertEqual(self.wp.placement(str(self.game / "user/save_slots/seeds/Save 3")),
+                             self.wp.placement(str(self.game / "mods/rando-seed")))
+
+    def test_the_new_settings_chosen_are_not_held_to_the_old_seed(self):
+        self.run_on_a_seed()
+        self.put("hookshot_options.ini", "rando_on=1\nrando_seed=9\nrando_chests=3\n")
+        self.assertTrue(self.prepare(self.ask("new"), self.writes(("Chest -> Hammer\n", "Forest Water\n"))))
+        self.assertIn("Hammer", self.read("user/save_slots/seeds/Save 3/spoiler.txt"))
+
+    def test_the_hints_part_is_named_as_the_seed_tool_names_it(self):
+        self.assertIn('spoiler += ["", "' + self.wp.HINTS, (ROOT / "tools/rando/rando_seed.py").read_text(encoding="utf-8"))
+
     def test_an_empty_save_is_not_asked_about(self):
         self.another_seed()
         (self.game / "user/save_rando/acc/progress.sav").unlink()

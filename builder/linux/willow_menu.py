@@ -1,17 +1,19 @@
-"""Willow Woods' menu on Linux: Play, Choose save, New seed, Paste seed ID and the save's seed ID, asked with kdialog or
-zenity. Play itself is willow_play.py's.
+"""Willow Woods' menu on Linux: Play, Choose save, New seed, Settings, Paste seed ID and the save's seed ID, asked with
+kdialog or zenity; the settings have a window, willow_settings.py. Play itself is willow_play.py's.
 
     python3 -I builder/linux/willow_menu.py <game folder>
 
 A new seed, pasted or not, always goes to an empty save: no save with progress is started over or written to (the Windows
-launcher can start one over; this has no such choice). It is made of the settings there are now, or the ID's: the
-Windows launcher's Randomizer page has no Linux version yet.
+launcher can start one over; this has no such choice). It is made of the settings there are now, the window's or the
+ID's. For the save played, only settings that move no item can be changed: apply_settings() refuses any other, whatever
+the window answers.
 
 The saves are the Windows launcher's, in the same files (Launcher.cs SaveSlots): the save played is in user/save_rando, the
 others wait in user/save_slots/save_rando/<name>, with <name>.collected.txt (the Tracker's record), and each has its seed
 in user/save_slots/seeds. switch() changes all of it or none: every step has its undo, and willow_play.py's SWITCHING file is
 there meanwhile. If it is still there at the next start (the power went, or an undo failed), nothing is changed or started.
 """
+import json
 import os
 import random
 import re
@@ -21,9 +23,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import willow_ids as ids  # noqa: E402  (same folder; python -I leaves it off the path)
+import willow_layout as layout  # noqa: E402
 import willow_play as play  # noqa: E402
 
 DEFAULTS = 10
+SYSTEM_PYTHON = "/usr/bin/python3"   # (the one with PyGObject: the build's own has no window toolkit)
 
 
 class SaveError(Exception):
@@ -276,12 +280,14 @@ def seed_of(game, name):
     return play.read_lines(play.seed_kept(game, name)[0]) if kept(game, name) else play.seed_lines(game)
 
 
-def new_lines(game, seed, picks=None):
+def new_lines(game, seed, picks=None, start=None):
     """a new seed's lines: the settings there are now with that number; picks (a seed ID's): its settings in their place.
-    What no ID holds (the starting items) stays as it is, as on Windows; a rando_import line goes: it would undo the rest"""
-    drop = {"rando_seed", "rando_import"} | set(picks or ())
+    What no ID holds (the starting items) stays as it is, as on Windows, unless start (their codes) is given; a rando_import
+    line goes: it would undo the rest"""
+    drop = {"rando_seed", "rando_import"} | set(picks or ()) | ({"rando_start_items"} if start is not None else set())
     lines = [line for line in play.seed_lines(game) if line.partition("=")[0].strip() not in drop]
-    return lines + ["%s=%d" % pick for pick in (picks or {}).items()] + ["rando_seed=%d" % seed]
+    return lines + ["%s=%d" % pick for pick in (picks or {}).items()] + \
+        (["rando_start_items=" + ",".join(start)] if start else []) + ["rando_seed=%d" % seed]
 
 
 def new_save(game, name, lines, tool=play.run_tool):
@@ -349,12 +355,13 @@ def choose_save(game, ask):
     switch(game, name)
 
 
-def make_new(game, ask, seed, picks, tool):
+def make_new(game, ask, seed, picks, tool, start=None):
     """whether the new save is ready to be played"""
     current, _, _ = saves(game)
-    name, lines = free_save(game), new_lines(game, seed, picks)
-    about = "the seed ID's settings" if picks else "the randomizer settings there are now"
-    if any(line.startswith("rando_start_items=") and line.partition("=")[2].strip() for line in lines):
+    name, lines = free_save(game), new_lines(game, seed, picks, start)
+    about = "the settings you chose" if start is not None else "the seed ID's settings" if picks else \
+        "the randomizer settings there are now"
+    if start is None and any(line.startswith("rando_start_items=") and line.partition("=")[2].strip() for line in lines):
         about += " (and the starting items there are now, which a seed ID does not hold)"
     here = "\"%s\" is kept as it is, with its progress and its seed." % current if not is_empty(game, current, current) \
         else "\"%s\", played now, has no progress." % current
@@ -370,7 +377,70 @@ def make_new(game, ask, seed, picks, tool):
     return problem is None
 
 
-def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool):
+def settings_now(game):
+    """({every setting: its value}, [the starting items' codes]) of the options file; one out of its range is 0, as the
+    seed's ID has it"""
+    v = play.values(play.seed_lines(game))
+    now = {key: number(v.get(key, "0")) for key, _, c in ids.table()}
+    return {key: now[key] if now[key] < len(c) else 0 for key, _, c in ids.table()}, \
+        layout.start_codes(v.get("rando_start_items", ""))
+
+
+def apply_settings(game, values, start):
+    """the options file given these settings, for the save played. Only ones that move no item: SaveError for any other"""
+    before, start_before = settings_now(game)
+    different = layout.changed(before, values)
+    free = play.no_item_keys(before, values, play.values(seed_of(game, saves(game)[0])))
+    if start != start_before or any(key not in free for key in different):
+        raise SaveError("Some of those changes move items, so they need a new seed. Nothing was changed.")
+    lines = play.read_lines(play.options_file(game))
+    for key in different:
+        line = "%s=%d" % (key, values[key])
+        at = [i for i, old in enumerate(lines) if old.partition("=")[0].strip() == key]
+        if at:
+            lines[at[0]] = line
+            lines = [old for i, old in enumerate(lines) if i not in at[1:]]
+        else:
+            after = [i for i, old in enumerate(lines) if play.seed_line(old)]
+            lines.insert(after[-1] + 1 if after else len(lines), line)
+    if different:
+        play.write_lines(play.options_file(game), lines)
+
+
+def settings_window(state, run=subprocess.run):
+    """the window's answer, None when it was cancelled; SaveError when it could not be shown"""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON") and k != "LD_LIBRARY_PATH"}
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "willow_settings.py")
+    try:
+        done = run([SYSTEM_PYTHON, "-I", script], input=json.dumps(state) + "\n", stdout=subprocess.PIPE,
+                   stderr=subprocess.PIPE, text=True, env=env)
+    except OSError as e:
+        raise SaveError("The settings window could not be opened, so nothing was changed:\n\n%s" % e) from e
+    print(done.stderr, end="", file=sys.stderr)
+    if done.returncode:
+        raise SaveError("The settings window stopped, so nothing was changed. It needs GTK 4, libadwaita and PyGObject.\n\n"
+                        + done.stderr.strip()[-600:])
+    said = done.stdout.strip().splitlines()
+    return json.loads(said[-1]) if said else None
+
+
+def settings(game, ask, window, tool):
+    """whether a new save was made of the settings, ready to be played"""
+    values, start = settings_now(game)
+    current = saves(game)[0]
+    free = play.no_item_keys(values, play.values(seed_of(game, current)))
+    answer = window({"values": values, "start": start, "save": current, "free": free_save(game), "fixed": sorted(free),
+                     "locked": sorted(play.NO_ITEM_KEYS - free)})
+    if answer is None:
+        return False
+    action, values, start = layout.checked(answer)
+    if action == "apply":
+        apply_settings(game, values, start)
+        return False
+    return make_new(game, ask, random.SystemRandom().randint(1, ids.SEED_MAX - 1), values, tool, start)
+
+
+def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settings_window):
     """True: play the save there is now"""
     while True:
         try:
@@ -378,7 +448,8 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool):
             on = play.rando_on(game)
             about = ("Save: \"%s\"%s" % (current, "   (empty: a new game)" if is_empty(game, current, current) else "")) if on \
                 else "The randomizer is off: Play starts the normal game. New seed turns it on."
-            picked = ask(play.NAME, about, [("play", "Play"), ("save", "Choose save"), ("new", "New seed"),
+            picked = ask(play.NAME, about, [("play", "Play"), ("save", "Choose save"), ("new", "New seed (with the settings there are now)"),
+                                            ("settings", "Randomizer settings"),
                                             ("paste", "Paste seed ID"), ("id", "Show this save's seed ID")])
             if picked is None:
                 return False
@@ -388,6 +459,9 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool):
                 choose_save(game, ask)
             elif picked == "new":
                 if make_new(game, ask, random.SystemRandom().randint(1, ids.SEED_MAX - 1), None, tool):
+                    return True
+            elif picked == "settings":
+                if settings(game, ask, window, tool):
                     return True
             elif picked == "paste":
                 pasted = text("Paste seed ID", "Paste the seed ID here (Ctrl+V). It goes to a new, empty save.")

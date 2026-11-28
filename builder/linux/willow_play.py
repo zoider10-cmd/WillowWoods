@@ -8,7 +8,9 @@ In order, as the launcher does (StartGame, RunRandomizer, RunCosmetics, SaveSlot
   1. A randomizer save with progress, last played on another seed (SaveSlots.SeedDiffers): asked which to play on, its own
      seed (offered first) or the settings now. No answer, or no way to ask: nothing is changed and the game is not started.
   2. rando/rando_seed.py --if-changed, with the randomizer on. What it said is kept in rando/last_run.txt. If it fails: asked
-     whether to start the game anyway.
+     whether to start the game anyway. Where a save with progress keeps its seed (all but "the settings now" in 1), the
+     seed written again must have every item, door and boss where the kept one has them, or the kept one is put back with
+     its settings (update_seed: the Windows launcher has no such check).
   3. The seed is kept as that save's (user/save_slots/seeds), in the same files as on Windows. Not when step 2 failed: the
      seed there may then not be the one the settings say.
   4. rando/rando_cosmetics.py --if-changed (rando/last_cosmetics.txt).
@@ -37,6 +39,12 @@ NO_ITEM_KEYS = frozenset((
     "rando_epona_song", "rando_castle_guards", "rando_free_scarecrow", "rando_any_fish", "rando_skull_kid_fast",
     "rando_skip_tower", "rando_archery_wins", "rando_fast_push", "rando_soil_bottle", "rando_gerudo_guards",
     "rando_house_hints", "rando_fast_crawl"))
+# (two of those do move items where doors or bosses are shuffled, which the Windows launcher does not know: the seed tool
+#  reads them to choose what is behind each door (rando_seed.py: a.ageless & 2 and & 4 at entrance_mixed, child_pool and the
+#  boss shuffle). Seen 2026-11-28 with all three on: Either age's items changed alone, 813 of the spoiler's 1,052 lines
+#  changed; none did for any other of NO_ITEM_KEYS but the hints' own)
+DOOR_KEYS = ("rando_entrances", "rando_entrances_mix", "rando_boss_shuffle")
+DOORS_READ = frozenset(("rando_ageless_items", "rando_ageless_tunics"))
 BAD_NAME_CHARS = frozenset('"<>|:*?\\/')   # (Windows' own: the names are shared with its launcher's files)
 
 
@@ -174,12 +182,23 @@ def values(lines):
     return found
 
 
+def no_item_keys(*settings):
+    """the settings that move no item, with each of these settings ({key: its value}: a seed's, and what it would become)"""
+    doors = any(str(v.get(key, "0")) != "0" for v in settings for key in DOOR_KEYS)
+    if not doors:
+        return NO_ITEM_KEYS
+    # (Either age's swords move none, but an old file's 2 there is the items too)
+    old = any(str(v.get("rando_ageless", "0")) == "2" for v in settings)
+    return NO_ITEM_KEYS - DOORS_READ - ({"rando_ageless"} if old else set())
+
+
 def seed_changes(game, name):
     """what differs between the save's seed and the settings now, [(key, was, now)]; settings that move no item left out.
     A line one side leaves out is 0, as the seed tool reads it"""
     was, now = values(read_lines(seed_kept(game, name)[0])), values(seed_lines(game))
+    free = no_item_keys(was, now)
     return [(key, was.get(key, "0"), now.get(key, "0")) for key in sorted(set(was) | set(now))
-            if key not in NO_ITEM_KEYS and was.get(key, "0") != now.get(key, "0")]
+            if key not in free and was.get(key, "0") != now.get(key, "0")]
 
 
 def seed_differs(game, name):
@@ -215,6 +234,46 @@ def say_change(key, was, now):
     except (OSError, ValueError):
         label, before, after = key, was, now
     return "- %s: %s -> %s" % (label, before, after)
+
+
+HINTS = "the Gossip Stones' hints"   # (the spoiler's last part: hints move no item)
+
+
+def placement(files):
+    """where a seed's items, doors and bosses are: its spoiler but the hints, and its doors' files. None with no spoiler"""
+    spoiler = read_lines(os.path.join(files, "spoiler.txt"))
+    if not spoiler:
+        return None
+    end = next((i for i, line in enumerate(spoiler) if line.startswith(HINTS)), len(spoiler))
+    while end and not spoiler[end - 1].strip():
+        end -= 1
+    return [spoiler[:end]] + [read_lines(os.path.join(files, name)) for name in ("entrances.txt", "boss_doors.txt")]
+
+
+def update_seed(game, name, tool):
+    """(what went wrong with the seed tool or None, whether the save's own seed was put back): its seed written again by the
+    tool, kept only with everything where it was. Why it can move: a check rules' line names its check, which a first
+    seed's writing finds only at its second go (rando_seed.py, USER_AGAIN), and --if-changed ends that go at once. So a
+    seed made at Play has none of those rules, and its next writing, for any setting, finds them by the checks.txt
+    there is, and places everything anew (seen 2026-11-28: 778 of 1,051 spoiler lines). Written again without that list it
+    came out as it was; that too is compared, not trusted"""
+    files, mod = seed_kept(game, name)[1], seed_mod(game)
+    want = placement(files)
+    if want is None:   # (nothing to compare with: as on Windows)
+        return tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt"), False
+    problem = None
+    for without_list in (False, True):
+        if without_list:
+            replace_tree(files, mod, stage(game))
+            if os.path.isfile(os.path.join(mod, "checks.txt")):
+                os.remove(os.path.join(mod, "checks.txt"))
+        problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
+        if problem is not None:
+            break
+        if placement(mod) == want:
+            return None, False
+    seed_in(game, name)
+    return problem, True
 
 
 # ---- questions ----
@@ -297,15 +356,26 @@ def anyway(title, problem, ask):
 def prepare(game, ask=choose, tool=run_tool):
     """the seed and the colours, as Play makes them. False: the game is not to be started"""
     if rando_on(game):
-        name = current_save(game)
-        if not save_is_empty(game) and seed_differs(game, name):
+        name, own = current_save(game), not save_is_empty(game)
+        if own and seed_differs(game, name):
             answer = ask_seed(name, seed_changes(game, name), ask)
             if answer == "own":
                 seed_in(game, name)
             elif answer != "new":
                 return False
-        problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
-        if problem is None:
+            own = answer == "own"
+        if own:
+            problem, put_back = update_seed(game, name, tool)
+        else:
+            problem, put_back = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt"), False
+        if problem is None and put_back:
+            if ask("Your items would have moved",
+                   "Making the seed of \"%s\" again would have moved its items, so it was not kept. The save's own seed and "
+                   "settings were put back, as they were when you last played it. Any randomizer setting changed since is "
+                   "undone." % name,
+                   [("yes", "Play with the save's own seed and settings"), ("no", "Don't start the game")]) != "yes":
+                return False
+        elif problem is None:
             seed_keep(game, name)
         elif not anyway("The randomizer seed could not be made", problem, ask):
             return False
