@@ -1912,6 +1912,25 @@ def patch_ring_post(source):
     return source, made
 
 
+# (Reborn f0c72c3, Longshot 251b55c4) The box manager's acquire (f_831eaa90): right after its virtual callback, a reused box
+# light starts from the constructor's neutral parameters (host/oot_box_light.c: Ganon's Tower's dark squares on the floor)
+BOX_LIGHT_OLD = "{ uint64_t _t = c->x[8]; c->x[30] = 0x831eab10ULL; A64_ICALL(c, _t); }\n"
+BOX_LIGHT_NEW = (BOX_LIGHT_OLD + "    hos_oot_box_light_acquired(c);   /* (nx2/oot_patches.py: host/oot_box_light.c) */\n")
+BOX_LIGHT_DECL = "void hos_oot_box_light_acquired(Ctx *c);\n"
+
+
+def patch_box_light(s):
+    """(text, 1 when made now or found made)"""
+    if BOX_LIGHT_NEW in s:
+        return s, 1
+    if s.count(BOX_LIGHT_OLD) != 1 or s.count('#include "a64.h"\n') != 1:
+        return s, 0
+    s = s.replace(BOX_LIGHT_OLD, BOX_LIGHT_NEW, 1)
+    if BOX_LIGHT_DECL not in s:
+        s = s.replace('#include "a64.h"\n', '#include "a64.h"\n' + BOX_LIGHT_DECL, 1)
+    return s, 1
+
+
 def patch_file(s, name, protect_hearts=False):
     """One lifted file's patches (apply(), and nx2/chunks.py edit_c, a process per file): (its text, the places counted in it, the
     lines to print). The counts add up over the files; report() decides from the sums"""
@@ -2245,6 +2264,11 @@ def patch_file(s, name, protect_hearts=False):
     if cue != out:
         lines.append("oot_patches: the song playbacks' note flag once a note above 60 fps in " + name)
     out = cue
+    box, found = patch_box_light(out) if protect_hearts else (out, 0)
+    counts["box light"] += found
+    if box != out:
+        lines.append("oot_patches: the box lights' reset at reuse in " + name)
+    out = box
     return out, counts, lines
 
 
@@ -2339,6 +2363,8 @@ def report(paths, counts, protect_hearts=False):
         print("oot_patches: WARNING: the cloth's time was found %d times, not once" % total["cloth time"])
     if total["cloth solve"] != 1:   # (without it, above 60 fps with HOS_FPS_CLOTH_60=1 the cloth is still solved every frame)
         print("oot_patches: WARNING: the cloth's solve job was found %d times, not once" % total["cloth solve"])
+    if protect_hearts and total["box light"] < 1:
+        print("oot_patches: WARNING: the box manager's acquire was not found: reused box lights keep their old dimming")
     if total["song note flag"] != len(SONG_CUE_SITES):   # (without them, above 60 fps a song's notes come in twos and threes)
         print("oot_patches: WARNING: the song playbacks' note flag was found at %d of %d places" % (total["song note flag"],
                                                                                                  len(SONG_CUE_SITES)))

@@ -136,6 +136,7 @@ SW(HOS_NVN_WATCH_DRAW_THREAD, diag, string, "every thread", "Narrows HOS_NVN_WAT
 SW(HOS_NVN_WATCH_RT, diag, string, "off", "Logs who sets the render target at that guest address (hex), as guest call chains.")
 SW(HOS_NVN_WATCH_TEX, diag, string, "off", "Logs who binds that texture handle (hex), as guest call chains, each once.")
 SW(HOS_OCB_NORMAL, kill, bool, "OoT's OptimizeChange background thread runs at lowered host priority", "=1 leaves the OptimizeChange thread at normal priority, as before.")
+SW(HOS_OOT_BOX_LIGHT_RESET, kill, bool, "on: a reused box light starts with the constructor's parameters (Ganon's Tower's dark floor squares; Reborn f0c72c3)", "=0 leaves a reused box light as it was, as before.")
 SW(HOS_OOT_CHEATS, player, bool, "the Debug tab's tools row (off)", "=1 turns the Debug tab's tools (flight, free camera, teleport, inventory) on whatever the menu's row says.")
 SW(HOS_OOT_FIRST_NIGHT_FIX, attempt, bool, "off: a save's first-adult-night time lock is left as it is", "=1 clears the first adult night's time lock (HrlField_isFirstNightTime_Adult) in any map but Hyrule Field, no event playing.")
 SW(HOS_OOT_PROTECT_HEARTS, attempt, bool, "off", "=1 turns heart protection on at start (the host's own, and the menu's when HOS_OOT_CHEATS=1).")
