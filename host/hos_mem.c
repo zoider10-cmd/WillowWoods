@@ -183,11 +183,39 @@ int hos_regions(uint64_t (*out)[2], int cap) {
     return n;
 }
 
+static int64_t pages_count_locked(uint64_t a, uint64_t n, int map);
+static void pages_report_locked(void);
+static uint64_t mapped_bytes;
+static uint64_t region_unmapped_bytes;   /* (the pages of freed regions the game had not freed first: counted out) */
+static int region_free_keeps_count(void) {
+    static int keep = -1;
+    if (keep < 0) keep = env_on("HOS_REGION_FREE_KEEPS_COUNT");
+    return keep;
+}
+/* (LOCK held; HeyListen 5a1889b8, after Longshot da1c3f524) a freed region's pages still counted as mapped, counted out.
+   The bytes counted out */
+static uint64_t region_count_out_locked(uint64_t addr, uint64_t size) {
+    const int64_t out = pages_count_locked(addr, size, 0);
+    if (out <= 0) return 0;
+    mapped_bytes -= (uint64_t)out, region_unmapped_bytes += (uint64_t)out;
+    static uint64_t told_step;
+    if (region_unmapped_bytes >> 28 != told_step) {   /* (a line each 256 MB) */
+        told_step = region_unmapped_bytes >> 28;
+        hos_log("mem: %llu MB of mapped pages counted out with their freed regions so far", (unsigned long long)(region_unmapped_bytes >> 20));
+    }
+    pages_report_locked();
+    return (uint64_t)out;
+}
+
 void hos_region_free(uint64_t addr) {
     uint64_t freed = 0, freed_size = 0;
     LOCK();
     for (int i = 0; i < nregions; i++) {
         if (regions[i].addr == addr) {
+            /* (HeyListen 5a1889b8) the game often frees a region without freeing its pages first: those pages are gone, and
+               still counting them would tell the game, with the used memory report on (HOS_MEMINFO_NEW=1), that memory it no
+               longer holds is in use. HOS_REGION_FREE_KEEPS_COUNT=1: kept, as before */
+            if (!region_free_keeps_count()) region_count_out_locked(regions[i].addr, regions[i].size);
             pages_mark_used_locked(regions[i].addr, regions[i].size);
             freed = regions[i].addr;
             freed_size = regions[i].size;
@@ -310,7 +338,7 @@ HLE(_ZN2nn2os17FreeAddressRegionEm) {
 #define PAGES_LEAF_SHIFT 30   /* (a GB of the window: 2^18 pages, 4096 words of bits) */
 #define PAGES_LEAF_PAGES (1ULL << (PAGES_LEAF_SHIFT - 12))
 static uint64_t *mapped_bits[(HOS_GUEST_SPACE + (1ULL << PAGES_LEAF_SHIFT) - 1) >> PAGES_LEAF_SHIFT];
-static uint64_t mapped_bytes, mapped_peak, mapped_logged;
+static uint64_t mapped_peak, mapped_logged;   /* (mapped_bytes: above hos_region_free) */
 /* map 1: marked mapped, 0: marked free, 2: nothing changed. The bytes that change (or would, for 2: those not mapped yet) */
 static int64_t pages_count_locked(uint64_t a, uint64_t n, int map) {
     int64_t changed = 0;
