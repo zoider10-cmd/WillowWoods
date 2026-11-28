@@ -1431,7 +1431,7 @@ static const OotBossRoom oot_boss_rooms[] = {
     {"FireTemple", "CA", {-64.5f, 102.5f, 0.0f}, "SageOfFire_BossAppear", 0xde8666fau},                /* Volvagia */
     {"WaterTemple", "CA", {-4.5f, 131.4f, -75.3f}, "Demo_SageOfWater_BossAppears", 0x3be817e9u},              /* Morpha */
     {"ShadowTemple", "CA", {-138.3f, -11.5f, 22.0f}, "ShadowTemple_BossAppear"},            /* Bongo Bongo */
-    {"SpiritTemple", "CA", {0.0f, 135.0f, -121.3f}, "SageOfSpirit_BossStart"},             /* Twinrova */
+    {"SpiritTemple", "CA", {0.0f, 135.0f, -121.3f}, "SageOfSpirit_BossStart", 0x5ef2693au},   /* Twinrova (the temple's entry scene marked played, as Boss shuffle's way there does: rando_seed.py BOSS_ROOMS) */
     {"InsideGanonCastle", "CA", {0.0f, 171.1f, -11.3f}, "Common_Dungeon_OpenDoorChainLock_UnlockGanonBossRoomMoveTo0"},
                                                                  /* Ganondorf: his door's unlock, which calls Defeat_Ganon's
                                                                     BossAppear_1 (his entrance scene alone left the room empty) */

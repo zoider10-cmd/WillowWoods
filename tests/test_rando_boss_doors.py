@@ -69,7 +69,7 @@ def requests(data):
 
 
 DEKU, DC, FOREST, FIRE, WATER, SHADOW = "InsideTheDekuTree", "DodongoCavern", "ForestTemple", "FireTemple", "WaterTemple", "ShadowTemple"
-check(list(S.BOSS_ROOMS) == [DEKU, DC, FOREST, FIRE, WATER, SHADOW], "the bosses with a room to lead to: %r" % list(S.BOSS_ROOMS))
+check(list(S.BOSS_ROOMS) == [DEKU, DC, FOREST, FIRE, WATER, SHADOW, "SpiritTemple"], "the bosses with a room to lead to (Twinrova from BOSS_MIX_FROM): %r" % list(S.BOSS_ROOMS))
 one = map_file(S.BOSS_ROOMS[DC][0], "Get_StoneOfFire_EscapeDungeon")
 now = S.boss_room_request(one, DC)
 check(requests(now) == [S.boss_door_event(DC), "Get_StoneOfFire_EscapeDungeon"] and len(S.byml_parse(now)[0][1]["Actors"][1]) == 3, "boss_room_request: %r" % requests(now))
@@ -144,7 +144,7 @@ for entry in fc.entry_points:
     between = sent[1:-1]
     want = [("EventTriggerSetGameDataBool", {"Value": True, "Index": -1, "GameDataName": seen})] if seen else []
     check(between == want, "%s: the entry scene's flag on the way to %s: %r" % (entry.name, boss, between))
-check({boss for boss, room in S.BOSS_ROOMS.items() if room[2]} == {FIRE, WATER}, "the dungeons whose entry scene's flag is set")
+check({boss for boss, room in S.BOSS_ROOMS.items() if room[2]} == {FIRE, WATER, "SpiritTemple"}, "the dungeons whose entry scene's flag is set")
 bare = evfl.EventFlow()
 bare.read(raw)
 bare.flowchart.events = [e for e in bare.flowchart.events if not isinstance(e.data, evfl.ActionEvent) or str(e.data.actor_action.v) != "EventReserveBancChange"]
@@ -192,7 +192,7 @@ got = evfl.EventFlow()
 got.read(flow)
 check(sorted(e.name for e in got.flowchart.entry_points) == sorted(S.boss_door_event(d) for d in (DEKU, DC)), "a door that keeps its boss has an event")
 check(S.boss_files({d: d for d in S.BOSS_ROOMS}, game.__getitem__, FLAG) == ({}, None, {}), "nothing moved, and files")
-for bad in ({DEKU: DC}, {DEKU: DC, DC: DC}, {DEKU: "InsideJabuJabuBelly", "InsideJabuJabuBelly": DEKU}, {DEKU: "SpiritTemple", "SpiritTemple": DEKU}):
+for bad in ({DEKU: DC}, {DEKU: DC, DC: DC}, {DEKU: "InsideJabuJabuBelly", "InsideJabuJabuBelly": DEKU}, {DEKU: "InsideGanonCastle", "InsideGanonCastle": DEKU}):
     check(refused(S.boss_files, bad, game.__getitem__, FLAG), "a change that cannot be is made: %r" % bad)
 
 # ---- the game's side's table says the same ----
@@ -207,10 +207,11 @@ check("RANDO_TEST_BOSS_MODE" not in src and "RANDO_TEST_BOSS_FLAG" not in src an
 # ---- the setting, rando_boss_shuffle (2026-11-27 later): the shuffle and the rules ----
 # Seen in trial seeds: 11 rules changed, the moved bosses' Heart Containers and the checks that wait for their temples or
 # the Deku Tree, none asking for less; each with the keys of the dungeon the boss is fought from.
-check(S.BOSS_CHILD == (DEKU, DC) and S.BOSS_ADULT == (FOREST, FIRE, WATER, SHADOW) and set(S.BOSS_CHILD + S.BOSS_ADULT) == set(S.BOSS_ROOMS), "the bosses' groups")
+check(S.BOSS_CHILD == (DEKU, DC) and S.BOSS_ADULT == (FOREST, FIRE, WATER, SHADOW) and set(S.BOSS_CHILD + S.BOSS_ADULT + (S.BOSS_SPIRIT,)) == set(S.BOSS_ROOMS),
+      "the bosses' groups (Twinrova among the adult's from BOSS_MIX_FROM: tests/test_rando_boss_mix.py)")
 many = [S.boss_shuffle(s) for s in range(300)]
 for f in many:
-    check(set(f) == set(f.values()) == set(S.BOSS_ROOMS), "not a one-to-one change: %r" % f)
+    check(set(f) == set(f.values()) == set(S.BOSS_CHILD + S.BOSS_ADULT), "not a one-to-one change: %r" % f)
     check({f[d] for d in S.BOSS_CHILD} == set(S.BOSS_CHILD) and {f[d] for d in S.BOSS_ADULT} == set(S.BOSS_ADULT), "a boss fought from a room of the other group: %r" % f)
 check({(a, b) for f in many for a, b in f.items()} == {(a, b) for g in (S.BOSS_CHILD, S.BOSS_ADULT) for a in g for b in g}, "over 300 seeds not every pair of a group came up")
 check(S.boss_shuffle(7) == S.boss_shuffle(7) and any(S.boss_shuffle(s) != S.boss_shuffle(7) for s in range(8, 14)), "not by the seed alone")
@@ -231,7 +232,7 @@ check(any(S.boss_shuffle(s)[SHADOW] in waits for s in range(40)), "with the Noct
 main = src[src.index("\ndef main():"):]
 for line in ('a.boss_shuffle = ini["rando_boss_shuffle"] == 1',
              '(" bosses 1" if a.boss_shuffle else "")',
-             "fights = boss_shuffle(seed, (bool(door_rules) and bool(a.open_forest)) or a.no_logic, nocturne_free, behind) if a.boss_shuffle else {}",
+             "fights = boss_shuffle(seed, (bool(door_rules) and bool(a.open_forest)) or a.no_logic, nocturne_free, behind,",
              "boss_room = {boss: room for room, boss in fights.items() if room != boss}",
              "room_access = {room: heart_asks(heart_of[room]) for room in set(boss_room.values())}",
              "boss_rooms_of = lambda h: {boss_room[d] for d in (bosses.get(h), boss_gift.get(h)) + tuple(boss_waits.get(h, ())) if d in boss_room}",
