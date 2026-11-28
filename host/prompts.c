@@ -1515,7 +1515,11 @@ int hos_prompts_romfs(const char *key, const char *mod, char *out, size_t cap) {
        "Link... open your eyes", after the Master Sword; not a resident event, the room is first seen there) asks the menu for its
        last page (gpu/vk/vk_menu.cpp preview_end: black, More coming, Back to Launcher). The child's whole first part is played */
     if (!strncmp(key, "event/eventflow/dm_sageroom_0000.", 33) && hos_master_quest()) {
+#ifdef _WIN32
         SetEnvironmentVariableA("MAKO_MQ_PREVIEW_END", "1");
+#else
+        setenv("MAKO_MQ_PREVIEW_END", "1", 1);
+#endif
         hos_log("master quest: the preview's end (Link wakes up an adult in the Chamber of Sages)");
         return 0;
     }

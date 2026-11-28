@@ -4720,6 +4720,7 @@ static void oot_infinite_ammo(Ctx *c) {
 #define OOT_FLY_RISE 4.0f
 #define OOT_FLY_LEAD 0.5f
 int hos_oot_fly(void) {
+    int rx_option(int id, int otherwise);
     static int env = -2;
     if (env == -2) { const char *e = getenv("HOS_OOT_FLY"); env = e && *e ? *e == '1' : -1; }
     return env >= 0 ? env : rx_option(HOS_OPT_CHEAT_FLY, 0) > 0;

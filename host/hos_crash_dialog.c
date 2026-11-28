@@ -62,6 +62,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 extern char **environ;
+#define _strdup strdup   /* (as host/posix/windows.h, which this file does not include) */
 #endif
 
 enum { PATH_MAX_UTF8 = 4096 };
