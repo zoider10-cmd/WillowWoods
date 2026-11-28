@@ -91,7 +91,7 @@ check("for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):" in ma
       "child_pool = lambda items: ENTRANCE_CHILD + ((JABU,) if with_jabu else ()) if a.no_logic else entrance_child_pool(bool(door_rules), bool(a.open_forest), items, with_jabu, adult_doors)" in main and
       'behind.update(entrance_shuffle(seed, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))' in main, "the shuffle's calls")
 block = main[main.index("    for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):"):main.index("    # (the tokens are placed by the logic when a rule counts them")]
-for line in ("door_access = {door: entrance_access(needs, spots, door) for door in behind}",
+for line in ("door_access = {door: door_needs[door] if door in door_needs else entrance_access(needs, spots, door) for door in behind}",
              'door_access["ShadowTemple"] = and_rules(door_access["ShadowTemple"], *(door_access[door_of[t]] for t in ENTRANCE_NOCTURNE_WAITS if t in door_of))',
              "doors = {door_of[d] for d in (area, ending_of_gift.get(h)) + tuple(waits.get(h, ())) if d in door_of}",
              "return fit_rule(and_rules(rule, *(door_access[d] for d in sorted(doors)))) if doors and rule is not None else rule",
