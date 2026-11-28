@@ -55,6 +55,7 @@ import os
 import random
 import re
 import struct
+import subprocess
 import sys
 import zlib
 
@@ -755,6 +756,13 @@ def rules_fixed(sources, pots, placement):
 # other settings), the seed is made once more with the names it has now (main's second go).
 USER_RULES_FILES = ("check_rules.txt", "my_check_rules.txt")
 USER_RULES_USED = "check_rules_used.txt"
+# The lines a seed was made with, each with its check's hash (2026-11-28, bug 166). Until then a seed written again found
+# its lines by the checks.txt there was, and that was not always how it was made: at Play (--if-changed) main's second
+# go ended at "nothing to do", so a first seed had none of the named lines, and its next writing, for any setting that moves
+# no item, found them and moved its items (778 of 1,051 spoiler lines). Now the second go is made, its lines are kept here,
+# and the same seed takes these. A seed from before has no such file: it is made both ways, and written the way its
+# spoiler is nearest to (spoiler_apart, make).
+USER_RULES_FOUND = "check_rules_found.txt"
 USER_RULES_MINE = """# Your own check rules: what a check asks for, where you found the randomizer's rule wrong.
 # They count for NEW seeds. How to write a line, and every word it takes: check_rules.txt, beside this file.
 #
@@ -855,6 +863,39 @@ def user_rules_found(rules, names):
         else:
             found.setdefault(h, []).append(r)
     return found, lost
+
+
+def user_found_lines(found):
+    """USER_RULES_FOUND's text: user_rules_found's checks, each with its lines"""
+    return "# the check rules this seed was made with: <its check's hash>|<the line>\n" + "".join(
+        "%016x|%s\n" % (h, r.line) for h, rs in found.items() for r in rs)
+
+
+def user_found_read(text, rules):
+    """user_found_lines' text read back, or None when it is not whole, or has a line that is not one of rules"""
+    lines, by_line, found = text.splitlines(), {r.line: r for r in rules}, collections.OrderedDict()
+    if not lines or not lines[0].startswith("# "):
+        return None
+    for line in lines[1:]:
+        m = re.match(r"([0-9a-f]{16})\|(.+)$", line)
+        if not m or m.group(2) not in by_line:
+            return None
+        found.setdefault(int(m.group(1), 16), []).append(by_line[m.group(2)])
+    return found
+
+
+def spoiler_apart(before, after):
+    """how many lines of a spoiler another has not (the hints, its last part, left out: they move no item)"""
+    def body(lines):
+        out = []
+        for line in lines:
+            if line.startswith("the Gossip Stones' hints"):
+                break
+            if line.strip():
+                out.append(line.rstrip())
+        return collections.Counter(out)
+    before, after = body(before), body(after)
+    return sum((before - after).values()) + sum((after - before).values())
 
 
 def user_need(need, rules, made, adult_way):
@@ -10581,6 +10622,26 @@ def main():
     except OSError:
         user_names_were = {}
     user_found, _ = user_rules_found(user_rules, user_names_were)
+    # (the same seed written again: the lines it was made with, USER_RULES_FOUND. One from before that file: both ways are
+    #  tried, make(). The second go of a first seed is the writing that finds them, by the list the first go wrote)
+    global RULES_PICK
+    RULES_PICK = None
+    if same_seed and user_rules and not SECOND_GO:
+        try:
+            with open(os.path.join(mod, USER_RULES_FOUND), encoding="utf-8") as f:
+                user_kept = user_found_read(f.read(), user_rules)
+        except OSError:
+            user_kept = None
+        if user_kept is not None:
+            user_found = user_kept
+        else:
+            try:
+                with open(os.path.join(mod, "spoiler.txt"), encoding="utf-8") as f:
+                    RULES_PICK = f.read().splitlines()[2:]   # (after its two lines of heading)
+            except OSError:
+                pass
+            if RULES_PICK and RULES_NONE:
+                user_found = {}
     a.dampe_hookshot = a.dampe_hookshot or placement >= DAMPE_HOOK_FROM   # (Dampe's Hookshot shuffled: HOOK)
     HOOK_SHUFFLED = a.dampe_hookshot
     stamp = "placement %d%sfixes %d\n" % (placement, rest, FIXES_VERSION)   # (the fixes: the same items, written again)
@@ -10618,7 +10679,7 @@ def main():
     print("randomizer %s, seed %d, chests %s, dungeon keys %s, major items %s" % (
         "on" if on else "off", seed, ("off", "overworld", "dungeons", "all")[which],
         ("off", "own dungeon", "anywhere")[keys_mode], "on" if a.event_chests else "off"))
-    if a.if_changed and on and which:
+    if a.if_changed and on and which and not SECOND_GO:   # (the second go: the stamp there is the first's)
         try:
             if open(stamp_path, encoding="utf-8").read() == stamp:
                 print("the mod is already this seed's: nothing to do")
@@ -12991,6 +13052,12 @@ def main():
                     [SHELF_TIER_DIR + "/" + rel for rel in tier_files])
     if long:   # (before the last seed's files are taken away)
         sys.exit(too_long_words(os.path.abspath(mod), long))
+    if RULES_PICK and not RULES_SURE:   # (before anything is written: make() tries the other way when this is another seed)
+        global RULES_APART
+        RULES_APART = spoiler_apart(RULES_PICK, spoiler)
+        if RULES_APART:
+            print("the check rules: %d spoiler lines are not as this seed's with%s them" % (RULES_APART, "out" if RULES_NONE else ""))
+            return
     removed = remove_old(mod)
     for rel, data in (list(changed.items()) + list(new_tables.items()) + list(flag_files.items()) + list(pack_files.items()) + list(gift_files.items()) +
                       list(shop_files.items()) + list(scene_files.items())):
@@ -13122,6 +13189,8 @@ def main():
     global USER_AGAIN
     with open(os.path.join(mod, USER_RULES_USED), "w", encoding="utf-8", newline="\n") as f:
         f.write(user_text)
+    with open(os.path.join(mod, USER_RULES_FOUND), "w", encoding="utf-8", newline="\n") as f:
+        f.write(user_found_lines(user_found))
     try:   # (the player's own file, made the first time with how to write a line: never written over)
         mine = os.path.join(game, "rando", USER_RULES_FILES[1])
         if os.path.isdir(os.path.dirname(mine)) and not os.path.exists(mine):
@@ -13131,7 +13200,8 @@ def main():
         pass
     with open(os.path.join(mod, CHECKS), encoding="utf-8") as f:
         user_now, user_lost = user_rules_found(user_rules, user_names(f.read().splitlines()))
-    USER_AGAIN = {h: [r.line for r in rs] for h, rs in user_now.items()} != {h: [r.line for r in rs] for h, rs in user_found.items()}
+    # (a first writing's only: the same seed keeps the lines it has, whatever this list names its checks)
+    USER_AGAIN = not same_seed and {h: [r.line for r in rs] for h, rs in user_now.items()} != {h: [r.line for r in rs] for h, rs in user_found.items()}
     if user_rules:
         print("The check rules' file: %d line(s), %d check(s) found%s" % (len(user_rules), len(user_now), "; made once more with them" if USER_AGAIN else ""))
         for line in user_lost:
@@ -13143,10 +13213,66 @@ def main():
 
 
 USER_AGAIN = False   # (the check rules' file named checks this writing's list names otherwise: main's second go)
+SECOND_GO = False    # (that go: not ended by --if-changed)
+RULES_PICK = None    # (a seed from before USER_RULES_FOUND, written again: its spoiler's lines)
+RULES_NONE = False   # (the way tried: with none of the check rules' lines)
+RULES_SURE = False   # (the way is chosen: written however near it is)
+RULES_APART = None   # (how far from that spoiler the way tried came out; None or 0: it was written)
+# (the goes after the first: SECOND_GO, RULES_NONE, RULES_SURE. Each is a run of this script of its own, GO before its
+#  arguments: main() changes the tables it reads, so a second main() in one run places another seed than the same main()
+#  alone, and the seed it made came out otherwise the next time it was written. Seen 2026-11-28)
+GO, GO_APART = "--go=", "the check rules, lines apart: "
+GOES = {"second": (True, False, False), "none": (False, True, False), "none-sure": (False, True, True),
+        "lines-sure": (False, False, True)}
+
+
+def go(name):
+    """a go in a run of its own: (its exit code, what it said, its errors, how far apart it came out or None)"""
+    done = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), GO + name] + sys.argv[1:],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
+    said, apart = [], None
+    for line in done.stdout.splitlines():
+        if line.startswith(GO_APART):
+            apart = int(line[len(GO_APART):])
+        else:
+            said.append(line)
+    return done.returncode, said, done.stderr, apart
+
+
+def make():
+    """main, and the goes after it: a first seed's second go; and a seed from before USER_RULES_FOUND tried with its check
+    rules' lines, then with none. The first that comes out as its spoiler is written, else the nearer (a newer
+    version's words differ)"""
+    def last(name):
+        code, said, errors, _ = go(name)
+        print("\n".join(said))
+        if code:
+            sys.exit(errors.strip() or "the seed tool stopped (%d)" % code)
+    stopped = None
+    try:
+        main()
+    except SystemExit as e:   # (no such seed with the lines: there may be with none)
+        if not RULES_PICK or not e.code:
+            raise
+        stopped = e
+    if stopped or RULES_APART:
+        code, said, _, apart = go("none")
+        print("\n".join(said))
+        if code:   # (none that way: the first way, or why it has none)
+            if stopped:
+                raise stopped
+            last("lines-sure")
+        elif apart:
+            last("none-sure" if stopped or apart < RULES_APART else "lines-sure")
+    elif USER_AGAIN:   # (once: the second writing finds them by the list the first wrote)
+        last("second")
 
 
 if __name__ == "__main__":
-    main()
-    if USER_AGAIN:   # (once: the second writing finds them by the list the first wrote)
-        USER_AGAIN = False
+    if len(sys.argv) > 1 and sys.argv[1].startswith(GO):
+        SECOND_GO, RULES_NONE, RULES_SURE = GOES[sys.argv.pop(1)[len(GO):]]
         main()
+        if RULES_APART:
+            print(GO_APART + str(RULES_APART))
+    else:
+        make()

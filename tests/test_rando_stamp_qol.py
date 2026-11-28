@@ -48,10 +48,11 @@ def main():
           "stamp = stamp[:-1] + qol + \"\\n\"" in script and "records_moved(os.path.join(game, \"rando\"), was_first, stamp.split(\"\\n\")[0])" in script,
           "the main does not write those settings on the second line, compare without them, or move the records")
     launcher = (ROOT / "launcher" / "Launcher.cs").read_text(encoding="utf-8")
-    keys = set(re.findall(r'"(rando_\w+)"', launcher[launcher.index("NoItemKeys = new HashSet<string> {"):launcher.index("static bool MovesNoItem")]))
+    keys = set(re.findall(r'"(rando_\w+)"', launcher[launcher.index("NoItemKeys = new HashSet<string> {"):].split("};")[0]))
     check({"rando_skip_intro", "rando_skip_cutscenes", "rando_start_rupees", "rando_skulltulas_day", "rando_hints", "rando_ageless"} <= keys and
           not keys & {"rando_chests", "rando_songs", "rando_letter", "rando_shops", "rando_open_door"} and
-          'if ((a ?? "0") == (b ?? "0") || MovesNoItem(k + "=")) continue;' in launcher and "SeedChanges(dir, name).Count > 0" in launcher,
+          'if ((a ?? "0") == (b ?? "0") || MovesNoItem(k, was, now)) continue;' in launcher and
+          "return !DoorsRead.Contains(key);" in launcher and "SeedChanges(dir, name).Count > 0" in launcher,
           "the launcher asks about another seed when only a setting that moves no item changed, or skips one that moves items")
     # (the game's side holds the stamp's whole first line: cut at 200 it never matched a record written with all of it)
     host = (ROOT / "host" / "hos_main.c").read_text(encoding="utf-8")

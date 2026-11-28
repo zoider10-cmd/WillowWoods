@@ -10,7 +10,7 @@ In order, as the launcher does (StartGame, RunRandomizer, RunCosmetics, SaveSlot
   2. rando/rando_seed.py --if-changed, with the randomizer on. What it said is kept in rando/last_run.txt. If it fails: asked
      whether to start the game anyway. Where a save with progress keeps its seed (all but "the settings now" in 1), the
      seed written again must have every item, door and boss where the kept one has them, or the kept one is put back with
-     its settings (update_seed: the Windows launcher has no such check).
+     its settings (update_seed).
   3. The seed is kept as that save's (user/save_slots/seeds), in the same files as on Windows. Not when step 2 failed: the
      seed there may then not be the one the settings say.
   4. rando/rando_cosmetics.py --if-changed (rando/last_cosmetics.txt).
@@ -39,7 +39,7 @@ NO_ITEM_KEYS = frozenset((
     "rando_epona_song", "rando_castle_guards", "rando_free_scarecrow", "rando_any_fish", "rando_skull_kid_fast",
     "rando_skip_tower", "rando_archery_wins", "rando_fast_push", "rando_soil_bottle", "rando_gerudo_guards",
     "rando_house_hints", "rando_fast_crawl"))
-# (two of those do move items where doors or bosses are shuffled, which the Windows launcher does not know: the seed tool
+# (two of those do move items where doors or bosses are shuffled (Launcher.cs DoorsRead, bug 165): the seed tool
 #  reads them to choose what is behind each door (rando_seed.py: a.ageless & 2 and & 4 at entrance_mixed, child_pool and the
 #  boss shuffle). Seen 2026-11-28 with all three on: Either age's items changed alone, 813 of the spoiler's 1,052 lines
 #  changed; none did for any other of NO_ITEM_KEYS but the hints' own)
@@ -236,42 +236,41 @@ def say_change(key, was, now):
     return "- %s: %s -> %s" % (label, before, after)
 
 
-HINTS = "the Gossip Stones' hints"   # (the spoiler's last part: hints move no item)
+def items_of(files):
+    """what each check of a seed gives, {the check: its item}, by its checks.txt: a check is its actor's hash, else its area,
+    name and place. Not the spoiler's words, which a newer version may say otherwise. None with no such list"""
+    found = {}
+    for line in read_lines(os.path.join(files, "checks.txt")):
+        f = line.split("|")
+        if not line.startswith("#") and len(f) >= 8:
+            found[f[6] if f[6] not in ("", "-") else "|".join((f[2], f[1], f[4]))] = f[7]
+    return found or None
 
 
-def placement(files):
-    """where a seed's items, doors and bosses are: its spoiler but the hints, and its doors' files. None with no spoiler"""
-    spoiler = read_lines(os.path.join(files, "spoiler.txt"))
-    if not spoiler:
-        return None
-    end = next((i for i, line in enumerate(spoiler) if line.startswith(HINTS)), len(spoiler))
-    while end and not spoiler[end - 1].strip():
-        end -= 1
-    return [spoiler[:end]] + [read_lines(os.path.join(files, name)) for name in ("entrances.txt", "boss_doors.txt")]
+def doors_of(files, name):
+    """what is behind each door (entrances.txt), or which boss is in each room (boss_doors.txt)"""
+    return {tuple(line.split("|")[:2]) for line in read_lines(os.path.join(files, name)) if line.strip()}
+
+
+def items_moved(before, after):
+    """whether a seed's items, doors or bosses are not where another's are. A check only one of them lists says nothing (a
+    newer version's list is longer), but with fewer than half of before's in both, they can't be the same seed"""
+    was, now = items_of(before), items_of(after)
+    if was is None:   # (nothing to compare with: as before there was this check)
+        return False
+    both = set(was) & set(now or {})
+    return len(both) * 2 < len(was) or any(was[check] != now[check] for check in both) or \
+        any(doors_of(before, name) != doors_of(after, name) for name in ("entrances.txt", "boss_doors.txt"))
 
 
 def update_seed(game, name, tool):
     """(what went wrong with the seed tool or None, whether the save's own seed was put back): its seed written again by the
-    tool, kept only with everything where it was. Why it can move: a check rules' line names its check, which a first
-    seed's writing finds only at its second go (rando_seed.py, USER_AGAIN), and --if-changed ends that go at once. So a
-    seed made at Play has none of those rules, and its next writing, for any setting, finds them by the checks.txt
-    there is, and places everything anew (seen 2026-11-28: 778 of 1,051 spoiler lines). Written again without that list it
-    came out as it was; that too is compared, not trusted"""
-    files, mod = seed_kept(game, name)[1], seed_mod(game)
-    want = placement(files)
-    if want is None:   # (nothing to compare with: as on Windows)
-        return tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt"), False
-    problem = None
-    for without_list in (False, True):
-        if without_list:
-            replace_tree(files, mod, stage(game))
-            if os.path.isfile(os.path.join(mod, "checks.txt")):
-                os.remove(os.path.join(mod, "checks.txt"))
-        problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
-        if problem is not None:
-            break
-        if placement(mod) == want:
-            return None, False
+    tool, kept only with everything where it was. The tool keeps it so itself since 2026-11-28 (rando_seed.py make, bug
+    166); this is for what it does not know of. launcher/Launcher.cs ItemsMoved is the same"""
+    files = seed_kept(game, name)[1]
+    problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
+    if items_of(files) is None or (problem is None and not items_moved(files, seed_mod(game))):
+        return problem, False
     seed_in(game, name)
     return problem, True
 

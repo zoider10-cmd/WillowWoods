@@ -107,10 +107,68 @@ def main():
     check('"check_rules.txt"):' in make, "the build does not copy the tools' check rules beside the seed tool")
     src = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
     check("if same_seed:\n            with open(os.path.join(mod, USER_RULES_USED), encoding=\"utf-8\") as f:" in src and
-          "f.write(user_text)" in src, "a seed does not keep the lines it was made with, or the same seed written again does not take them")
+          "f.write(user_text)" in src and
+          "f.write(user_found_lines(user_found))" in src and "and on and which and not SECOND_GO:" in src, "a seed does not keep the lines it was made with, or the same seed written again does not take them")
     check("skull_asks = lambda h, at=None: user_rule(h, skull_before(h, at))" in src and "needs[h] = user_rule(h, needs[h])" in src and
-          "if USER_AGAIN:" in src, "the rules do not reach every kind of check, or a first seed is not made again with its checks found")
+          "elif USER_AGAIN:" in src, "the rules do not reach every kind of check, or a first seed is not made again with its checks found")
+    # ---- the seed written again: the lines it was made with (bug 166) ----
+    kept = S.user_found_lines(found)
+    back = S.user_found_read(kept, rules)
+    check(back == found and list(back) == list(found), "the lines kept with their checks, read back: %r" % (back,))
+    check(S.user_found_read(S.user_found_lines({}), rules) == {}, "none used, kept as none")
+    for text in ("", "0123456789abcdef|x", kept + "no hash|x\n", kept + "0123456789abcdef|no such line\n"):
+        check(S.user_found_read(text, rules) is None, "lines that cannot be read back: %r" % text[-40:])
+    hints = ["", "the Gossip Stones' hints (what)", "  a hint"]
+    check(S.spoiler_apart(["a", "", "b"], ["b ", "a"] + hints) == 0 and S.spoiler_apart(["a", "b"] + hints, ["a", "c", "d"]) == 3,
+          "how far one spoiler is from another")
+    made_again(S)
     print("PASS: the check rules' file")
+
+
+def made_again(S):
+    """make(): which goes it makes, with main() and go() in their place. Each go after the first is a run of its own"""
+    real, real_go = S.main, S.go
+    try:
+        def run(first, none=(0, None), pick=True, again=False, sure=0):
+            """first: how far apart main came out, or its stop; none: that go's (exit code, how far apart). The goes made"""
+            S.USER_AGAIN = S.SECOND_GO = S.RULES_NONE = S.RULES_SURE = False
+            S.RULES_PICK = S.RULES_APART = None
+            went = []
+
+            def main_():
+                went.append("main")
+                S.RULES_PICK = ["a"] if pick else None
+                if isinstance(first, SystemExit):
+                    raise first
+                S.RULES_APART, S.USER_AGAIN = first if pick else None, again
+
+            def go_(name):
+                went.append(name)
+                code, apart = none if name == "none" else (sure, None)
+                return code, [], "why" if code else "", apart
+            S.main, S.go = main_, go_
+            try:
+                S.make()
+            except SystemExit as e:
+                went.append(("stop", e.code))
+            return went
+        check(run(0, pick=False) == ["main"], "a seed is written once")
+        check(run(0, pick=False, again=True) == ["main", "second"], "a first seed's second go, once, a run of its own")
+        check(run(0, pick=False, again=True, sure=1)[-1] == ("stop", "why"), "a second go that stops is said")
+        check(run(0) == ["main"], "as it was with its lines: the other way is not tried")
+        check(run(778) == ["main", "none"], "as it was with none: written by that go")
+        check(run(778, (0, 9)) == ["main", "none", "none-sure"], "neither: the nearer, none")
+        check(run(4, (0, 700)) == ["main", "none", "lines-sure"], "neither: the nearer, its lines")
+        check(run(6, (1, None)) == ["main", "none", "lines-sure"], "the other way has no seed: the first")
+        check(run(SystemExit("no")) == ["main", "none"], "the first way has no seed: the other")
+        check(run(SystemExit("no"), (0, 9)) == ["main", "none", "none-sure"], "the same, not quite as it was")
+        check(run(SystemExit("no"), (1, None)) == ["main", "none", ("stop", "no")], "neither way has one: said")
+        check(run(SystemExit("no"), pick=False) == ["main", ("stop", "no")], "any other seed's stop is a stop")
+    finally:
+        S.main, S.go = real, real_go
+    src = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
+    body = src[src.index("\ndef make():"):src.index('\nif __name__ == "__main__":')]
+    check(body.count("main()") == 1, "main() is run more than once in one run: the next placing is another seed's")
 
 
 if __name__ == "__main__":

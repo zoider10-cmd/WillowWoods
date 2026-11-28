@@ -211,7 +211,65 @@ public static class SaveSlots {
     // tools/rando/rando_seed.py QOL_STAMP and the stamp's second line; the others are the game's side's alone)
     static readonly HashSet<string> NoItemKeys = new HashSet<string> { "rando_skip_intro", "rando_skip_cutscenes", "rando_start_rupees",
         "rando_skulltulas_day", "rando_hints", "rando_water_gate", "rando_ageless", "rando_ageless_items", "rando_ageless_tunics", "rando_chest_size", "rando_bridge_medallions", "rando_ammo_pickups", "rando_rupee_fill", "rando_ganon_bridge", "rando_infinite_ammo", "rando_epona_song", "rando_castle_guards", "rando_free_scarecrow", "rando_any_fish", "rando_skull_kid_fast", "rando_skip_tower", "rando_archery_wins", "rando_fast_push", "rando_soil_bottle", "rando_gerudo_guards", "rando_house_hints", "rando_fast_crawl" };
-    static bool MovesNoItem(string line) { int eq = line.IndexOf('='); return eq > 0 && NoItemKeys.Contains(line.Substring(0, eq).Trim()); }
+    // (bug 165: two of them do move items where dungeon doors or bosses are shuffled. The seed tool reads them to choose what
+    //  is behind each door: Either age's items changed alone, 813 of 1,052 spoiler lines changed. Either age's swords move
+    //  none, but an old file's 2 there is the items too. The same in builder/linux/willow_play.py no_item_keys)
+    static readonly string[] DoorKeys = { "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle" };
+    static readonly HashSet<string> DoorsRead = new HashSet<string> { "rando_ageless_items", "rando_ageless_tunics" };
+    static string Line(Dictionary<string, string> lines, string key) { string v; return lines.TryGetValue(key, out v) ? v : "0"; }
+    static bool MovesNoItem(string key, Dictionary<string, string> was, Dictionary<string, string> now) {
+        if (!NoItemKeys.Contains(key)) return false;
+        bool doors = false;
+        foreach (string d in DoorKeys) doors |= Line(was, d) != "0" || Line(now, d) != "0";
+        if (!doors) return true;
+        if (key == "rando_ageless") return Line(was, key) != "2" && Line(now, key) != "2";
+        return !DoorsRead.Contains(key);
+    }
+
+    // What each check of a seed gives, by its checks.txt: a check is its actor's hash, else its area, name and place (not
+    // the spoiler's words, which a newer version may say otherwise). Empty with no such list.
+    static Dictionary<string, string> ItemsOf(string files) {
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        string path = Path.Combine(files, "checks.txt");
+        if (!File.Exists(path)) return found;
+        foreach (string line in File.ReadAllLines(path)) {
+            string[] f = line.Split('|');
+            if (!line.StartsWith("#") && f.Length >= 8) found[f[6].Length > 0 && f[6] != "-" ? f[6] : f[2] + "|" + f[1] + "|" + f[4]] = f[7];
+        }
+        return found;
+    }
+    // (what is behind each door, or which boss is in each room)
+    static HashSet<string> DoorsOf(string files, string name) {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        string path = Path.Combine(files, name);
+        if (File.Exists(path))
+            foreach (string line in File.ReadAllLines(path)) {
+                string[] f = line.Split('|');
+                if (line.Trim().Length > 0) found.Add(f[0] + "|" + (f.Length > 1 ? f[1] : ""));
+            }
+        return found;
+    }
+    // The seed there is now has an item, a door or a boss elsewhere than the one kept for that save (bug 166: a seed written
+    // again moved its items). A check only one lists says nothing (a newer version's list is longer), but with fewer than
+    // half in both they can't be the same seed. Nothing kept to compare with: false. builder/linux/willow_play.py
+    // items_moved is the same.
+    public static bool ItemsMoved(string dir, string name) {
+        string kept = Path.Combine(SeedRoot(dir), name), mod = SeedMod(dir);
+        var was = ItemsOf(kept);
+        if (was.Count == 0) return false;
+        var now = ItemsOf(mod);
+        int both = 0;
+        foreach (var check in was) {
+            string item;
+            if (!now.TryGetValue(check.Key, out item)) continue;
+            if (item != check.Value) return true;
+            both++;
+        }
+        if (both * 2 < was.Count) return true;
+        foreach (string doors in new[] { "entrances.txt", "boss_doors.txt" })
+            if (!DoorsOf(kept, doors).SetEquals(DoorsOf(mod, doors))) return true;
+        return false;
+    }
 
     // (the seed there is now is not the one that save was last played on: settings that move no item aside. A line one
     //  side leaves out is 0, as the seed tool reads it: the owner was asked 2026-11-20 for "rando_frogs=0" in the options
@@ -232,7 +290,7 @@ public static class SaveSlots {
             foreach (string k in keys) {
                 string a, b;
                 was.TryGetValue(k, out a); now.TryGetValue(k, out b);
-                if ((a ?? "0") == (b ?? "0") || MovesNoItem(k + "=")) continue;   // (a line left out is 0)
+                if ((a ?? "0") == (b ?? "0") || MovesNoItem(k, was, now)) continue;   // (a line left out is 0)
                 if (k == "rando_seed") { said.Add("Seed number:  " + (a ?? "none") + "  →  " + (b ?? "none")); continue; }
                 string label = k; string[] choices = null; int[] values = null;
                 foreach (var row in LauncherForm.RandoRows)
@@ -6089,13 +6147,30 @@ class LauncherForm : Form {
         string played = rando ? SaveSlots.Current(dir, "save_rando") : null;
         // (a randomizer's save with progress, and a seed now that is not the one it was last played on: its chests would not be
         //  the ones it was played with. Asked, with its own seed the answer offered)
-        if (rando && !SaveSlots.IsEmpty(dir, "save_rando", played) && SaveSlots.SeedDiffers(dir, played)) {
+        bool own = rando && !SaveSlots.IsEmpty(dir, "save_rando", played);   // (its items stay where they are: ItemsMoved, below)
+        if (own && SaveSlots.SeedDiffers(dir, played)) {
             int answer;
             using (var ask = new SeedDiffForm(played, SaveSlots.SeedChanges(dir, played))) { ask.ShowDialog(this); answer = ask.Answer; }
             if (answer < 0) return;   // (Cancel, or the window closed)
             if (answer == 0) { try { SaveSlots.SeedIn(dir, played); } catch { } LoadAll(); Invalidate(); }
+            own = answer == 0;
         }
         if (!RunRandomizer()) return;
+        // (bug 166: a seed written again for a save with progress is kept only with every item, door and boss where it was;
+        //  else the one kept for the save is put back, with its settings)
+        try {
+            if (own && SaveSlots.ItemsMoved(dir, played)) {
+                SaveSlots.SeedIn(dir, played);
+                LoadAll(); Invalidate();
+                if (MessageBox.Show(this, "Making the seed of \"" + played + "\" again would have moved its items, so it was not kept. The save's own " +
+                                    "seed and settings were put back, as they were when you last played it. Any randomizer setting changed since is " +
+                                    "undone.\n\nStart the game?", Fork.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            }
+        } catch (Exception ex) {   // (not started: the seed there may not be the save's, and Play would keep it as its own)
+            MessageBox.Show(this, "The seed of \"" + played + "\" could not be checked or put back, so the game was not started:\n" + ex.Message,
+                            Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
         if (rando) SaveSlots.SeedKeep(dir, played);   // (the seed this save is played on, from now: SaveSlots)
         if (!RunCosmetics()) return;
         try { Directory.CreateDirectory(Path.GetDirectoryName(PlayedFile)); File.WriteAllText(PlayedFile, PlayStamp()); } catch { }   // (what Continue compares with: PlayStamp)
