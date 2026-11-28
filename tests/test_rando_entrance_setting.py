@@ -88,8 +88,8 @@ check('(" entrances %d%s%s" % (a.entrances, " ageless" if a.entrances >= 2 and (
       "the setting is not on the stamp, or Either age's items is not with the child's group")
 check("for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):" in main and
       "group = child_pool(bool((a.ageless or 0) & 2))" in main and
-      "child_pool = lambda items: ENTRANCE_CHILD + ((JABU,) if with_jabu else ()) if a.no_logic else entrance_child_pool(bool(door_rules), bool(a.open_forest), items, with_jabu)" in main and
-      'behind.update(entrance_shuffle(seed, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child"))' in main, "the shuffle's calls")
+      "child_pool = lambda items: ENTRANCE_CHILD + ((JABU,) if with_jabu else ()) if a.no_logic else entrance_child_pool(bool(door_rules), bool(a.open_forest), items, with_jabu, adult_doors)" in main and
+      'behind.update(entrance_shuffle(seed, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))' in main, "the shuffle's calls")
 block = main[main.index("    for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):"):main.index("    # (the tokens are placed by the logic when a rule counts them")]
 for line in ("door_access = {door: entrance_access(needs, spots, door) for door in behind}",
              'door_access["ShadowTemple"] = and_rules(door_access["ShadowTemple"], *(door_access[door_of[t]] for t in ENTRANCE_NOCTURNE_WAITS if t in door_of))',
@@ -168,8 +168,34 @@ check(set(S.entrance_mixed(5, A + (DC, WELL))) == set(A + (DC, WELL)), "a mixed 
 for line in ('a.entrance_mix = ini["rando_entrances_mix"] == 1 and ini["rando_entrances"] == 3',
              "mixed = a.entrance_mix and (bool((a.ageless or 0) & 2) or a.no_logic)",
              "doors = ENTRANCE_ADULT + child_pool(True)",
-             "behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic)"):
+             "behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors)"):
     check(line in main, "the main part lacks: %s" % line)
+# an adult through the Deku Tree's and the well's doors (placement ADULT_DOORS_FROM, 2026-11-28, the logic list's item 1):
+# the Deku Tree's mouth open for him (DEKU_MOUTH_OUT), the game's side sending him through the well's door. Seeds made
+# before keep their change (every call above, without adult_doors, is as it was).
+check(S.ADULT_DOORS_FROM == 43 <= S.PLACEMENT and S.ENTRANCE_ADULT_PASS == (DEKU, WELL), "the placement, or the doors an adult gets through")
+for line in ("adult_doors = placement >= ADULT_DOORS_FROM",
+             "kept_from = None if group is ENTRANCE_ADULT or a.no_logic or (a.ageless or 0) & 2 or not adult_doors else entrance_child_fits"):
+    check(line in main, "the main part lacks: %s" % line)
+JABU = "InsideJabuJabuBelly"
+check(pool(True, True, False, True, True) == (DEKU, DC, WELL, JABU) and pool(True, False, False, False, True) == (DC, WELL)
+      and pool(True, True, False, True) == (DEKU, WELL, JABU), "Dodongo's Cavern does not move without Either age's items once an adult gets through, or did before")
+check(not S.entrance_child_fits(JABU, DC) and all(S.entrance_child_fits(d, x) for d in (DEKU, DC, WELL, JABU) for x in (DEKU, DC, WELL, JABU) if (d, x) != (JABU, DC)),
+      "Dodongo's Cavern alone is kept from Jabu-Jabu's door")
+four = (DEKU, DC, WELL, JABU)
+moved = [S.entrance_shuffle(s, four, True, "-child", S.entrance_child_fits) for s in range(300)]
+check(all(m[JABU] != DC for m in moved) and len({(a, b) for m in moved for a, b in m.items()}) == 15, "over 300 seeds: Dodongo's Cavern behind his door, or a fitting pair never came")
+check(all(S.entrance_shuffle(s, four, True, "-child") == S.entrance_shuffle(s, four, True, "-child", None) for s in range(30)), "without fits the change moved")
+for door in (DEKU, WELL):      # (an adult gets through: an adult's dungeon there is his, as behind its own door)
+    check(all(fits(door, x, False, True) for x in A), "an adult's dungeon kept from %s with an adult through it" % door)
+    check(all(not fits(door, x, True, True) for x in ()) and not fits(door, "GerudoTrainingGround"), "seeds made before: the Training Ground behind %s" % door)
+check(not fits(JABU, "GerudoTrainingGround", True, True) and not fits(JABU, "FireTemple", False, True) and fits(JABU, "FireTemple", True, True),
+      "Jabu-Jabu's door is still a child's alone")
+check(all(not fits(door, kid, True, True) for door in A for kid in (DEKU, WELL)), "the Deku Tree or the well behind an adult's door (their rules are a child's)")
+many = [S.entrance_mixed(s, ALL, False, True, False, True) for s in range(300)]
+check(all(all(fits(x, y, False, True) for x, y in b.items()) for b in many) and any(b[DEKU] == "GerudoTrainingGround" or b[WELL] == "GerudoTrainingGround" for b in many),
+      "mixed with an adult through: a pair that does not fit, or the Training Ground never behind the Deku Tree's or the well's door")
+check(all(S.entrance_mixed(s, ALL, True) == S.entrance_mixed(s, ALL, True, True, False, False) for s in range(30)), "mixed without adult_doors moved")
 check('"rando_entrances_mix": 0' in src, "the options' line is not known")
 check('X(ENTRANCES_MIX, "Mix child and adult dungeons", "rando_entrances_mix",' in header and header.index("X(ENTRANCES_MIX,") > header.index("X(ENTRANCES,")
       and 'new object[] { "rando_entrances_mix", "Mix child and adult dungeons", new[] { "Off", "On" }, new[] { 0, 1 },' in launcher
