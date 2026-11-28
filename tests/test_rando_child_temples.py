@@ -47,7 +47,7 @@ def main():
           and not info["ForestTemple"]["boss"] and not info["FireTemple"]["boss"], "which temple's boss he reaches")
     # (the doors: only a temple he finishes behind Jabu-Jabu's door; as before without finished)
     J, fits = S.JABU, S.entrance_fits
-    finished = S.child_temples()
+    finished = S.child_temples() | S.adult_finished()   # (as main passes it: Dodongo's Cavern by adult Link too, ADULT_DODONGO_FROM)
     check(not fits(J, "ForestTemple", True, True, finished) and not fits(J, "FireTemple", True, True, finished)
           and fits(J, "WaterTemple", True, True, finished) and fits(J, "ShadowTemple", True, True, finished) and fits(J, "IceCavern", True, True, finished),
           "Jabu-Jabu's door: not the Water/Shadow/Ice alone of the adult's temples")
@@ -71,9 +71,9 @@ def main():
     # (the main part)
     src = open(S.__file__, encoding="utf-8").read()
     main_src = src[src.index("\ndef main():"):]
-    for line in ("child_temples() if placement >= CHILD_TEMPLES_FROM else None)",
-                 "placement >= CHILD_TEMPLES_FROM) if dungeon_on else None",
-                 "if d in ENTRANCE_ADULT and who_does(d, door) == \"child\" and boss:",
+    for line in ("(child_temples() | (adult_finished() if placement >= ADULT_DODONGO_FROM else {\"DodongoCavern\"}))",
+                 "placement >= CHILD_TEMPLES_FROM, placement >= ADULT_DODONGO_FROM) if dungeon_on else None",
+                 "if who_does(d, door) == (\"child\" if d in ENTRANCE_ADULT else \"adult\") and boss:",
                  "*(child_done[t] for t in ENTRANCE_NOCTURNE_WAITS if t in child_done))",
                  "done = [child_done[d] for d in (ending_of_gift.get(h),) + tuple(waits.get(h, ())) if d in child_done]"):
         check(line in main_src, "the main part lacks: %s" % line)

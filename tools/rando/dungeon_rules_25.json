@@ -1,4 +1,13 @@
 {
+ "adult_dungeons": {
+  "DodongoCavern": {
+   "boss": true,
+   "boss_heart": "5936534468710061389",
+   "dungeon": "Dodongos Cavern",
+   "places": 52,
+   "reached": 52
+  }
+ },
  "ages": {
   "Bottom of the Well": {
    "adult": {
@@ -3614,6 +3623,20 @@
    ]
   },
   "10493525405478862270": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "DodongoCavern",
    "kind": "pot",
@@ -3923,6 +3946,17 @@
    ]
   },
   "11133209227870230642": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "pot",
@@ -4106,6 +4140,14 @@
    ]
   },
   "11582649900854566065": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -4212,6 +4254,22 @@
    ]
   },
   "1171854281537584829": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "pool",
    "folder": "DodongoCavern",
    "kind": "gs",
@@ -4399,6 +4457,20 @@
    ]
   },
   "12161709650443144121": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "item",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -4464,6 +4536,11 @@
    ]
   },
   "12253889300578348965": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -4893,6 +4970,22 @@
    ]
   },
   "13690401647626643497": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "pool",
    "folder": "DodongoCavern",
    "kind": "gs",
@@ -6681,6 +6774,17 @@
    ]
   },
   "17531994809974271603": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "item",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -7278,6 +7382,20 @@
    ]
   },
   "2045413023280716382": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "DodongoCavern",
    "kind": "pot",
@@ -8043,6 +8161,17 @@
    ]
   },
   "4234933260265093025": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "DodongoCavern",
    "kind": "pot",
@@ -8240,6 +8369,22 @@
    ]
   },
   "4565265801822094851": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "pool",
    "folder": "DodongoCavern",
    "kind": "gs",
@@ -8814,6 +8959,16 @@
    ]
   },
   "5936534468710061389": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    }
+   ],
    "conf": "item",
    "folder": "DodongoCavern",
    "kind": "bossheart",
@@ -9185,6 +9340,20 @@
    ]
   },
   "7388739057158296701": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Strength Upgrade": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Megaton Hammer": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "DodongoCavern",
    "kind": "scrub",
@@ -9263,6 +9432,27 @@
    ]
   },
   "7524527082521156886": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -9322,6 +9512,17 @@
    ]
   },
   "7764016096998075927": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -9464,6 +9665,17 @@
    ]
   },
   "8291119063305855945": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "item",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -9535,6 +9747,22 @@
    ]
   },
   "8470399761714006011": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "pool",
    "folder": "DodongoCavern",
    "kind": "gs",
@@ -9579,6 +9807,16 @@
    ]
   },
   "850464708089653824": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bow": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -9623,6 +9861,11 @@
    ]
   },
   "8607798771661947511": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -10263,6 +10506,23 @@
    ]
   },
   "960362013021648957": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Megaton Hammer": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "gs",
@@ -10701,6 +10961,20 @@
    ]
   },
   "10493525405478862270": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "DodongoCavern",
    "kind": "pot",
@@ -11010,6 +11284,17 @@
    ]
   },
   "11133209227870230642": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "pot",
@@ -11193,6 +11478,14 @@
    ]
   },
   "11582649900854566065": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -11299,6 +11592,22 @@
    ]
   },
   "1171854281537584829": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "pool",
    "folder": "DodongoCavern",
    "kind": "gs",
@@ -11486,6 +11795,20 @@
    ]
   },
   "12161709650443144121": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "item",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -11551,6 +11874,11 @@
    ]
   },
   "12253889300578348965": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -11980,6 +12308,22 @@
    ]
   },
   "13690401647626643497": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "pool",
    "folder": "DodongoCavern",
    "kind": "gs",
@@ -13768,6 +14112,17 @@
    ]
   },
   "17531994809974271603": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "item",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -14365,6 +14720,20 @@
    ]
   },
   "2045413023280716382": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "DodongoCavern",
    "kind": "pot",
@@ -15130,6 +15499,17 @@
    ]
   },
   "4234933260265093025": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "DodongoCavern",
    "kind": "pot",
@@ -15327,6 +15707,22 @@
    ]
   },
   "4565265801822094851": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "pool",
    "folder": "DodongoCavern",
    "kind": "gs",
@@ -15901,6 +16297,16 @@
    ]
   },
   "5936534468710061389": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    }
+   ],
    "conf": "item",
    "folder": "DodongoCavern",
    "kind": "bossheart",
@@ -16272,6 +16678,20 @@
    ]
   },
   "7388739057158296701": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Strength Upgrade": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Megaton Hammer": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "DodongoCavern",
    "kind": "scrub",
@@ -16350,6 +16770,27 @@
    ]
   },
   "7524527082521156886": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -16409,6 +16850,17 @@
    ]
   },
   "7764016096998075927": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -16560,6 +17012,17 @@
    ]
   },
   "8291119063305855945": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Megaton Hammer": 1
+    },
+    {
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "item",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -16631,6 +17094,22 @@
    ]
   },
   "8470399761714006011": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 2
+    },
+    {
+     "Megaton Hammer": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "pool",
    "folder": "DodongoCavern",
    "kind": "gs",
@@ -16675,6 +17154,16 @@
    ]
   },
   "850464708089653824": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1
+    },
+    {
+     "Bow": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -16719,6 +17208,11 @@
    ]
   },
   "8607798771661947511": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "chest",
@@ -17359,6 +17853,23 @@
    ]
   },
   "960362013021648957": {
+   "adult_ways": [
+    {
+     "Bomb Bag": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Megaton Hammer": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "DodongoCavern",
    "kind": "gs",

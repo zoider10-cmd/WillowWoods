@@ -114,6 +114,13 @@ CHILD_SUBS = (
 )
 CHILD_BOSSES = {"Forest Temple": "Forest Temple Phantom Ganon Heart", "Fire Temple": "Fire Temple Volvagia Heart",
                 "Water Temple": "Water Temple Morpha Heart", "Shadow Temple": "Shadow Temple Bongo Bongo Heart"}
+# And the other way (the logic list's item 7): Dodongo's Cavern behind an adult's temple's door is adult Link's to do. Its
+# table ways are both ages' at once; worked out for the adult alone here, with the child's items Either age's items lends
+# him and seen working for him in play (ADULT_BORROWS: Deku Sticks, the Kokiri Sword; not yet the Slingshot or the
+# Boomerang), into adult_ways and "adult_dungeons". He gets all of it, King Dodongo included.
+ADULT_DUNGEONS = ("Dodongos Cavern",)
+ADULT_BORROWS = ("Sticks", "Kokiri_Sword")
+ADULT_BOSSES = {"Dodongos Cavern": "Dodongos Cavern King Dodongo Heart"}
 
 
 def load_commented(path):
@@ -411,6 +418,14 @@ def child_world():
     return data, settings, pins
 
 
+def adult_world():
+    """world() with adult Link's use of the child's items seen working for him (ADULT_BORROWS)"""
+    data, settings, pins = _PLAIN_WORLD[0]()
+    data.helpers["can_use(item)"] = CHILD_HELPERS["can_use(item)"]
+    data.helpers["_ageless_item(item)"] = " or ".join("item == %s" % i for i in ADULT_BORROWS)
+    return data, settings, pins
+
+
 def child_temples_into(path):
     """CHILD_TEMPLES for a child with Either age's items, merged into the table at path: child_ways on their actors in
     by_actor and ms_by_actor (the sword shuffled for that one), [] where he does not get there; "child_temples": for each
@@ -450,6 +465,31 @@ def child_temples_into(path):
         table["child_temples"] = info
         for folder, i in sorted(info.items()):
             print("  %-14s %3d of %3d places; boss reached: %s" % (folder, i["reached"], i["places"], i["boss"]))
+        world = adult_world   # (Dodongo's Cavern for adult Link: ADULT_DUNGEONS)
+        lobbies = {DUNGEONS[t][0] for t in ADULT_DUNGEONS}
+        closed = [(r["region_name"], target) for r in data.regions if r.get("dungeon") is None
+                  for target in r.get("exits", {}) if target in lobbies]
+        grown = {}
+        for key, sword in (("by_actor", False), ("ms_by_actor", True)):
+            if key not in table:
+                continue
+            calc = Calc(sword, closed)
+            calc.ages_now = ("adult",)
+            rules = {t: calc.rules(t) for t in ADULT_DUNGEONS}
+            made = by_actor(rules, calc.pins)
+            for h, e in table[key].items():
+                if any(n in rules[t] for t in ADULT_DUNGEONS for n in e["names"]):
+                    e["adult_ways"] = made[h]["ways"] if h in made else []
+            if not sword:
+                for t in ADULT_DUNGEONS:
+                    folder = {e["folder"] for e in table[key].values() if e["names"][0] in rules[t]}
+                    boss = [h for h, e in table[key].items() if e["names"][0] == ADULT_BOSSES[t]]
+                    grown[folder.pop()] = {"dungeon": t, "boss_heart": boss[0] if boss else None,
+                                           "boss": bool(boss) and bool(table[key][boss[0]].get("adult_ways")),
+                                           "reached": sum(1 for v in rules[t].values() if v), "places": len(rules[t])}
+        table["adult_dungeons"] = grown
+        for folder, i in sorted(grown.items()):
+            print("  %-14s %3d of %3d places for adult Link; boss reached: %s" % (folder, i["reached"], i["places"], i["boss"]))
     finally:
         world = plain
     with open(path, "w", encoding="utf-8", newline="\n") as f:

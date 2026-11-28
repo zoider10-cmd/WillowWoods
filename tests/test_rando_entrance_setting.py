@@ -168,7 +168,7 @@ check(set(S.entrance_mixed(5, A + (DC, WELL))) == set(A + (DC, WELL)), "a mixed 
 for line in ('a.entrance_mix = ini["rando_entrances_mix"] == 1 and ini["rando_entrances"] == 3',
              "mixed = a.entrance_mix and (bool((a.ageless or 0) & 2) or a.no_logic)",
              "doors = ENTRANCE_ADULT + child_pool(True)",
-             "behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors,\n                                    child_temples() if placement >= CHILD_TEMPLES_FROM else None)"):
+             "behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors,\n                                    (child_temples() | (adult_finished() if placement >= ADULT_DODONGO_FROM else {\"DodongoCavern\"}))"):
     check(line in main, "the main part lacks: %s" % line)
 # an adult through the Deku Tree's and the well's doors (placement ADULT_DOORS_FROM, 2026-11-28, the logic list's item 1):
 # the Deku Tree's mouth open for him (DEKU_MOUTH_OUT), the game's side sending him through the well's door. Seeds made

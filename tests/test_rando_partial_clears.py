@@ -66,7 +66,7 @@ def main():
     src = open(S.__file__, encoding="utf-8").read()
     main_src = src[src.index("\ndef main():"):]
     for line in ('adult_in = lambda area: area not in behind.values() or [d for d, x in behind.items() if x == area][0] in ENTRANCE_ADULT_PASS + ENTRANCE_ADULT + ("DodongoCavern",)',
-                 "placement >= PARTIAL_FROM and adult_in(area), who_does(area, moved_to[area]) if area in moved_to else None,\n                            placement >= CHILD_TEMPLES_FROM) if dungeon_on else None",
+                 "placement >= PARTIAL_FROM and adult_in(area), who_does(area, moved_to[area]) if area in moved_to else None,\n                            placement >= CHILD_TEMPLES_FROM, placement >= ADULT_DODONGO_FROM) if dungeon_on else None",
                  "partial_well = lambda h: placement >= PARTIAL_FROM and h in ruled and where(h) == WELL and (h in spots or h[2] in (\"adult\", \"either\"))",
                  "each(song_need, n, None if partial_well(h) else where(h), gifts[h].key if h in gifts else None)"):
         check(line in main_src, "the main part lacks: %s" % line)
