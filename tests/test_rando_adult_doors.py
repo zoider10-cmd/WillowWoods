@@ -9,6 +9,8 @@ an adult who walks up to where he is stopped through the door, as the door's own
 the seed's entrances.txt, its entrance, its first scene the first time), and puts an adult whom a dungeon's way out left
 past the obstacle on the open side. Seen without a window on the owner's saves: into the Deku Tree (before and after the
 Forest Temple) and the well, each first scene played; out again by the dungeon's own way, and put on the open side.
+Since fixes 110 the Deku Tree's mouth is open for the adult (the seed tool's DEKU_MOUTH_OUT, tests/test_rando_deku_mouth.py):
+he walks in by the door's own trigger, so its row is gone and the well's alone is left.
 
 This check reads the game's side's source against the seed tool's doors.
 """
@@ -49,8 +51,8 @@ def main():
     doors = host[host.index("} oot_adult_doors[] = {"):]
     doors = doors[:doors.index("};")]
     names = re.findall(r'\{"(\w+)", "(\w+)", ', doors)
-    check(names == [("InsideTheDekuTree", "KokiriForest"), ("BottomOfTheWell", "KakarikoVillage")],
-          "the adult's doors are not the Deku Tree's in the forest and the well's in Kakariko: %r" % names)
+    check(names == [("BottomOfTheWell", "KakarikoVillage")],
+          "the adult's doors are not the well's in Kakariko alone (the Deku Tree's mouth is open, DEKU_MOUTH_OUT): %r" % names)
     for door, folder in names:
         check(any(stem.startswith(folder + "/") for stem in S.DUNGEON_DOORS[door][0]), "%s's door is not in %s's maps" % (door, folder))
     body = host[host.index("static void oot_adult_door(Ctx *c, uint64_t actor, const char *map) {"):]
@@ -66,7 +68,7 @@ def main():
           "if (oot_put_asked) {" in host and "&& !go && !oot_put_asked && now >= hold_until) return;" in host,
           "an adult left past the obstacle by a dungeon's way out is not put on the open side")
     check("oot_adult_door(c, actor, oot_link_map);" in host, "the look is not made")
-    print("PASS: an adult is sent through the Deku Tree's and the well's doors, and put on the open side coming out")
+    print("PASS: an adult is sent through the well's door, and put on the open side coming out")
 
 
 if __name__ == "__main__":

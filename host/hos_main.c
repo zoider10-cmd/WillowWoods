@@ -2468,6 +2468,9 @@ static void oot_warp_out(Ctx *c, uint64_t actor, const char *map, int64_t now) {
    the way to the trigger: the Deku Tree's mouth is behind vines and rocks in the adult's forest, and the well's is past
    the hole under its door, which only a child crawls through. The trigger is not the actor's place (the actor moved in
    the map, a test's, changed nothing: seen without a window on the owner's two saves): it is baked with the map.
+   The Deku Tree's mouth is open for the adult since fixes 110 (the seed tool's DEKU_MOUTH_OUT: the pieces out of his map,
+   their baked collision colliding with nothing), so he walks in by the door's own trigger and out again; the well's
+   door is in the village's ground and stays as below.
    So an adult who walks up to where he is stopped (oot_adult_doors: where he stood on those saves, pushed forward) is
    sent through by the game's side, the request the door itself makes: the map change to the dungeon behind that door
    (the seed's entrances.txt, else its own), at the dungeon's entrance, with its first scene the first time
@@ -2488,11 +2491,10 @@ static const struct { const char *dungeon, *banc, *start, *next, *init; uint32_t
     {"GerudoTrainingGround", "GerudoTrainingGround", "GerudoTrainingGround_FromGerudoFortress", "FromGerudoFortress_ArriveTrainingGround", "FromGerudoFortress_ArriveTrainingGround", 0xd76c2b35u},
 };
 /* (and the way out. The dungeon's own way out puts Link where the door's start point is, which is past the obstacle: behind
-   the vines at the Deku Tree (seen: 90.0 115.5 -27.9, and walking on, the door's trigger again), behind the well's door
+   the vines at the Deku Tree (seen: 90.0 115.5 -27.9; open since fixes 110, the row gone), behind the well's door
    (-6.5 85.2 44.2, a wall with the child's hole in it before him). An adult found there (within `within` of `inside`) is
    put on the open side (`outside`, where the owner's saves stood), as the Tracker's Go there puts Link: oot_put_place) */
 static const struct { const char *door, *folder; float at[3], inside[3], within, outside[3]; } oot_adult_doors[] = {
-    {"InsideTheDekuTree", "KokiriForest", {87.63f, 115.29f, -30.44f}, {96.0f, 119.0f, -29.0f}, 7.0f, {83.62f, 114.91f, -31.82f}},
     {"BottomOfTheWell", "KakarikoVillage", {-13.30f, 86.21f, 43.80f}, {-4.0f, 85.2f, 44.2f}, 5.5f, {-17.30f, 85.19f, 43.59f}},
 };
 static float oot_put_place[3];   /* (a place Link is to be put at in the map he is in, and held a moment: asked for here, */
