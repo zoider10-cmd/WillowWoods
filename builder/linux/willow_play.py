@@ -22,6 +22,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import willow_ids  # noqa: E402  (same folder; python -I leaves it off the path)
+
 NAME = "Willow Woods"
 OPTIONS = "hookshot_options.ini"
 RANDO = "save_rando"
@@ -57,10 +60,23 @@ def write_lines(path, lines):
     os.replace(part, path)
 
 
-def replace_tree(source, target):
+def stage(game):
+    """where a seed waits while it takes another's place: never in mods/, whose every folder the game loads as a mod"""
+    return os.path.join(game, "user", "willow_stage")
+
+
+def switching(game):
+    """there only while willow_menu.py changes the save played"""
+    return os.path.join(game, "user", "willow_switching.txt")
+
+
+def replace_tree(source, target, beside=None):
     """target made a copy of source (None: taken away). The copy is whole before the old one goes; the old one comes back
-    if the new one cannot take its place"""
-    new, old = target + ".new", target + ".old"
+    if the new one cannot take its place. beside: the folder both wait in meanwhile (target's own when not given)"""
+    if beside:
+        os.makedirs(beside, exist_ok=True)
+    at = os.path.join(beside, os.path.basename(target)) if beside else target
+    new, old = at + ".new", at + ".old"
     if not os.path.lexists(target) and os.path.isdir(old):   # (a run stopped between the two renames below)
         os.rename(old, target)
     for left in (new, old):
@@ -188,13 +204,17 @@ def seed_in(game, name):
     lines = [line for line in lines if not seed_line(line)]
     if at is None or at > len(lines):
         at = next((i for i, line in enumerate(lines) if line.startswith(("options_version=", "pad_"))), len(lines))
-    replace_tree(files if os.path.isdir(files) else None, seed_mod(game))
+    replace_tree(files if os.path.isdir(files) else None, seed_mod(game), stage(game))
     write_lines(options_file(game), lines[:at] + kept + lines[at:])
 
 
-def setting_name(key):
-    words = key[len("rando_"):].replace("_", " ")
-    return "Seed number" if key == "rando_seed" else words[:1].upper() + words[1:]
+def say_change(key, was, now):
+    """a changed setting in the Randomizer page's words; its number when the table can't be read"""
+    try:
+        (label, before), (_, after) = willow_ids.words(key, was), willow_ids.words(key, now)
+    except (OSError, ValueError):
+        label, before, after = key, was, now
+    return "- %s: %s -> %s" % (label, before, after)
 
 
 # ---- questions ----
@@ -235,12 +255,12 @@ def tell(text, which=shutil.which, run=subprocess.run):
 
 def ask_seed(name, changes, ask=choose):
     """"own", "new" or None (cancelled)"""
-    shown = ["- %s: %s -> %s" % (setting_name(k), was, now) for k, was, now in changes[:15]]
+    shown = [say_change(*change) for change in changes[:15]]
     if len(changes) > 15:
         shown.append("- and %d more" % (len(changes) - 15))
     return ask("This save was played on another seed",
                '"%s" was last played with other randomizer settings. These changes move items, so its chests and rewards '
-               "would not hold what they held when you played it (each setting's number, before -> now):\n\n%s\n\n"
+               "would not hold what they held when you played it (before -> now):\n\n%s\n\n"
                "Its own seed: the save plays exactly as before, and the randomizer settings go back to that save's.\n"
                "The new settings: the save keeps its progress, but items move, and places you already checked may now hold "
                "something else." % (name, "\n".join(shown)),
@@ -322,7 +342,8 @@ def game_env(game, environ):
     return env
 
 
-def main(argv):
+def main(argv, before=None):
+    """before(game): asked first (willow_menu.py's menu), False not to start"""
     args = [a for a in argv if a != "--prepare"]
     if len(args) != 1:
         print(__doc__)
@@ -344,6 +365,12 @@ def main(argv):
         if running(exe):
             tell("%s is already running." % NAME)
             return 1
+        if os.path.lexists(switching(game)):
+            tell("Changing the save was cut short, so nothing is changed or started: the saves may be in the wrong places.\n\n"
+                 "Keep the game folder as it is and ask for help. What was being done is in:\n%s" % switching(game))
+            return 1
+        if before and not before(game):
+            return 0
         if not prepare(game):
             return 1
         if "--prepare" in argv:
@@ -354,7 +381,7 @@ def main(argv):
         sys.stderr.flush()
         os.execve(exe, [exe, "--user", os.path.join(game, "user")], game_env(game, os.environ))
     except (OSError, shutil.Error, UnicodeError) as e:
-        tell("%s could not start, so nothing more was changed:\n\n%s" % (NAME, e))
+        tell("%s could not start:\n\n%s" % (NAME, e))
     return 1
 
 

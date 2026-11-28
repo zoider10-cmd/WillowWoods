@@ -1,0 +1,316 @@
+"""builder/linux/willow_menu.py and willow_ids.py, Willow Woods' menu on Linux: its seed IDs are the game's own
+(gpu/vk/oot_rando.h, compiled here), a new seed only ever goes to an empty save, and changing the save is all done or not at
+all, whichever step fails. No game, no dialog: a folder made here."""
+import importlib
+import os
+import random
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+RUN_ALL_ARGS = ["--cc", "gcc"]
+RUN_ALL_SKIP = {"windows": "Linux's menu (fcntl, /proc)"}
+CC = sys.argv[sys.argv.index("--cc") + 1] if "--cc" in sys.argv else "gcc"
+if os.name != "nt":
+    sys.path.insert(0, str(ROOT / "builder" / "linux"))
+    ids, menu, play = (importlib.import_module(n) for n in ("willow_ids", "willow_menu", "willow_play"))
+
+HEADER_PROGRAM = r"""
+#include "%s"
+int main(void) {   /* the table, then an ID for each line "<seed> <choice> <choice> ..." */
+    for (int i = 0; i < OOT_RANDO_N; i++) {
+        printf("%%s\t%%s", oot_rando_settings[i].key, oot_rando_settings[i].label);
+        for (int c = 0; c < oot_rando_settings[i].count; c++) printf("\t%%s", oot_rando_settings[i].choices[c]);
+        printf("\n");
+    }
+    printf("--\n");
+    OotRando r;
+    char id[OOT_RANDO_ID_TEXT];
+    while (memset(&r, 0, sizeof r), scanf("%%d", &r.seed) == 1) {
+        for (int i = 0; i < OOT_RANDO_N; i++) if (scanf("%%d", &r.v[i]) != 1) return 1;
+        oot_rando_id(&r, id);
+        printf("%%s\n", id);
+    }
+    return 0;
+}
+"""
+
+
+@unittest.skipIf(os.name == "nt", "Linux's menu")
+class SeedIDs(unittest.TestCase):
+    def test_the_table_and_the_ids_are_the_games(self):
+        rows, rng, asked = ids.table(), random.Random(20261128), []
+        for n in range(400):   # (every form: the settings past a place left at 0)
+            last = rng.choice((0, 5, 16, 17, 28, 29, 41, 42, 53, 54, len(rows)))
+            asked.append((rng.choice((0, 1, ids.SEED_MAX, rng.randint(0, ids.SEED_MAX))),
+                          [rng.randrange(len(c)) if i < last else 0 for i, (_, _, c) in enumerate(rows)]))
+        with tempfile.TemporaryDirectory(prefix="willow-ids-") as tmp:
+            source, exe = Path(tmp) / "ids.c", Path(tmp) / "ids"
+            source.write_text(HEADER_PROGRAM % (ROOT / "gpu" / "vk" / "oot_rando.h").as_posix(), encoding="utf-8")
+            subprocess.run([CC, "-std=c11", "-w", str(source), "-o", str(exe)], check=True)
+            said = subprocess.run([str(exe)], input="\n".join("%d %s" % (s, " ".join(map(str, v))) for s, v in asked),
+                                  capture_output=True, text=True, check=True).stdout
+        table, made = said.split("--\n")
+        self.assertEqual([tuple(line.split("\t")) for line in table.splitlines()],
+                         [(k, label, *choices) for k, label, choices in rows])
+        made = made.split()
+        self.assertEqual(len(asked), len(made))
+        self.assertEqual({15, 20, 25, 30, 35}, {len(i.replace("-", "")) for i in made})
+        for (seed, values), want in zip(asked, made):
+            picks = {row[0]: v for row, v in zip(rows, values)}
+            self.assertEqual(want, ids.make(seed, picks))
+            self.assertEqual((seed, picks), ids.read(" " + want.lower().replace("0", "o").replace("1", "l") + "\n"))
+
+    def test_a_wrong_id_is_refused(self):
+        good = ids.make(12345, {"rando_chests": 3})
+        typo = ("2" if good[0] != "2" else "3") + good[1:]
+        for text in ("", "hello!", good[:-1], good + "0", typo, "0" * 36, "U" + good[1:], "١" * 15, "0" * 15):
+            with self.subTest(text=text), self.assertRaises(ids.BadID):
+                ids.read(text)
+
+    def test_settings_are_said_in_words(self):
+        self.assertEqual("- Chests: Overworld -> All", play.say_change("rando_chests", "1", "3"))
+        self.assertEqual("- Seed number: 5 -> 9", play.say_change("rando_seed", "5", "9"))
+        self.assertEqual("- Chests: Off -> 77", play.say_change("rando_chests", "0", "77"))
+
+
+@unittest.skipIf(os.name == "nt", "Linux's menu")
+class Saves(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="willow-menu-")
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name) / "game"
+        self.game = str(self.dir)
+        self.put("hookshot_options.ini", "dlss=3\nrando_on=1\nrando_seed=5\nrando_chests=3\nrando_start_items=KS\npad_a=1\n")
+        # (as Windows writes it: its line ends, a slot's number before its name, a save beyond the ten without one)
+        self.put("user/save_slots/save_rando.txt", "Save 3\r\n1|Save 1\r\n2|Owl\r\n3|Save 3\r\nExtra\r\n")
+        self.put("user/save_rando/acc/progress.sav", "three")
+        self.put("rando/collected.txt", "three's record")
+        self.put("mods/rando-seed/romfs/a.bin", "seed five")
+        self.put("mods/rando-seed/only_five.txt", "five")
+        self.put("user/save_slots/save_rando/Owl/acc/progress.sav", "owl")
+        self.put("user/save_slots/save_rando/Owl.collected.txt", "owl's record")
+        self.put("user/save_slots/seeds/Owl.txt", "rando_seed=7\nrando_chests=1\n")
+        self.put("user/save_slots/seeds/Owl/romfs/a.bin", "seed seven")
+        self.put("user/save_slots/save_rando/Extra/acc/progress.sav", "extra")
+        play.seed_keep(self.game, "Save 3")
+        told = mock.patch.object(play, "tell", lambda text: self.told.append(text))
+        noticed = mock.patch.object(menu, "notice", lambda text: None)
+        self.told = []
+        for patch in (told, noticed):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def put(self, name, text):
+        path = self.dir / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+
+    def read(self, name):
+        return (self.dir / name).read_bytes().decode("utf-8")
+
+    def tree(self):
+        """every file but the stage's and a write's own .part"""
+        return {str(p.relative_to(self.dir)): p.read_bytes() for p in self.dir.rglob("*")
+                if p.is_file() and "willow_stage" not in p.parts and p.suffix != ".part"}
+
+    def answers(self, *left):
+        left, self.asked = list(left), []
+
+        def ask(title, text, choices=None, *rest):
+            self.asked.append((title, text, choices))
+            return left.pop(0)
+        return ask
+
+    def made(self, game, script, mod, on, log):
+        self.put("mods/rando-seed/romfs/a.bin", "a new seed")
+        return None
+
+    def test_the_list_is_read_as_windows_writes_it(self):
+        current, names, slots = menu.saves(self.game)
+        self.assertEqual(("Save 3", ["Save 1", "Owl", "Save 3", "Extra"]), (current, names))
+        self.assertEqual({"save 1": 1, "owl": 2, "save 3": 3}, slots)
+        (self.dir / "user/save_slots/save_rando.txt").unlink()
+        current, names, slots = menu.saves(self.game)
+        self.assertEqual("Save 1", current)
+        self.assertEqual(["Save %d" % n for n in range(1, 11)] + ["Extra", "Owl"], names)
+        self.assertEqual(10, len(slots))
+
+    def test_there_and_back_changes_nothing(self):
+        before = self.tree()
+        menu.switch(self.game, "Owl")
+        self.assertEqual("owl", self.read("user/save_rando/acc/progress.sav"))
+        self.assertEqual("owl's record", self.read("rando/collected.txt"))
+        self.assertEqual("three", self.read("user/save_slots/save_rando/Save 3/acc/progress.sav"))
+        self.assertEqual("three's record", self.read("user/save_slots/save_rando/Save 3.collected.txt"))
+        self.assertEqual("seed seven", self.read("mods/rando-seed/romfs/a.bin"))
+        self.assertFalse((self.dir / "mods/rando-seed/only_five.txt").exists())
+        self.assertEqual("dlss=3\nrando_on=1\nrando_seed=7\nrando_chests=1\npad_a=1\n", self.read("hookshot_options.ini"))
+        self.assertEqual("Owl\n1|Save 1\n2|Owl\n3|Save 3\nExtra\n", self.read("user/save_slots/save_rando.txt"))
+        self.assertEqual(["rando-seed"], os.listdir(self.dir / "mods"), "nothing else the game would load as a mod")
+        menu.switch(self.game, "save 3")
+        after = self.tree()
+        listed = "user/save_slots/save_rando.txt"
+        self.assertEqual(before.pop(listed).replace(b"\r\n", b"\n"), after.pop(listed))
+        self.assertEqual(before, after)
+
+    def fail_each_step(self, act):
+        """act run over and over, its 1st, 2nd, 3rd... file step failing: each time every file is as it was"""
+        before, real = self.tree(), {n: getattr(os, n) for n in ("rename", "replace", "mkdir")}
+        mods = sorted(os.listdir(self.dir / "mods"))
+        for fail in range(1, 200):
+            left = [fail]
+
+            def step(name):
+                def run(*args, **kwargs):
+                    # (makedirs asks for folders that are there too, and takes any error then: not a step)
+                    there = name == "mkdir" and os.path.isdir(args[0])
+                    if not there and "willow_switching" not in str(args[-1]):
+                        left[0] -= 1
+                        if left[0] == 0:
+                            raise OSError("step %d (%s) failed" % (fail, name))
+                    return real[name](*args, **kwargs)
+                return run
+            with mock.patch.multiple(os, **{n: step(n) for n in real}):
+                try:
+                    act()
+                    stopped = False
+                except (OSError, menu.SaveError, menu.shutil.Error):
+                    stopped = True
+            if left[0] > 0:
+                self.assertFalse(stopped)
+                return fail - 1
+            self.assertTrue(stopped, "step %d's failure was not noticed" % fail)
+            self.assertEqual(before, self.tree(), "after step %d failed" % fail)
+            self.assertEqual(mods, sorted(os.listdir(self.dir / "mods")), "after step %d failed" % fail)
+            self.assertFalse(os.path.lexists(play.switching(self.game)))
+        self.fail("it never ended")
+
+    def test_whichever_step_of_a_change_fails_everything_is_put_back(self):
+        self.assertGreater(self.fail_each_step(lambda: menu.switch(self.game, "Owl")), 8)
+        self.assertEqual("owl", self.read("user/save_rando/acc/progress.sav"))
+
+    def test_whichever_step_of_a_new_save_fails_everything_is_put_back(self):
+        self.put("hookshot_options.ini", self.read("hookshot_options.ini").replace("rando_on=1", "rando_on=0"))
+        lines = menu.new_lines(self.game, 9)
+        self.assertGreater(self.fail_each_step(lambda: menu.switch(self.game, menu.free_save(self.game), lines)), 6)
+        self.assertIn("rando_on=1", self.read("hookshot_options.ini"))
+
+    def test_an_undo_that_fails_stops_everything_after(self):
+        real, n = os.rename, [0]
+
+        def rename(*args):
+            n[0] += 1
+            if n[0] >= 2:
+                raise OSError("the disk is gone")
+            return real(*args)
+        with mock.patch.object(os, "rename", rename), self.assertRaises(menu.SaveError):
+            menu.switch(self.game, "Owl")
+        self.assertTrue(os.path.isfile(play.switching(self.game)))
+        self.put("image.bin", "")
+        self.put("hookshot", "#!/bin/sh\ntouch started\n")
+        os.chmod(self.dir / "hookshot", 0o755)
+        before = self.tree()
+        self.assertEqual(1, play.main([self.game], lambda game: self.fail("the menu is not shown")))
+        self.assertIn("cut short", self.told[-1])
+        self.assertEqual(before, {k: v for k, v in self.tree().items() if not k.endswith("willow_play.lock")})
+
+    def test_saves_waiting_under_the_name_played_stop_the_change(self):
+        self.put("user/save_slots/save_rando/save 3/acc/progress.sav", "another")
+        before = self.tree()
+        for act in (lambda: menu.switch(self.game, "Owl"), lambda: menu.switch(self.game, "nothing"),
+                    lambda: menu.switch(self.game, "../../save"), lambda: menu.switch(self.game, "Owl", ["rando_seed=1"])):
+            with self.assertRaises(menu.SaveError):
+                act()
+            self.assertEqual(before, self.tree())
+
+    def test_a_new_seed_goes_to_an_empty_save_alone(self):
+        before = self.tree()
+        self.assertEqual("Save 1", menu.free_save(self.game))
+        self.assertTrue(menu.menu(self.game, self.answers("new", "yes"), None, self.made))
+        self.assertIn('"Save 3" is kept as it is', self.asked[1][1])
+        self.assertEqual("no", self.asked[1][2][0][0], "Cancel is the first choice")
+        self.assertEqual("Save 1", menu.saves(self.game)[0])
+        self.assertEqual([], [f for f in (self.dir / "user/save_rando").rglob("*")])
+        self.assertFalse((self.dir / "rando/collected.txt").exists())
+        self.assertNotIn("rando_seed=5\n", self.read("hookshot_options.ini"))
+        self.assertIn("rando_chests=3\n", self.read("hookshot_options.ini"))
+        self.assertEqual("a new seed", self.read("user/save_slots/seeds/Save 1/romfs/a.bin"))
+        menu.switch(self.game, "Save 3")
+        after = self.tree()
+        for name in before:
+            if name != "user/save_slots/save_rando.txt":
+                self.assertEqual(before[name], after[name], name)
+        self.assertEqual("Save 4", (self.put("user/save_slots/save_rando.txt", "Save 3\n3|Save 3\n4|Save 4\n"),
+                                    menu.free_save(self.game))[1], "not Save 1: it has a seed now")
+
+    def test_a_save_with_a_seed_or_a_record_is_not_free(self):
+        self.put("user/save_slots/seeds/save 1.txt", "rando_seed=3\n")
+        self.assertEqual("Save 11", menu.free_save(self.game))
+        self.put("user/save_slots/save_rando/Save 11.collected.txt", "left")
+        self.assertEqual("Save 12", menu.free_save(self.game))
+
+    def test_no_is_no(self):
+        before = self.tree()
+        for left in ((None,), ("new", None, None), ("new", "no", None), ("save", None, None), ("save", "2", "no", None),
+                     ("save", "2", None, None), ("paste", None)):
+            with self.subTest(answers=left):
+                self.assertFalse(menu.menu(self.game, self.answers(*left), lambda *a: None, self.made))
+                self.assertEqual(before, self.tree())
+
+    def test_a_seed_that_could_not_be_made_puts_the_save_before_back(self):
+        for on in ("1", "0"):
+            for tool in (lambda *a: "no zstandard", lambda *a: None):   # (it failed; it made nothing)
+                with self.subTest(on=on):
+                    self.put("hookshot_options.ini", "dlss=3\nrando_on=%s\nrando_seed=5\nrando_chests=3\n"
+                                                     "rando_start_items=KS\npad_a=1\n" % on)
+                    self.put("user/save_slots/save_rando.txt", "Save 3\n1|Save 1\n2|Owl\n3|Save 3\nExtra\n")
+                    before = self.tree()
+                    self.assertFalse(menu.menu(self.game, self.answers("new", "yes", None), None, tool))
+                    self.assertEqual(before, self.tree())
+                    self.assertIn('"Save 3" is the save played, as before', self.told[-1])
+
+    def test_a_pasted_id_is_the_new_saves_settings(self):
+        self.put("hookshot_options.ini", self.read("hookshot_options.ini") + "rando_import=XXXXX\n")
+        wanted = ids.make(4242, {"rando_chests": 1, "rando_no_logic": 1})
+        self.assertTrue(menu.menu(self.game, self.answers("paste", "yes"), lambda *a: wanted.lower(), self.made))
+        self.assertIn(wanted, self.asked[1][1])
+        self.assertIn("starting items", self.asked[1][1])
+        self.assertEqual(wanted, menu.id_of(play.seed_lines(self.game)))
+        options = self.read("hookshot_options.ini")
+        self.assertIn("rando_start_items=KS\n", options)
+        self.assertNotIn("rando_import", options)
+        self.assertEqual(1, options.count("rando_chests="))
+        self.assertIn("rando_on=1\n", options)
+
+    def test_a_wrong_id_changes_nothing(self):
+        before = self.tree()
+        self.assertFalse(menu.menu(self.game, self.answers("paste", None), lambda *a: "12345-12345-12345", self.made))
+        self.assertIn("That is not a seed ID", self.told[-1])
+        self.assertEqual(before, self.tree())
+
+    def test_the_id_shown_is_the_saves_own(self):
+        shown = []
+        self.put("hookshot_options.ini", "rando_on=1\nrando_seed=99\nrando_chests=1\n")
+        menu.menu(self.game, self.answers("id", None), lambda title, text, value: shown.append(value), self.made)
+        self.assertEqual([ids.make(5, {"rando_chests": 3})], shown)
+
+    def test_choosing_a_save_then_play(self):
+        self.assertTrue(menu.menu(self.game, self.answers("save", "1", "play"), None, self.made))
+        self.assertEqual(["Owl", "Extra   (no seed of its own kept)"], [words for _, words in self.asked[1][2]])
+        self.assertEqual("Owl", menu.saves(self.game)[0])
+
+    def test_a_line_typed(self):
+        for code, out, want in ((0, " ABC \n", "ABC"), (1, "ABC\n", None), (0, "", "")):
+            self.assertEqual(want, menu.ask_text("t", "x", which=lambda n: n == "kdialog",
+                                                 run=lambda *a, **k: SimpleNamespace(returncode=code, stdout=out)))
+        self.assertIsNone(menu.ask_text("t", "x", which=lambda n: None))
+
+
+if __name__ == "__main__":
+    unittest.main(argv=sys.argv[:1])

@@ -1,0 +1,409 @@
+"""Willow Woods' menu on Linux: Play, Choose save, New seed, Paste seed ID and the save's seed ID, asked with kdialog or
+zenity. Play itself is willow_play.py's.
+
+    python3 -I builder/linux/willow_menu.py <game folder>
+
+A new seed, pasted or not, always goes to an empty save: no save with progress is started over or written to (the Windows
+launcher can start one over; this has no such choice). It is made of the settings there are now, or the ID's: the
+Windows launcher's Randomizer page has no Linux version yet.
+
+The saves are the Windows launcher's, in the same files (Launcher.cs SaveSlots): the save played is in user/save_rando, the
+others wait in user/save_slots/save_rando/<name>, with <name>.collected.txt (the Tracker's record), and each has its seed
+in user/save_slots/seeds. switch() changes all of it or none: every step has its undo, and willow_play.py's SWITCHING file is
+there meanwhile. If it is still there at the next start (the power went, or an undo failed), nothing is changed or started.
+"""
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import willow_ids as ids  # noqa: E402  (same folder; python -I leaves it off the path)
+import willow_play as play  # noqa: E402
+
+DEFAULTS = 10
+
+
+class SaveError(Exception):
+    pass
+
+
+# ---- the saves ----
+def root(game):
+    return os.path.join(game, "user", play.SLOTS, play.RANDO)
+
+
+def list_file(game):
+    return root(game) + ".txt"
+
+
+def live(game):
+    return os.path.join(game, "user", play.RANDO)
+
+
+def same(a, b):
+    return a.lower() == b.lower()
+
+
+def waiting(game, name):
+    """a waiting save's folder (one of that name in other letters' cases is it, as on Windows)"""
+    try:
+        for there in sorted(os.listdir(root(game))):
+            if same(there, name) and os.path.isdir(os.path.join(root(game), there)):
+                return os.path.join(root(game), there)
+    except FileNotFoundError:
+        pass
+    return os.path.join(root(game), name)
+
+
+def record(game, name):
+    """a waiting save's record of the checks collected"""
+    return waiting(game, name) + ".collected.txt"
+
+
+def has_files(path):
+    return any(files for _, _, files in os.walk(path))
+
+
+def saves(game):
+    """(the save played, every save in its order, {a save's name in small letters: its slot, 1 to 10}): Launcher.cs
+    SaveSlots.Names and Slots"""
+    lines = play.read_lines(list_file(game))
+    current = (play.clean(lines[0]) if lines else "") or None
+    names, slots, plain, used = [], {}, [], set()
+
+    def add(name):
+        if name and not any(same(name, n) for n in names):
+            names.append(name)
+            return True
+        return False
+    for line in lines[1:]:
+        number, bar, rest = line.partition("|")
+        name = play.clean(rest if bar else line)
+        if not add(name):
+            continue
+        n = int(number) if bar and re.fullmatch(r"[0-9]{1,2}", number) else 0
+        if 1 <= n <= DEFAULTS and n not in used:
+            used.add(n)
+            slots[name.lower()] = n
+        else:
+            plain.append(name)
+    if not names and current is None:
+        current = "Save 1"
+        for n in range(1, DEFAULTS + 1):
+            add("Save %d" % n)
+            plain.append("Save %d" % n)
+    for name in plain:
+        m = re.fullmatch(r"Save ([0-9]{1,2})", name)
+        n = int(m.group(1)) if m else 0
+        if 1 <= n <= DEFAULTS and n not in used:
+            used.add(n)
+            slots[name.lower()] = n
+    try:   # (a save waiting in its folder that the list forgot is still a save)
+        for there in sorted(os.listdir(root(game))):
+            if os.path.isdir(os.path.join(root(game), there)) and there == play.clean(there):
+                add(there)
+    except FileNotFoundError:
+        pass
+    if current is None:
+        current = "Save 1"
+    if not any(same(current, n) for n in names):
+        names.insert(0, current)
+    return current, names, slots
+
+
+def kept(game, name):
+    return os.path.isfile(play.seed_kept(game, name)[0])
+
+
+def is_empty(game, name, current):
+    return not has_files(live(game) if same(name, current) else waiting(game, name))
+
+
+def free_save(game):
+    """a save for a new game: the first that holds nothing, no seed and no record, else one more ("Save 11" and on)"""
+    current, names, _ = saves(game)
+
+    def unused(name):
+        return not same(name, current) and not has_files(waiting(game, name)) and not kept(game, name) and \
+            not os.path.lexists(play.seed_kept(game, name)[1]) and not os.path.lexists(record(game, name))
+    for name in names:
+        if unused(name):
+            return name
+    n = DEFAULTS + 1
+    while any(same("Save %d" % n, name) for name in names) or not unused("Save %d" % n):
+        n += 1
+    return "Save %d" % n
+
+
+def _bytes(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def _put_back(path, data):
+    if data is None:
+        if os.path.lexists(path):
+            os.remove(path)
+    else:
+        with open(path + ".part", "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(path + ".part", path)
+
+
+def switch(game, name, new_seed=None):
+    """The save `name` made the one played, with its seed: the one played goes out whole, the chosen one comes in. new_seed:
+    name is a save free_save gave, and these lines are its seed's settings (its files are made after, by the seed tool).
+    All of it or none; SaveError or OSError says why not."""
+    current, names, slots = saves(game)
+    found = next((n for n in names if same(n, name)), None)
+    if new_seed is None and found is None:
+        raise SaveError("That save is not there any more.")
+    if new_seed is not None and not same(name, free_save(game)):
+        raise SaveError("\"%s\" is not an empty save any more." % name)
+    name = found or name
+    if same(name, current):
+        return
+    stage = play.stage(game)
+    here, out, come = live(game), waiting(game, current), waiting(game, name)
+    out_record, come_record = record(game, current), record(game, name)
+    now_record = os.path.join(game, "rando", "collected.txt")
+    for path in (here, out, come, root(game), play.seed_mod(game)):
+        if os.path.islink(path):
+            raise SaveError("%s is a link, so nothing was changed." % path)
+    if has_files(here) and os.path.lexists(out):
+        raise SaveError("\"%s\" has saves waiting already, so nothing was changed. Look in:\n%s" % (current, out))
+    if os.path.isdir(stage):   # (an old switch's leavings: that one ended well, or SWITCHING would still be there)
+        shutil.rmtree(stage)
+    os.makedirs(root(game), exist_ok=True)
+    os.makedirs(stage)
+    if not kept(game, current):
+        play.seed_keep(game, current)   # (as Windows: one never played from here keeps the seed there is now)
+    marker, undo = play.switching(game), []
+
+    def move(source, target):
+        os.rename(source, target)
+        undo.append(lambda: os.rename(target, source))
+
+    def write(path, lines):
+        before = _bytes(path)
+        undo.append(lambda: _put_back(path, before))
+        play.write_lines(path, lines)
+    play.write_lines(marker, ["from=" + current, "to=" + name])
+    try:
+        if os.path.isdir(here):
+            move(here, out if has_files(here) else os.path.join(stage, "empty"))
+        if os.path.isdir(come):
+            move(come, here)
+        else:
+            os.mkdir(here)
+            undo.append(lambda: os.rmdir(here))
+        if os.path.isfile(out_record):
+            move(out_record, os.path.join(stage, "old_record.txt"))
+        if os.path.isfile(now_record):
+            move(now_record, out_record)
+        if os.path.isfile(come_record):
+            move(come_record, now_record)
+        text = play.seed_kept(game, name)[0]
+        if new_seed is not None:
+            os.makedirs(os.path.dirname(text), exist_ok=True)
+            write(text, new_seed)
+        if os.path.isfile(text):
+            mod = play.seed_mod(game)
+            if os.path.isdir(mod):
+                move(mod, os.path.join(stage, "rando-seed"))
+            undo.append(lambda: shutil.rmtree(mod) if os.path.isdir(mod) else None)
+            options = play.options_file(game)
+            before = _bytes(options)
+            undo.append(lambda: _put_back(options, before))
+            play.seed_in(game, name)
+            if new_seed is not None and not play.rando_on(game):
+                lines = [line for line in play.read_lines(options) if line.partition("=")[0].strip() != "rando_on"]
+                at = next((i for i, line in enumerate(lines) if play.seed_line(line)), len(lines))
+                play.write_lines(options, lines[:at] + ["rando_on=1"] + lines[at:])
+        if not found:
+            names = names + [name]
+        write(list_file(game), [name] + ["%d|%s" % (slots[n.lower()], n) if n.lower() in slots else n for n in names])
+    except BaseException as e:
+        try:
+            for step in reversed(undo):
+                step()
+        except OSError as again:   # (the marker stays: nothing is started or changed until it is looked at)
+            raise SaveError("Changing the save failed (%s), and it could not all be put back (%s).\n\nNothing more will be "
+                            "changed. Keep the game folder as it is and ask for help." % (e, again)) from e
+        os.remove(marker)
+        raise
+    os.remove(marker)
+    shutil.rmtree(stage, ignore_errors=True)
+
+
+def drop_new(game, name):
+    """a save new_save made, taken away again once another is the one played: its seed, and its name if it has no slot.
+    Never one with files"""
+    current, names, slots = saves(game)
+    if same(name, current) or has_files(waiting(game, name)):
+        return
+    text, files = play.seed_kept(game, name)
+    if os.path.isfile(text):
+        os.remove(text)
+    if os.path.isdir(files):
+        shutil.rmtree(files)
+    if os.path.isdir(waiting(game, name)):   # (empty folders at most)
+        shutil.rmtree(waiting(game, name))
+    names = [n for n in names if not same(n, name) or n.lower() in slots]
+    play.write_lines(list_file(game), [current] + ["%d|%s" % (slots[n.lower()], n) if n.lower() in slots else n for n in names])
+
+
+# ---- seeds ----
+def number(text):
+    return int(text) if text.isascii() and text.isdigit() else 0
+
+
+def id_of(lines):
+    v = play.values(lines)
+    return ids.make(number(v.get("rando_seed", "0")), {k: number(v.get(k, "0")) for k, _, _ in ids.table()})
+
+
+def seed_of(game, name):
+    """the lines of the save's own seed, else the settings there are now"""
+    return play.read_lines(play.seed_kept(game, name)[0]) if kept(game, name) else play.seed_lines(game)
+
+
+def new_lines(game, seed, picks=None):
+    """a new seed's lines: the settings there are now with that number; picks (a seed ID's): its settings in their place.
+    What no ID holds (the starting items) stays as it is, as on Windows; a rando_import line goes: it would undo the rest"""
+    drop = {"rando_seed", "rando_import"} | set(picks or ())
+    lines = [line for line in play.seed_lines(game) if line.partition("=")[0].strip() not in drop]
+    return lines + ["%s=%d" % pick for pick in (picks or {}).items()] + ["rando_seed=%d" % seed]
+
+
+def new_save(game, name, lines, tool=play.run_tool):
+    """the new save made the one played and its seed made. None, or what went wrong: then the save played before is the one
+    played again, on its own seed, and the new one is gone"""
+    before = saves(game)[0]
+    was_on = play.rando_on(game)
+    switch(game, name, lines)
+    problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
+    if problem is None and not os.path.isdir(play.seed_mod(game)):
+        problem = "The seed tool made no seed. Are Chests off in these settings?"
+    if problem is None:
+        play.seed_keep(game, name)
+        return None
+    switch(game, before)
+    if not was_on:
+        lines = play.read_lines(play.options_file(game))
+        play.write_lines(play.options_file(game), ["rando_on=0" if line.startswith("rando_on=") else line for line in lines])
+    drop_new(game, name)
+    return problem
+
+
+# ---- the menu ----
+def ask_text(title, text, initial="", which=shutil.which, run=subprocess.run):
+    """a line typed or pasted, None when cancelled or there is no way to ask"""
+    if which("kdialog"):
+        command = ["kdialog", "--title", title, "--inputbox", text, initial]
+    elif which("zenity"):
+        command = ["zenity", "--entry", "--title=" + title, "--text=" + text, "--entry-text=" + initial]
+    else:
+        return None
+    try:
+        done = run(command, stdout=subprocess.PIPE, text=True)
+    except OSError:
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def notice(text):
+    try:
+        if shutil.which("notify-send"):
+            subprocess.Popen(["notify-send", "--app-name=" + play.NAME, play.NAME, text],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
+def choose_save(game, ask):
+    current, names, _ = saves(game)
+    others = [n for n in names if not same(n, current) and not is_empty(game, n, current)]
+    if not others:
+        play.tell("There is no other save with progress. New seed makes a new one.")
+        return
+    tags = {str(i + 1): n for i, n in enumerate(others)}
+    picked = ask("Choose save", "Now: \"%s\". It is kept as it is, with its seed. Change to:" % current,
+                 [(tag, n + ("" if kept(game, n) else "   (no seed of its own kept)")) for tag, n in tags.items()])
+    if picked is None:
+        return
+    name = tags[picked]
+    if not kept(game, name) and ask(
+            "No seed kept for this save", "\"%s\" has no seed of its own kept here, so it would be played on the seed there "
+            "is now. Its chests may not hold what they held before." % name,
+            [("no", "Don't change the save (recommended)"), ("yes", "Change to it anyway")]) != "yes":
+        return
+    switch(game, name)
+
+
+def make_new(game, ask, seed, picks, tool):
+    """whether the new save is ready to be played"""
+    current, _, _ = saves(game)
+    name, lines = free_save(game), new_lines(game, seed, picks)
+    about = "the seed ID's settings" if picks else "the randomizer settings there are now"
+    if any(line.startswith("rando_start_items=") and line.partition("=")[2].strip() for line in lines):
+        about += " (and the starting items there are now, which a seed ID does not hold)"
+    here = "\"%s\" is kept as it is, with its progress and its seed." % current if not is_empty(game, current, current) \
+        else "\"%s\", played now, has no progress." % current
+    if ask("New seed", "A new, empty save, \"%s\", will be made and played next, with %s.\n\nSeed ID: %s\n\n%s Choose save goes "
+           "back to a save with progress.\n\nMaking the seed takes about half a minute, then the game starts."
+           % (name, about, id_of(lines), here),
+           [("no", "Cancel"), ("yes", "Make the seed in \"%s\" and play" % name)]) != "yes":
+        return False
+    notice("Making the new seed. The game starts when it is ready.")
+    problem = new_save(game, name, lines, tool)
+    if problem is not None:
+        play.tell("The seed could not be made, so \"%s\" is the save played, as before:\n\n%s" % (current, problem))
+    return problem is None
+
+
+def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool):
+    """True: play the save there is now"""
+    while True:
+        try:
+            current, _, _ = saves(game)
+            on = play.rando_on(game)
+            about = ("Save: \"%s\"%s" % (current, "   (empty: a new game)" if is_empty(game, current, current) else "")) if on \
+                else "The randomizer is off: Play starts the normal game. New seed turns it on."
+            picked = ask(play.NAME, about, [("play", "Play"), ("save", "Choose save"), ("new", "New seed"),
+                                            ("paste", "Paste seed ID"), ("id", "Show this save's seed ID")])
+            if picked is None:
+                return False
+            if picked == "play":
+                return True
+            if picked == "save":
+                choose_save(game, ask)
+            elif picked == "new":
+                if make_new(game, ask, random.SystemRandom().randint(1, ids.SEED_MAX - 1), None, tool):
+                    return True
+            elif picked == "paste":
+                pasted = text("Paste seed ID", "Paste the seed ID here (Ctrl+V). It goes to a new, empty save.")
+                if pasted:
+                    seed, picks = ids.read(pasted)
+                    if make_new(game, ask, seed, picks, tool):
+                        return True
+            else:
+                text("Seed ID", "The seed ID of \"%s\", to copy (Ctrl+C):" % current, id_of(seed_of(game, current)))
+        except ids.BadID as e:
+            play.tell("That is not a seed ID: %s." % e)
+        except (SaveError, OSError, shutil.Error, ValueError) as e:
+            play.tell(str(e))
+            if os.path.lexists(play.switching(game)):
+                return False
+
+
+if __name__ == "__main__":
+    sys.exit(play.main(sys.argv[1:], menu))
