@@ -34,7 +34,7 @@ def main():
           S.ZT in q(S.ADULT, "WaterTemple", True, True), "the crater, the Fire Temple or the Water Temple no longer ask for their tunic")
     check(S.PLACEMENT >= S.TUNIC_WATER_FROM == 17, "the change is not placement 17's")
     script = open(os.path.join(HERE, "..", "tools", "rando", "rando_seed.py"), encoding="utf-8").read()
-    check(script.count(", placement >= 12, deep)") == 5 and "deep = a.quests and placement >= TUNIC_WATER_FROM" in script and
+    check(script.count(", placement >= 12, deep)") == 6 and "deep = a.quests and placement >= TUNIC_WATER_FROM" in script and
           "needs = {h: TUNIC_DRY.get(h, n) for h, n in needs.items()}" in script and
           "TUNIC_DRY[h] if deep and h in TUNIC_DRY else heart_rule(h, lying[h][0])" in script,
           "the chests', Skulltulas' and pieces' rules are not given the deep water's tunic by placement")

@@ -87,8 +87,8 @@ check('a.entrances = ini["rando_entrances"] if ini["rando_entrances"] in ENTRANC
 check('(" entrances %d%s%s" % (a.entrances, " ageless" if a.entrances >= 2 and (a.ageless or 0) & 2 else "", " mixed %d" % ((a.ageless or 0) & 6) if a.entrance_mix and (a.ageless or 0) & 2 else "") if a.entrances else "")' in main,
       "the setting is not on the stamp, or Either age's items is not with the child's group")
 check("for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):" in main and
-      "group = child_pool(bool((a.ageless or 0) & 2))" in main and
-      "child_pool = lambda items: ENTRANCE_CHILD + ((JABU,) if with_jabu else ()) if a.no_logic else entrance_child_pool(bool(door_rules), bool(a.open_forest), items, with_jabu, adult_doors)" in main and
+      "group = child_pool(bool((a.ageless or 0) & 2), placement >= STONES_FROM)" in main and
+      "child_pool = lambda items, shut=False: ENTRANCE_CHILD + ((JABU,) if with_jabu else ()) if a.no_logic else entrance_child_pool(bool(door_rules) or shut, bool(a.open_forest), items, with_jabu, adult_doors)" in main and
       'behind.update(entrance_shuffle(seed, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))' in main, "the shuffle's calls")
 block = main[main.index("    for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):"):main.index("    # (the tokens are placed by the logic when a rule counts them")]
 for line in ("door_access = {door: door_needs[door] if door in door_needs else entrance_access(needs, spots, door) for door in behind}",
