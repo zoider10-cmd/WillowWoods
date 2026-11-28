@@ -96,9 +96,9 @@ def source_contract():
         "windows_stop.c": ["TerminateProcess(GetCurrentProcess(), 0);",
                            "TerminateProcess(GetCurrentProcess(), STOP_TIMEOUT_EXIT);"],
         "posix/win32_posix.c": ["_exit((int)code);", "ExitProcess(code);"],  # platform implementations
-        # (Willow Woods keeps its own updater, the Update button for its releases: the game's close for an update is a clean
-        # end; a forked child whose exec failed exits as the child it is, the parent's record untouched)
-        "hos_update.c": ["_exit(127);", "_exit(127);", "_exit(0);"],
+        # (Willow Woods' update check on Linux only opens its releases page and the game goes on: a forked child whose exec
+        # failed exits as the child it is, the parent's record untouched)
+        "hos_update.c": ["_exit(127);"],
     }
     observed = {}
     for path in (ROOT / "host").rglob("*.c"):

@@ -367,40 +367,17 @@ static int pipe_tag(const char *cmd, char *tag, size_t cap) {
     return 0;
 }
 
+/* (Willow Woods' own releases alone, as Windows: the list's first, the newest, pre-releases too) */
 static int latest_tag(char *tag, size_t cap) {
-    if (pipe_tag("curl -fsSL --max-time 4 --retry 2 -A Hookshot-update-check "
-                 "-H \"Accept: application/vnd.github+json\" "
-                 "https://api.github.com/repos/NotRexed/Hookshot/releases/latest 2>/dev/null", tag, cap))
-        return 1;
-    return pipe_tag("curl -fsSL --max-time 8 --retry 2 -A Hookshot-update-check "
-                    "https://github.com/NotRexed/Hookshot/releases/latest/download/hookshot-linux.txt 2>/dev/null", tag, cap);
-}
-
-/* the builder an update installed (builder/linux/linux_update.py): <data>/hookshot/builder/versions/<current>/AppRun. The
-   builder= line names the AppImage that built the folder, which the player may have deleted since */
-static int installed_builder(char *out, size_t cap) {
-    const char *home = getenv("HOOKSHOT_BUILDER_HOME"), *data = getenv("XDG_DATA_HOME"), *user = getenv("HOME");
-    char root[MAX_PATH * 2], path[MAX_PATH * 2 + 64], tag[128];
-    if (home && *home) snprintf(root, sizeof root, "%s/hookshot/builder", home);
-    else if (data && *data) snprintf(root, sizeof root, "%s/hookshot/builder", data);
-    else if (user && *user) snprintf(root, sizeof root, "%s/.local/share/hookshot/builder", user);
-    else return 0;
-    snprintf(path, sizeof path, "%s/current", root);
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    const int got = fgets(tag, sizeof tag, f) != NULL;
-    fclose(f);
-    if (!got) return 0;
-    tag[strcspn(tag, "\r\n ")] = 0;
-    if (!safe_tag(tag)) return 0;
-    if (snprintf(out, cap, "%s/versions/%s/AppRun", root, tag) >= (int)cap) return 0;
-    return access(out, X_OK) == 0;
+    return pipe_tag("curl -fsSL --max-time 4 --retry 2 -A Hookshot-update-check "
+                    "-H \"Accept: application/vnd.github+json\" "
+                    "\"https://api.github.com/repos/zoider10-cmd/WillowWoods/releases?per_page=1\" 2>/dev/null", tag, cap);
 }
 
 void hos_update_check(void) {
     const char *off = getenv("HOOKSHOT_NO_UPDATE_CHECK");
     if (off && strcmp(off, "0")) return;
-    char path[MAX_PATH + 64], have[128], builder[MAX_PATH * 2], skipped[128] = "", tag[128];
+    char path[MAX_PATH + 64], have[128], skipped[128] = "", tag[128];
     DWORD n = hos_game_path_a(path, MAX_PATH);
     if (!n || n >= MAX_PATH) return;
     while (n && path[n - 1] != '/') n--;
@@ -419,16 +396,10 @@ void hos_update_check(void) {
     }
     fprintf(stderr, "update: this folder is %s, the latest release is %s\n", have, tag);
     if (!strcmp(tag, have) || !strcmp(tag, skipped) || not_newer(tag, have)) return;
-    snprintf(path, sizeof path, "%shookshot_version.txt", dir);
-    const int has_builder = installed_builder(builder, sizeof builder) ||
-                            (read_value(path, "builder", builder, sizeof builder) && access(builder, X_OK) == 0);
+    /* (the download page only: the builder named in the folder, or installed on the PC, can be another project's) */
     char text[1600], cmd[4096];
-    snprintf(text, sizeof text,
-             has_builder
-                 ? "A new version of Hookshot is out: %s (this game is %s). Update now? The game closes, and Hookshot Builder downloads only what changed and builds this folder again. Your saves and settings stay."
-                 : "A new version of Hookshot is out: %s (this game is %s). The builder that made this folder was not found. Open the download page?",
-             tag, have);
-    snprintf(cmd, sizeof cmd, "zenity --list --title=Hookshot --hide-header --column= --text='%s' 'Update now' 'Not now' 'Skip this version'", text);
+    snprintf(text, sizeof text, "A new version of Willow Woods is out: %s (this game is %s). Open the download page?", tag, have);
+    snprintf(cmd, sizeof cmd, "zenity --list --title=\"Willow Woods\" --hide-header --column= --text='%s' 'Open the page' 'Not now' 'Skip this version'", text);
     FILE *pick = popen(cmd, "r");
     if (!pick) return;
     char answer[64] = "";
@@ -442,25 +413,10 @@ void hos_update_check(void) {
         if (f) fprintf(f, "skip=%s\n", tag), fclose(f);
         return;
     }
-    if (strncmp(answer, "Update", 6)) return;
-    if (!has_builder) {
-        if (fork() == 0) {
-            execlp("xdg-open", "xdg-open", "https://github.com/NotRexed/Hookshot/releases/latest", (char *)0);
-            _exit(127);
-        }
-        return;
-    }
-    pid_t pid = fork();
-    if (pid == 0) {
-        execl(builder, builder, "--update", dir, "--tag", tag, (char *)0);
+    if (strncmp(answer, "Open", 4)) return;
+    if (fork() == 0) {
+        execlp("xdg-open", "xdg-open", "https://github.com/zoider10-cmd/WillowWoods/releases", (char *)0);
         _exit(127);
-    }
-    if (pid > 0) {
-        fprintf(stderr, "update: Hookshot Builder started to update to %s; the game closes\n", tag);
-        fflush(stderr);
-        void hos_crash_clean_end(void);   /* (a close for the update, not a crash: tests/test_crash_record.py) */
-        hos_crash_clean_end();
-        _exit(0);
     }
 }
 #else

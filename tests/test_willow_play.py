@@ -1,0 +1,237 @@
+"""builder/linux/willow_play.py, Willow Woods' Play on Linux: a save's seed is never changed without an answer, a failed seed
+is never kept as a save's, and the game reads the settings the seed tool reads. No game, no dialog: a folder made here."""
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parent.parent
+RUN_ALL_SKIP = {"windows": "Linux's Play (fcntl, /proc)"}
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("willow_play", ROOT / "builder" / "linux" / "willow_play.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@unittest.skipIf(os.name == "nt", "Linux's Play")
+class WillowPlay(unittest.TestCase):
+    def setUp(self):
+        self.wp = load()
+        self.tmp = tempfile.TemporaryDirectory(prefix="willow-play-")
+        self.addCleanup(self.tmp.cleanup)
+        self.game = Path(self.tmp.name) / "game"
+        self.put("hookshot_options.ini", "dlss=3\nrando_on=1\nrando_seed=5\nrando_chests=3\nrando_hints=1\npad_a=1\n")
+        self.put("user/save_slots/save_rando.txt", "Save 3\n1|Save 1\n2|Save 3\n")
+        self.put("user/save_rando/acc/progress.sav", "progress")
+        self.put("mods/rando-seed/romfs/a.bin", "seed five")
+        self.asked, self.ran = [], []
+
+    def put(self, name, text):
+        path = self.game / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def read(self, name):
+        return (self.game / name).read_text(encoding="utf-8")
+
+    def tree(self):
+        return {str(p.relative_to(self.game)): p.read_bytes() for p in self.game.rglob("*") if p.is_file()}
+
+    def ask(self, *answers):
+        left = list(answers)
+
+        def asked(title, text, choices):
+            self.asked.append((title, text, choices))
+            return left.pop(0)
+        return asked
+
+    def tool(self, *problems):
+        left = list(problems)
+
+        def ran(game, script, mod, on, log):
+            self.ran.append((script, on))
+            return left.pop(0) if left else None
+        return ran
+
+    def another_seed(self):
+        """Save 3 kept on seed 5, then the settings and the files made seed 9's"""
+        self.wp.seed_keep(str(self.game), "Save 3")
+        self.put("hookshot_options.ini", "dlss=3\nrando_on=1\nrando_seed=9\nrando_chests=1\nrando_hints=0\npad_a=1\n")
+        self.put("mods/rando-seed/romfs/a.bin", "seed nine")
+        self.put("mods/rando-seed/romfs/only_nine.bin", "nine")
+
+    def prepare(self, ask, tool):
+        return self.wp.prepare(str(self.game), ask, tool)
+
+    def test_the_settings_that_move_no_item_are_the_windows_launchers(self):
+        source = (ROOT / "launcher" / "Launcher.cs").read_text(encoding="utf-8-sig")
+        block = re.search(r"NoItemKeys = new HashSet<string> \{(.*?)\};", source, re.S)
+        self.assertIsNotNone(block)
+        self.assertEqual(set(re.findall(r'"(rando_\w+)"', block.group(1))), set(self.wp.NO_ITEM_KEYS))
+
+    def test_the_same_seed_is_not_asked_about_and_is_kept(self):
+        self.assertTrue(self.prepare(self.ask(), self.tool()))
+        self.assertEqual([], self.asked)
+        self.assertEqual([("rando_seed.py", True), ("rando_cosmetics.py", False)], self.ran)
+        self.assertEqual("rando_seed=5\nrando_chests=3\nrando_hints=1\n", self.read("user/save_slots/seeds/Save 3.txt"))
+        self.assertEqual("seed five", self.read("user/save_slots/seeds/Save 3/romfs/a.bin"))
+
+    def test_no_answer_changes_nothing_and_starts_nothing(self):
+        self.another_seed()
+        before = self.tree()
+        self.assertFalse(self.prepare(self.ask(None), self.tool()))
+        self.assertEqual(before, self.tree())
+        self.assertEqual([], self.ran)
+        self.assertEqual("own", self.asked[0][2][0][0], "its own seed is the first choice")
+        self.assertIn("Seed number: 5 -> 9", self.asked[0][1])
+        self.assertNotIn("Hints", self.asked[0][1], "a setting that moves no item is not listed")
+
+    def test_its_own_seed_comes_back_whole(self):
+        self.another_seed()
+        self.assertTrue(self.prepare(self.ask("own"), self.tool()))
+        self.assertEqual("dlss=3\nrando_on=1\nrando_seed=5\nrando_chests=3\nrando_hints=1\npad_a=1\n",
+                         self.read("hookshot_options.ini"))
+        self.assertEqual("seed five", self.read("mods/rando-seed/romfs/a.bin"))
+        self.assertFalse((self.game / "mods/rando-seed/romfs/only_nine.bin").exists())
+        self.assertEqual("seed five", self.read("user/save_slots/seeds/Save 3/romfs/a.bin"))
+
+    def test_the_new_settings_become_the_saves(self):
+        self.another_seed()
+        self.assertTrue(self.prepare(self.ask("new"), self.tool()))
+        self.assertIn("rando_seed=9", self.read("user/save_slots/seeds/Save 3.txt"))
+        self.assertEqual("seed nine", self.read("user/save_slots/seeds/Save 3/romfs/a.bin"))
+
+    def test_only_settings_that_move_no_item_or_a_0_left_out_are_not_another_seed(self):
+        self.wp.seed_keep(str(self.game), "Save 3")
+        self.put("hookshot_options.ini", "rando_on=1\nrando_seed=5\nrando_chests=3\nrando_hints=0\nrando_frogs=0\n")
+        self.assertFalse(self.wp.seed_differs(str(self.game), "Save 3"))
+
+    def test_an_empty_save_is_not_asked_about(self):
+        self.another_seed()
+        (self.game / "user/save_rando/acc/progress.sav").unlink()
+        self.assertTrue(self.prepare(self.ask(), self.tool()))
+        self.assertEqual([], self.asked)
+
+    def test_a_seed_that_failed_is_never_kept(self):
+        for answer, started in (("yes", True), ("no", False), (None, False)):
+            with self.subTest(answer=answer):
+                self.another_seed()
+                kept = self.read("user/save_slots/seeds/Save 3.txt")
+                self.assertEqual(started, self.prepare(self.ask("new", answer), self.tool("no zstandard")))
+                self.assertEqual(kept, self.read("user/save_slots/seeds/Save 3.txt"))
+                self.put("hookshot_options.ini", "rando_on=1\nrando_seed=5\nrando_chests=3\n")
+                self.put("mods/rando-seed/romfs/a.bin", "seed five")
+
+    def test_the_randomizer_off_makes_no_seed(self):
+        self.another_seed()
+        self.put("hookshot_options.ini", "rando_on=0\nrando_seed=9\n")
+        self.assertTrue(self.prepare(self.ask(), self.tool()))
+        self.assertEqual([("rando_cosmetics.py", False)], self.ran)
+
+    def test_a_copy_that_fails_leaves_the_seed_as_it_was(self):
+        self.another_seed()
+        before = self.tree()
+
+        def full(source, target):
+            os.makedirs(target)
+            raise OSError("No space left on device")
+        self.wp.shutil = SimpleNamespace(copytree=full, rmtree=self.wp.shutil.rmtree)
+        with self.assertRaises(OSError):
+            self.wp.seed_in(str(self.game), "Save 3")
+        self.assertEqual(before, self.tree())
+
+    def test_a_stop_between_the_two_renames_is_put_right(self):
+        mod = self.game / "mods" / "rando-seed"
+        kept = self.game / "kept"
+        self.put("kept/b.bin", "b")
+        os.rename(mod, str(mod) + ".old")
+
+        def full(source, target):
+            raise OSError("No space left on device")
+        real = self.wp.shutil
+        self.wp.shutil = SimpleNamespace(copytree=full, rmtree=real.rmtree)
+        with self.assertRaises(OSError):
+            self.wp.replace_tree(str(kept), str(mod))
+        self.assertEqual("seed five", self.read("mods/rando-seed/romfs/a.bin"))
+
+    def test_an_answer_is_what_the_dialog_prints(self):
+        choices = [("own", "Own"), ("new", "New")]
+        for has in ("kdialog", "zenity"):
+            for code, out, want in ((0, "new\n", "new"), (0, "own\n", "own"), (1, "", None), (0, "", None),
+                                    (1, "new\n", None), (134, "", None), (0, "else\n", None)):
+                with self.subTest(dialog=has, code=code, out=out):
+                    got = self.wp.choose("t", "x", choices, which=lambda n: n == has,
+                                         run=lambda *a, **k: SimpleNamespace(returncode=code, stdout=out))
+                    self.assertEqual(want, got)
+        with open(os.devnull, "w") as quiet:
+            err, sys.stderr = sys.stderr, quiet
+            try:
+                self.assertIsNone(self.wp.choose("t", "x", choices, which=lambda n: None))
+            finally:
+                sys.stderr = err
+
+    def test_a_tool_is_run_and_its_words_kept(self):
+        self.put("romfs/x", "")
+        self.put("rando/rando_seed.py", "import sys\nprint('made', sys.argv[2])\n")
+        self.assertIsNone(self.wp.run_tool(str(self.game), "rando_seed.py", "rando-seed", True, "last_run.txt"))
+        self.assertEqual("made --if-changed\n", self.read("rando/last_run.txt"))
+        self.put("rando/rando_seed.py", "import sys\nsys.exit('no such place')\n")
+        self.assertEqual("no such place",
+                         self.wp.run_tool(str(self.game), "rando_seed.py", "rando-seed", True, "last_run.txt"))
+
+    def test_the_game_reads_the_seed_tools_settings_and_never_updates_itself(self):
+        env = self.wp.game_env("/g", {"HOOKSHOT_TOOLS": "x", "PYTHONHOME": "x", "LD_LIBRARY_PATH": "x", "HOME": "/h"})
+        self.assertEqual({"HOME": "/h", "HOOKSHOT_NO_UPDATE_CHECK": "1", "HOS_MASTER_QUEST": "0",
+                          "HOS_OPTIONS_FILE": "/g/hookshot_options.ini"}, env)
+        self.assertIn('getenv("HOS_OPTIONS_FILE")', (ROOT / "host" / "options_path.c").read_text(encoding="utf-8"))
+
+    def test_the_game_is_started_on_its_own_saves_and_a_second_play_is_refused(self):
+        self.put("image.bin", "")
+        self.put("hookshot_options.ini", "rando_on=0\n")
+        self.put("hookshot", "#!/bin/sh\necho \"$@\" > started.txt\necho \"$HOS_OPTIONS_FILE\" >> started.txt\n"
+                             "touch ready\nwhile [ ! -e stop ]; do sleep 0.05; done\n")
+        os.chmod(self.game / "hookshot", 0o755)
+        play = [sys.executable, "-I", str(ROOT / "builder/linux/willow_play.py"), str(self.game)]
+        env = dict(os.environ, PATH="/nonexistent:/usr/bin:/bin")
+        first = subprocess.Popen(play, env=env)
+        try:
+            for _ in range(200):
+                if (self.game / "ready").exists():
+                    break
+                try:
+                    first.wait(0.05)
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
+            self.assertTrue((self.game / "ready").exists())
+            # (no dialog in a check: an empty PATH has neither kdialog nor zenity)
+            second = subprocess.run(play, env=dict(os.environ, PATH="/nonexistent"), capture_output=True, text=True, timeout=20)
+            self.assertEqual(1, second.returncode)
+            self.assertIn("already running", second.stderr)
+        finally:
+            (self.game / "stop").touch()
+            first.wait(20)
+        real = os.path.realpath(self.game)
+        self.assertEqual("--user %s/user\n%s/hookshot_options.ini\n" % (real, real), self.read("started.txt"))
+
+
+class UpdateCheck(unittest.TestCase):
+    def test_the_games_update_check_asks_willow_woods_alone(self):
+        source = (ROOT / "host" / "hos_update.c").read_text(encoding="utf-8")
+        linux = source[source.index("#elif defined(__linux__)"):]
+        self.assertNotIn("NotRexed", linux)
+        self.assertIn("https://api.github.com/repos/zoider10-cmd/WillowWoods/releases?per_page=1", linux)
+        self.assertIn('"https://github.com/zoider10-cmd/WillowWoods/releases"', linux)
+        self.assertNotIn("execl(builder", linux, "no other project's builder is started")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,362 @@
+"""Willow Woods' Play on Linux: what launcher/Launcher.cs does when Play is pressed, without a window of its own. Its
+questions are asked with kdialog or zenity. Python's standard library; the seed tool also needs zstandard.
+
+    python3 -I builder/linux/willow_play.py <game folder>             the seed, the colours, then the game
+    python3 -I builder/linux/willow_play.py <game folder> --prepare   the seed and the colours only
+
+In order, as the launcher does (StartGame, RunRandomizer, RunCosmetics, SaveSlots):
+  1. A randomizer save with progress, last played on another seed (SaveSlots.SeedDiffers): asked which to play on, its own
+     seed (offered first) or the settings now. No answer, or no way to ask: nothing is changed and the game is not started.
+  2. rando/rando_seed.py --if-changed, with the randomizer on. What it said is kept in rando/last_run.txt. If it fails: asked
+     whether to start the game anyway.
+  3. The seed is kept as that save's (user/save_slots/seeds), in the same files as on Windows. Not when step 2 failed: the
+     seed there may then not be the one the settings say.
+  4. rando/rando_cosmetics.py --if-changed (rando/last_cosmetics.txt).
+  5. The game, on the folder's own user/ and settings: HOS_OPTIONS_FILE is <game folder>/hookshot_options.ini, the file the
+     seed tool reads, so a change in the game's menu reaches the next seed. (Started with neither, a Linux game moves user/
+     to ~/.local/share/hookshot; with --user alone, it keeps its settings in user/, which the seed tool does not read.)
+"""
+import fcntl
+import os
+import shutil
+import subprocess
+import sys
+
+NAME = "Willow Woods"
+OPTIONS = "hookshot_options.ini"
+RANDO = "save_rando"
+SLOTS = "save_slots"
+# (Launcher.cs SaveSlots.NoItemKeys: the settings that move no item. tests/test_willow_play.py checks the two agree)
+NO_ITEM_KEYS = frozenset((
+    "rando_skip_intro", "rando_skip_cutscenes", "rando_start_rupees", "rando_skulltulas_day", "rando_hints",
+    "rando_water_gate", "rando_ageless", "rando_ageless_items", "rando_ageless_tunics", "rando_chest_size",
+    "rando_bridge_medallions", "rando_ammo_pickups", "rando_rupee_fill", "rando_ganon_bridge", "rando_infinite_ammo",
+    "rando_epona_song", "rando_castle_guards", "rando_free_scarecrow", "rando_any_fish", "rando_skull_kid_fast",
+    "rando_skip_tower", "rando_archery_wins", "rando_fast_push", "rando_soil_bottle", "rando_gerudo_guards",
+    "rando_house_hints", "rando_fast_crawl"))
+BAD_NAME_CHARS = frozenset('"<>|:*?\\/')   # (Windows' own: the names are shared with its launcher's files)
+
+
+# ---- the files ----
+def read_lines(path):
+    """a text file's lines without their ends; [] when it is not there (any other error is the caller's)"""
+    try:
+        with open(path, encoding="utf-8-sig", errors="surrogateescape", newline=None) as f:
+            return f.read().splitlines()
+    except FileNotFoundError:
+        return []
+
+
+def write_lines(path, lines):
+    """the file written whole beside itself, then put in its place"""
+    part = path + ".part"
+    with open(part, "w", encoding="utf-8", errors="surrogateescape", newline="\n") as f:
+        f.writelines(line + "\n" for line in lines)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(part, path)
+
+
+def replace_tree(source, target):
+    """target made a copy of source (None: taken away). The copy is whole before the old one goes; the old one comes back
+    if the new one cannot take its place"""
+    new, old = target + ".new", target + ".old"
+    if not os.path.lexists(target) and os.path.isdir(old):   # (a run stopped between the two renames below)
+        os.rename(old, target)
+    for left in (new, old):
+        if os.path.isdir(left):
+            shutil.rmtree(left)
+    if source is not None:
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        shutil.copytree(source, new)
+    had = os.path.isdir(target)
+    if had:
+        os.rename(target, old)
+    try:
+        if source is not None:
+            os.rename(new, target)
+    except OSError:
+        if had:
+            os.rename(old, target)
+        raise
+    if had:
+        shutil.rmtree(old, ignore_errors=True)
+
+
+# ---- the settings ----
+def options_file(game):
+    return os.path.join(game, OPTIONS)
+
+
+def seed_line(line):
+    return line.startswith("rando_") and not line.startswith("rando_on=")
+
+
+def seed_lines(game):
+    return [line.strip() for line in read_lines(options_file(game)) if seed_line(line)]
+
+
+def rando_on(game):
+    on = False
+    for line in read_lines(options_file(game)):
+        key, eq, value = line.partition("=")
+        if eq and key.strip() == "rando_on":
+            on = value.strip() not in ("", "0")
+    return on
+
+
+def cosmetics_on(game):
+    for line in read_lines(os.path.join(game, "hookshot_cosmetics.ini")):
+        key, eq, value = line.partition("=")
+        if eq and key.strip().startswith("cosmetic_") and value.strip() not in ("", "0"):
+            return True
+    return False
+
+
+# ---- the saves and their seeds (Launcher.cs SaveSlots) ----
+def clean(name):
+    n = "".join(c for c in name if c >= " " and c not in BAD_NAME_CHARS).strip().rstrip(". ")
+    return n[:80].rstrip(". ")
+
+
+def current_save(game):
+    """the save being played: the list's first line, "Save 1" with no list"""
+    lines = read_lines(os.path.join(game, "user", SLOTS, RANDO + ".txt"))
+    return (clean(lines[0]) if lines else "") or "Save 1"
+
+
+def save_is_empty(game):
+    """whether the save being played holds nothing: no file in user/save_rando"""
+    return not any(files for _, _, files in os.walk(os.path.join(game, "user", RANDO)))
+
+
+def seed_kept(game, name):
+    """the save's kept seed: its settings' file and its files' folder, <name>.txt and <name>. A file of the same name in
+    other letters' cases is that one, as on Windows"""
+    root = os.path.join(game, "user", SLOTS, "seeds")
+    try:
+        for there in sorted(os.listdir(root)):
+            if there.lower() == (name + ".txt").lower():
+                name = there[:-4]
+                break
+    except FileNotFoundError:
+        pass
+    return os.path.join(root, name + ".txt"), os.path.join(root, name)
+
+
+def seed_mod(game):
+    return os.path.join(game, "mods", "rando-seed")
+
+
+def values(lines):
+    found = {}
+    for line in lines:
+        line = line.strip()
+        key, eq, value = line.partition("=")
+        if eq and seed_line(line):
+            found[key.strip()] = value.strip()
+    return found
+
+
+def seed_changes(game, name):
+    """what differs between the save's seed and the settings now, [(key, was, now)]; settings that move no item left out.
+    A line one side leaves out is 0, as the seed tool reads it"""
+    was, now = values(read_lines(seed_kept(game, name)[0])), values(seed_lines(game))
+    return [(key, was.get(key, "0"), now.get(key, "0")) for key in sorted(set(was) | set(now))
+            if key not in NO_ITEM_KEYS and was.get(key, "0") != now.get(key, "0")]
+
+
+def seed_differs(game, name):
+    return os.path.isfile(seed_kept(game, name)[0]) and bool(seed_changes(game, name))
+
+
+def seed_keep(game, name):
+    """the seed there is now kept as that save's: it is the one it is played on from now"""
+    text, files = seed_kept(game, name)
+    os.makedirs(os.path.dirname(text), exist_ok=True)
+    mod = seed_mod(game)
+    replace_tree(mod if os.path.isdir(mod) else None, files)
+    write_lines(text, seed_lines(game))
+
+
+def seed_in(game, name):
+    """that save's seed made the one there is: its files in mods/rando-seed, its settings in the options file"""
+    text, files = seed_kept(game, name)
+    kept = [line.strip() for line in read_lines(text) if line.strip()]
+    lines = read_lines(options_file(game))
+    at = next((i for i, line in enumerate(lines) if seed_line(line)), None)
+    lines = [line for line in lines if not seed_line(line)]
+    if at is None or at > len(lines):
+        at = next((i for i, line in enumerate(lines) if line.startswith(("options_version=", "pad_"))), len(lines))
+    replace_tree(files if os.path.isdir(files) else None, seed_mod(game))
+    write_lines(options_file(game), lines[:at] + kept + lines[at:])
+
+
+def setting_name(key):
+    words = key[len("rando_"):].replace("_", " ")
+    return "Seed number" if key == "rando_seed" else words[:1].upper() + words[1:]
+
+
+# ---- questions ----
+def choose(title, text, choices, which=shutil.which, run=subprocess.run):
+    """the tag of the choice made, of [(tag, words)], the first marked; None: closed, cancelled, or no way to ask. The answer
+    is what the dialog prints, never its exit code alone: one that fails to open can exit as a button does"""
+    if which("kdialog"):
+        command = ["kdialog", "--title", title, "--default", choices[0][1], "--menu", text]
+        for tag, words in choices:
+            command += [tag, words]
+    elif which("zenity"):
+        command = ["zenity", "--list", "--title=" + title, "--text=" + text, "--no-markup", "--hide-header", "--width=620",
+                   "--height=420", "--column=tag", "--column=words", "--hide-column=1", "--print-column=1"]
+        for tag, words in choices:
+            command += [tag, words]
+    else:
+        print("%s: %s\n(neither kdialog nor zenity is here to ask with)" % (title, text), file=sys.stderr)
+        return None
+    try:
+        done = run(command, stdout=subprocess.PIPE, text=True)
+    except OSError as e:
+        print("%s: the question could not be asked: %s" % (title, e), file=sys.stderr)
+        return None
+    answer = done.stdout.strip()
+    return answer if done.returncode == 0 and answer in [tag for tag, _ in choices] else None
+
+
+def tell(text, which=shutil.which, run=subprocess.run):
+    print(text, file=sys.stderr)
+    try:
+        if which("kdialog"):
+            run(["kdialog", "--title", NAME, "--error", text])
+        elif which("zenity"):
+            run(["zenity", "--error", "--title=" + NAME, "--no-markup", "--text=" + text])
+    except OSError:
+        pass
+
+
+def ask_seed(name, changes, ask=choose):
+    """"own", "new" or None (cancelled)"""
+    shown = ["- %s: %s -> %s" % (setting_name(k), was, now) for k, was, now in changes[:15]]
+    if len(changes) > 15:
+        shown.append("- and %d more" % (len(changes) - 15))
+    return ask("This save was played on another seed",
+               '"%s" was last played with other randomizer settings. These changes move items, so its chests and rewards '
+               "would not hold what they held when you played it (each setting's number, before -> now):\n\n%s\n\n"
+               "Its own seed: the save plays exactly as before, and the randomizer settings go back to that save's.\n"
+               "The new settings: the save keeps its progress, but items move, and places you already checked may now hold "
+               "something else." % (name, "\n".join(shown)),
+               [("own", "Play on its own seed (recommended)"), ("new", "Play with the new settings")])
+
+
+# ---- the seed and the colours ----
+def run_tool(game, script, mod, on, log, run=subprocess.run):
+    """Launcher.cs RunAtPlay: None when the tool did its work or has none, else what went wrong"""
+    path, romfs = os.path.join(game, "rando", script), os.path.join(game, "romfs")
+    if not os.path.isfile(path) or not os.path.isdir(romfs):
+        return None
+    if not on and not os.path.isdir(os.path.join(game, "mods", mod)):
+        return None
+    try:
+        done = run([sys.executable, "-I", path, romfs, "--if-changed"], cwd=game, stdout=subprocess.PIPE,
+                   stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        said, failed = done.stdout, done.returncode != 0
+    except OSError as e:
+        said, failed = str(e), True
+    try:
+        with open(os.path.join(game, "rando", log), "w", encoding="utf-8") as f:
+            f.write(said)
+    except OSError as e:
+        print("%s was not written: %s" % (log, e), file=sys.stderr)
+    return (said.strip()[-900:] or "it stopped without saying why") if failed else None
+
+
+def anyway(title, problem, ask):
+    return ask(title, problem + "\n\nStart the game anyway?",
+               [("no", "Don't start the game (recommended)"), ("yes", "Start the game anyway")]) == "yes"
+
+
+def prepare(game, ask=choose, tool=run_tool):
+    """the seed and the colours, as Play makes them. False: the game is not to be started"""
+    if rando_on(game):
+        name = current_save(game)
+        if not save_is_empty(game) and seed_differs(game, name):
+            answer = ask_seed(name, seed_changes(game, name), ask)
+            if answer == "own":
+                seed_in(game, name)
+            elif answer != "new":
+                return False
+        problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
+        if problem is None:
+            seed_keep(game, name)
+        elif not anyway("The randomizer seed could not be made", problem, ask):
+            return False
+    problem = tool(game, "rando_cosmetics.py", "cosmetics", cosmetics_on(game), "last_cosmetics.txt")
+    return problem is None or anyway("The cosmetic colours could not be written", problem, ask)
+
+
+# ---- the game ----
+def game_exe(game):
+    for path in (os.path.join(game, "bin", "hookshot"), os.path.join(game, "hookshot")):
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return None
+
+
+def running(exe, proc="/proc"):
+    """whether that game runs already (a build that replaced its file leaves the old one's name with " (deleted)")"""
+    real = os.path.realpath(exe)
+    for pid in os.listdir(proc):
+        if pid.isdigit():
+            try:
+                if os.readlink(os.path.join(proc, pid, "exe")) in (real, real + " (deleted)"):
+                    return True
+            except OSError:
+                pass
+    return False
+
+
+def game_env(game, environ):
+    """builder/linux/hookshot-launch's environment, with this folder's settings and the game's own update check off"""
+    env = {k: v for k, v in environ.items()
+           if not k.startswith(("HOOKSHOT_", "PYTHON")) and k not in ("APPDIR", "APPIMAGE", "ARGV0", "OWD", "LD_LIBRARY_PATH")}
+    env.update(HOOKSHOT_NO_UPDATE_CHECK="1", HOS_MASTER_QUEST="0", HOS_OPTIONS_FILE=options_file(game))
+    return env
+
+
+def main(argv):
+    args = [a for a in argv if a != "--prepare"]
+    if len(args) != 1:
+        print(__doc__)
+        return 2
+    game = os.path.realpath(args[0])
+    exe = game_exe(game)
+    if not exe or not os.path.isfile(os.path.join(game, "image.bin")):
+        tell("No built game to start in %s." % game)
+        return 1
+    try:
+        os.makedirs(os.path.join(game, "user"), exist_ok=True)
+        # (held until the game ends, which inherits it: a second Play never writes a seed under a game or another Play)
+        lock = os.open(os.path.join(game, "user", "willow_play.lock"), os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o644)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            tell("%s is already running, or getting ready to start." % NAME)
+            return 1
+        if running(exe):
+            tell("%s is already running." % NAME)
+            return 1
+        if not prepare(game):
+            return 1
+        if "--prepare" in argv:
+            return 0
+        os.set_inheritable(lock, True)
+        os.chdir(game)
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.execve(exe, [exe, "--user", os.path.join(game, "user")], game_env(game, os.environ))
+    except (OSError, shutil.Error, UnicodeError) as e:
+        tell("%s could not start, so nothing more was changed:\n\n%s" % (NAME, e))
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
