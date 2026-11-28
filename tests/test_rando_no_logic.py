@@ -51,7 +51,7 @@ check(not {(a, b) for f in kept for a, b in f.items()} & refused, "with the logi
 for line in ("mixed = a.entrance_mix and (bool((a.ageless or 0) & 2) or a.no_logic)",
              "child_pool = lambda items: ENTRANCE_CHILD + ((JABU,) if with_jabu else ()) if a.no_logic else entrance_child_pool(bool(door_rules), bool(a.open_forest), items, with_jabu, adult_doors)",
              "nocturne_free = NOCTURNE in PROGRESSION or a.no_logic",
-             "behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors)",
+             "behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors,\n                                    child_temples() if placement >= CHILD_TEMPLES_FROM else None)",
              'behind.update(entrance_shuffle(seed, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))',
              "fights = boss_shuffle(seed, (bool(door_rules) and bool(a.open_forest)) or a.no_logic, nocturne_free, behind) if a.boss_shuffle else {}"):
     check(line in main, "the main part lacks: %s" % line)

@@ -3369,6 +3369,19 @@
    ]
   },
   "10054939734302812185": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -3462,6 +3475,19 @@
    ]
   },
   "10270336409167849808": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "gs",
@@ -3496,6 +3522,15 @@
    ]
   },
   "10344372963276519235": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -3513,6 +3548,35 @@
    ]
   },
   "10378828369334876242": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -3583,6 +3647,7 @@
    ]
   },
   "10521366928524045067": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -3741,6 +3806,7 @@
    ]
   },
   "10970805784153267902": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "ForestTemple",
    "kind": "gs",
@@ -3760,6 +3826,7 @@
    ]
   },
   "10973307894322368710": {
+   "child_ways": [],
    "conf": "unmatched",
    "folder": "FireTemple",
    "kind": "freestanding",
@@ -3780,6 +3847,21 @@
    ]
   },
   "11081821111317815057": {
+   "child_ways": [
+    {
+     "Boomerang": 1
+    },
+    {
+     "Bow": 1
+    },
+    {
+     "Progressive Hookshot": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "gs",
@@ -3800,6 +3882,7 @@
    ]
   },
   "11082303891540711688": {
+   "child_ways": [],
    "conf": "item",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -3816,6 +3899,14 @@
    ]
   },
   "1111717451118505545": {
+   "child_ways": [
+    {
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -3908,6 +3999,7 @@
    ]
   },
   "11498802739257120175": {
+   "child_ways": [],
    "conf": "item",
    "folder": "IceCavern",
    "kind": "chest",
@@ -3963,6 +4055,26 @@
    ]
   },
   "11571778270592589517": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "WaterTemple",
    "kind": "gs",
@@ -4010,6 +4122,30 @@
    ]
   },
   "11682974908842171598": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -4062,6 +4198,9 @@
    ]
   },
   "1171460703078800858": {
+   "child_ways": [
+    {}
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -4246,6 +4385,7 @@
    ]
   },
   "12083259659219538030": {
+   "child_ways": [],
    "conf": "item",
    "folder": "FireTemple",
    "kind": "chest",
@@ -4337,6 +4477,17 @@
    ]
   },
   "12345747231768877602": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -4356,6 +4507,17 @@
    ]
   },
   "12562389953863361839": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "key",
@@ -4375,6 +4537,7 @@
    ]
   },
   "12567412825200613393": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -4388,6 +4551,7 @@
    ]
   },
   "12751796212121957464": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "FireTemple",
    "kind": "gs",
@@ -4483,6 +4647,7 @@
    ]
   },
   "12945617941305968586": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -4658,6 +4823,14 @@
    ]
   },
   "13528903653876646082": {
+   "child_ways": [
+    {
+     "Dins Fire": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -4674,6 +4847,15 @@
    ]
   },
   "13542013937093159888": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "item",
    "folder": "IceCavern",
    "kind": "chest",
@@ -5024,6 +5206,7 @@
    ]
   },
   "14060099092170010696": {
+   "child_ways": [],
    "conf": "item",
    "folder": "FireTemple",
    "kind": "chest",
@@ -5051,6 +5234,16 @@
    ]
   },
   "14426685265732353862": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "WaterTemple",
    "kind": "bossheart",
@@ -5069,6 +5262,14 @@
    ]
   },
   "14535080241831873137": {
+   "child_ways": [
+    {
+     "Dins Fire": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -5085,6 +5286,7 @@
    ]
   },
   "14706322686481615109": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "FireTemple",
    "kind": "gs",
@@ -5106,6 +5308,11 @@
    ]
   },
   "14776684749746592758": {
+   "child_ways": [
+    {
+     "Kokiri Sword": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -5117,6 +5324,26 @@
    ]
   },
   "14822647495538506998": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Boomerang": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Boomerang": 1,
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "pool",
    "folder": "IceCavern",
    "kind": "gs",
@@ -5197,6 +5424,15 @@
    ]
   },
   "15011057361189787608": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "IceCavern",
    "kind": "pot",
@@ -5265,6 +5501,7 @@
    ]
   },
   "15073195886628236505": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -5280,6 +5517,7 @@
    ]
   },
   "15117164073907033527": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -5297,6 +5535,16 @@
    ]
   },
   "15148554628675590606": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "gs",
@@ -5330,6 +5578,26 @@
    ]
   },
   "15506432733081566465": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "WaterTemple",
    "kind": "gs",
@@ -5361,6 +5629,17 @@
    ]
   },
   "15564367841356014861": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "gs",
@@ -5415,6 +5694,23 @@
    ]
   },
   "15920957434854338961": {
+   "child_ways": [
+    {
+     "Kokiri Sword": 1,
+     "Progressive Strength Upgrade": 1,
+     "Slingshot": 1
+    },
+    {
+     "Bow": 1,
+     "Kokiri Sword": 1,
+     "Progressive Strength Upgrade": 1
+    },
+    {
+     "Bow": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -5507,6 +5803,26 @@
    ]
   },
   "1612219105489330028": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Boomerang": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Boomerang": 1,
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "pool",
    "folder": "IceCavern",
    "kind": "gs",
@@ -5522,6 +5838,30 @@
    ]
   },
   "16157272130665282352": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "gs",
@@ -5777,6 +6117,20 @@
    ]
   },
   "16384925224245172970": {
+   "child_ways": [
+    {
+     "Boomerang": 1,
+     "Iron Boots": 1
+    },
+    {
+     "Bow": 1,
+     "Iron Boots": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "item",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -5795,6 +6149,15 @@
    ]
   },
   "16424266294822218796": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -5812,6 +6175,31 @@
    ]
   },
   "16490222392193949581": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -5927,6 +6315,7 @@
    ]
   },
   "16713240760352215634": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -5945,6 +6334,7 @@
    ]
   },
   "16785682308850448108": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -5958,6 +6348,16 @@
    ]
   },
   "16885214594534747225": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "WaterTemple",
    "kind": "pot",
@@ -5980,6 +6380,17 @@
    ]
   },
   "169081039115821925": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -6010,6 +6421,15 @@
    ]
   },
   "16933078188088206331": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "gs",
@@ -6027,6 +6447,7 @@
    ]
   },
   "17001858340376096722": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -6071,6 +6492,7 @@
    ]
   },
   "1705064956286753527": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -6084,6 +6506,15 @@
    ]
   },
   "17314383705983097019": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "IceCavern",
    "kind": "pot",
@@ -6095,6 +6526,14 @@
    ]
   },
   "1733372171176975157": {
+   "child_ways": [
+    {
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -6262,6 +6701,20 @@
    ]
   },
   "17599164808183510748": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Kokiri Sword": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "bossheart",
@@ -6297,6 +6750,7 @@
    ]
   },
   "17612196129225973969": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "ForestTemple",
    "kind": "gs",
@@ -6362,6 +6816,19 @@
    ]
   },
   "17902550525792072472": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -6426,6 +6893,39 @@
    ]
   },
   "18059711820131847165": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -6529,6 +7029,21 @@
    ]
   },
   "18099019250896853049": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -6569,6 +7084,7 @@
    ]
   },
   "18379569660496940670": {
+   "child_ways": [],
    "conf": "item",
    "folder": "ForestTemple",
    "kind": "bossheart",
@@ -6586,6 +7102,26 @@
    ]
   },
   "186694424287048567": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "WaterTemple",
    "kind": "gs",
@@ -6722,6 +7258,7 @@
    ]
   },
   "2014780391754316762": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "ForestTemple",
    "kind": "gs",
@@ -7063,6 +7600,22 @@
    ]
   },
   "2503861086004941173": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -7087,6 +7640,19 @@
    ]
   },
   "2739008401552783208": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -7113,6 +7679,7 @@
    ]
   },
   "3072474196008424241": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "gs",
@@ -7130,6 +7697,15 @@
    ]
   },
   "3105481948394149361": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "IceCavern",
    "kind": "pot",
@@ -7141,6 +7717,11 @@
    ]
   },
   "3174893090599461927": {
+   "child_ways": [
+    {
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "item",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -7156,6 +7737,7 @@
    ]
   },
   "3433400840978782007": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -7186,6 +7768,19 @@
    ]
   },
   "3535930098895909483": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -7225,6 +7820,7 @@
    ]
   },
   "3688520809244472975": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -7238,6 +7834,30 @@
    ]
   },
   "3693930347660122883": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -7294,6 +7914,15 @@
    ]
   },
   "3718790579351798247": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -7373,6 +8002,9 @@
    ]
   },
   "3949488292768750868": {
+   "child_ways": [
+    {}
+   ],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -7384,6 +8016,19 @@
    ]
   },
   "4128092231168513176": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Ocarina": 1,
+     "Song of Time": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Song of Time": 1
+    }
+   ],
    "conf": "forced",
    "folder": "IceCavern",
    "kind": "chest",
@@ -7513,6 +8158,26 @@
    ]
   },
   "4399424945134189769": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "WaterTemple",
    "kind": "gs",
@@ -7848,6 +8513,14 @@
    ]
   },
   "5306318520835485827": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Kokiri Sword": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "item",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -7956,6 +8629,7 @@
    ]
   },
   "5556173334779815044": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "FireTemple",
    "kind": "gs",
@@ -7977,6 +8651,9 @@
    ]
   },
   "5634724236470386190": {
+   "child_ways": [
+    {}
+   ],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -8006,6 +8683,17 @@
    ]
   },
   "5681107746948738726": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -8054,6 +8742,16 @@
    ]
   },
   "5781953901224064730": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -8216,6 +8914,19 @@
    ]
   },
   "6352163088611595134": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -8242,6 +8953,11 @@
    ]
   },
   "6449977980406424425": {
+   "child_ways": [
+    {
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -8257,6 +8973,19 @@
    ]
   },
   "645964684709624210": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -8283,6 +9012,7 @@
    ]
   },
   "6789992996625105554": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "FireTemple",
    "kind": "gs",
@@ -8304,6 +9034,15 @@
    ]
   },
   "6859289214373847284": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "item",
    "folder": "IceCavern",
    "kind": "chest",
@@ -8331,6 +9070,7 @@
    ]
   },
   "6948525240950728236": {
+   "child_ways": [],
    "conf": "item",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -8348,6 +9088,26 @@
    ]
   },
   "7165255787572043804": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Boomerang": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Boomerang": 1,
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "pool",
    "folder": "IceCavern",
    "kind": "gs",
@@ -8537,6 +9297,14 @@
    ]
   },
   "7535137041266964235": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Kokiri Sword": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -8868,6 +9636,7 @@
    ]
   },
   "862385681502746018": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -9001,6 +9770,7 @@
    ]
   },
   "8757492004108970488": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -9017,6 +9787,7 @@
    ]
   },
   "876976950103637140": {
+   "child_ways": [],
    "conf": "unmatched",
    "folder": "FireTemple",
    "kind": "freestanding",
@@ -9037,6 +9808,19 @@
    ]
   },
   "8781054380795091131": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -9063,6 +9847,7 @@
    ]
   },
   "8823884712433934372": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "gs",
@@ -9083,6 +9868,15 @@
    ]
   },
   "8858270325665149688": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -9134,6 +9928,7 @@
    ]
   },
   "9038700938965170329": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -9267,6 +10062,7 @@
    ]
   },
   "9172014785497046138": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "FireTemple",
    "kind": "gs",
@@ -9288,6 +10084,19 @@
    ]
   },
   "9221365632831348137": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -9335,6 +10144,19 @@
    ]
   },
   "942717339458442898": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -9411,6 +10233,7 @@
    ]
   },
   "9478330070473364248": {
+   "child_ways": [],
    "conf": "item",
    "folder": "FireTemple",
    "kind": "bossheart",
@@ -9466,6 +10289,7 @@
    ]
   },
   "9634924691849556346": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -9479,6 +10303,19 @@
    ]
   },
   "9852624243105848451": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -9514,6 +10351,43 @@
      "Progressive Hookshot": 1
     }
    ]
+  }
+ },
+ "child_temples": {
+  "FireTemple": {
+   "boss": false,
+   "boss_heart": "9478330070473364248",
+   "places": 48,
+   "reached": 9,
+   "temple": "Fire Temple"
+  },
+  "ForestTemple": {
+   "boss": false,
+   "boss_heart": "18379569660496940670",
+   "places": 42,
+   "reached": 23,
+   "temple": "Forest Temple"
+  },
+  "IceCavern": {
+   "boss": false,
+   "boss_heart": null,
+   "places": 39,
+   "reached": 29,
+   "temple": "Ice Cavern"
+  },
+  "ShadowTemple": {
+   "boss": true,
+   "boss_heart": "17599164808183510748",
+   "places": 79,
+   "reached": 74,
+   "temple": "Shadow Temple"
+  },
+  "WaterTemple": {
+   "boss": true,
+   "boss_heart": "14426685265732353862",
+   "places": 42,
+   "reached": 42,
+   "temple": "Water Temple"
   }
  },
  "ms_by_actor": {
@@ -9582,6 +10456,19 @@
    ]
   },
   "10054939734302812185": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -9675,6 +10562,19 @@
    ]
   },
   "10270336409167849808": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "gs",
@@ -9709,6 +10609,15 @@
    ]
   },
   "10344372963276519235": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -9726,6 +10635,35 @@
    ]
   },
   "10378828369334876242": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -9796,6 +10734,7 @@
    ]
   },
   "10521366928524045067": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -9954,6 +10893,7 @@
    ]
   },
   "10970805784153267902": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "ForestTemple",
    "kind": "gs",
@@ -9973,6 +10913,7 @@
    ]
   },
   "10973307894322368710": {
+   "child_ways": [],
    "conf": "unmatched",
    "folder": "FireTemple",
    "kind": "freestanding",
@@ -9993,6 +10934,21 @@
    ]
   },
   "11081821111317815057": {
+   "child_ways": [
+    {
+     "Boomerang": 1
+    },
+    {
+     "Bow": 1
+    },
+    {
+     "Progressive Hookshot": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "gs",
@@ -10013,6 +10969,7 @@
    ]
   },
   "11082303891540711688": {
+   "child_ways": [],
    "conf": "item",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -10029,6 +10986,14 @@
    ]
   },
   "1111717451118505545": {
+   "child_ways": [
+    {
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -10121,6 +11086,7 @@
    ]
   },
   "11498802739257120175": {
+   "child_ways": [],
    "conf": "item",
    "folder": "IceCavern",
    "kind": "chest",
@@ -10176,6 +11142,26 @@
    ]
   },
   "11571778270592589517": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "WaterTemple",
    "kind": "gs",
@@ -10223,6 +11209,30 @@
    ]
   },
   "11682974908842171598": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -10275,6 +11285,9 @@
    ]
   },
   "1171460703078800858": {
+   "child_ways": [
+    {}
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -10459,6 +11472,7 @@
    ]
   },
   "12083259659219538030": {
+   "child_ways": [],
    "conf": "item",
    "folder": "FireTemple",
    "kind": "chest",
@@ -10550,6 +11564,17 @@
    ]
   },
   "12345747231768877602": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -10569,6 +11594,17 @@
    ]
   },
   "12562389953863361839": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "key",
@@ -10588,6 +11624,7 @@
    ]
   },
   "12567412825200613393": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -10601,6 +11638,7 @@
    ]
   },
   "12751796212121957464": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "FireTemple",
    "kind": "gs",
@@ -10696,6 +11734,7 @@
    ]
   },
   "12945617941305968586": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -10871,6 +11910,14 @@
    ]
   },
   "13528903653876646082": {
+   "child_ways": [
+    {
+     "Dins Fire": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -10887,6 +11934,15 @@
    ]
   },
   "13542013937093159888": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "item",
    "folder": "IceCavern",
    "kind": "chest",
@@ -11237,6 +12293,7 @@
    ]
   },
   "14060099092170010696": {
+   "child_ways": [],
    "conf": "item",
    "folder": "FireTemple",
    "kind": "chest",
@@ -11264,6 +12321,16 @@
    ]
   },
   "14426685265732353862": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "WaterTemple",
    "kind": "bossheart",
@@ -11282,6 +12349,14 @@
    ]
   },
   "14535080241831873137": {
+   "child_ways": [
+    {
+     "Dins Fire": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -11298,6 +12373,7 @@
    ]
   },
   "14706322686481615109": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "FireTemple",
    "kind": "gs",
@@ -11319,6 +12395,11 @@
    ]
   },
   "14776684749746592758": {
+   "child_ways": [
+    {
+     "Kokiri Sword": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -11330,6 +12411,26 @@
    ]
   },
   "14822647495538506998": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Boomerang": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Boomerang": 1,
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "pool",
    "folder": "IceCavern",
    "kind": "gs",
@@ -11410,6 +12511,15 @@
    ]
   },
   "15011057361189787608": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "IceCavern",
    "kind": "pot",
@@ -11478,6 +12588,7 @@
    ]
   },
   "15073195886628236505": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -11493,6 +12604,7 @@
    ]
   },
   "15117164073907033527": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -11510,6 +12622,16 @@
    ]
   },
   "15148554628675590606": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "gs",
@@ -11543,6 +12665,26 @@
    ]
   },
   "15506432733081566465": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "WaterTemple",
    "kind": "gs",
@@ -11574,6 +12716,17 @@
    ]
   },
   "15564367841356014861": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "gs",
@@ -11628,6 +12781,23 @@
    ]
   },
   "15920957434854338961": {
+   "child_ways": [
+    {
+     "Kokiri Sword": 1,
+     "Progressive Strength Upgrade": 1,
+     "Slingshot": 1
+    },
+    {
+     "Bow": 1,
+     "Kokiri Sword": 1,
+     "Progressive Strength Upgrade": 1
+    },
+    {
+     "Bow": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -11720,6 +12890,26 @@
    ]
   },
   "1612219105489330028": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Boomerang": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Boomerang": 1,
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "pool",
    "folder": "IceCavern",
    "kind": "gs",
@@ -11735,6 +12925,30 @@
    ]
   },
   "16157272130665282352": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "gs",
@@ -11990,6 +13204,20 @@
    ]
   },
   "16384925224245172970": {
+   "child_ways": [
+    {
+     "Boomerang": 1,
+     "Iron Boots": 1
+    },
+    {
+     "Bow": 1,
+     "Iron Boots": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "item",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -12008,6 +13236,15 @@
    ]
   },
   "16424266294822218796": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -12025,6 +13262,31 @@
    ]
   },
   "16490222392193949581": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -12140,6 +13402,7 @@
    ]
   },
   "16713240760352215634": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -12158,6 +13421,7 @@
    ]
   },
   "16785682308850448108": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -12171,6 +13435,16 @@
    ]
   },
   "16885214594534747225": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "WaterTemple",
    "kind": "pot",
@@ -12193,6 +13467,17 @@
    ]
   },
   "169081039115821925": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -12223,6 +13508,15 @@
    ]
   },
   "16933078188088206331": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "gs",
@@ -12240,6 +13534,7 @@
    ]
   },
   "17001858340376096722": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -12284,6 +13579,7 @@
    ]
   },
   "1705064956286753527": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -12297,6 +13593,15 @@
    ]
   },
   "17314383705983097019": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "IceCavern",
    "kind": "pot",
@@ -12308,6 +13613,14 @@
    ]
   },
   "1733372171176975157": {
+   "child_ways": [
+    {
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -12475,6 +13788,20 @@
    ]
   },
   "17599164808183510748": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Kokiri Sword": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "bossheart",
@@ -12510,6 +13837,7 @@
    ]
   },
   "17612196129225973969": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "ForestTemple",
    "kind": "gs",
@@ -12575,6 +13903,19 @@
    ]
   },
   "17902550525792072472": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -12639,6 +13980,39 @@
    ]
   },
   "18059711820131847165": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -12742,6 +14116,21 @@
    ]
   },
   "18099019250896853049": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -12782,6 +14171,7 @@
    ]
   },
   "18379569660496940670": {
+   "child_ways": [],
    "conf": "item",
    "folder": "ForestTemple",
    "kind": "bossheart",
@@ -12799,6 +14189,26 @@
    ]
   },
   "186694424287048567": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "WaterTemple",
    "kind": "gs",
@@ -12935,6 +14345,7 @@
    ]
   },
   "2014780391754316762": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "ForestTemple",
    "kind": "gs",
@@ -13276,6 +14687,22 @@
    ]
   },
   "2503861086004941173": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -13300,6 +14727,19 @@
    ]
   },
   "2739008401552783208": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -13326,6 +14766,7 @@
    ]
   },
   "3072474196008424241": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "gs",
@@ -13343,6 +14784,15 @@
    ]
   },
   "3105481948394149361": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "unmatched",
    "folder": "IceCavern",
    "kind": "pot",
@@ -13354,6 +14804,11 @@
    ]
   },
   "3174893090599461927": {
+   "child_ways": [
+    {
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "item",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -13369,6 +14824,7 @@
    ]
   },
   "3433400840978782007": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -13399,6 +14855,19 @@
    ]
   },
   "3535930098895909483": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -13438,6 +14907,7 @@
    ]
   },
   "3688520809244472975": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -13451,6 +14921,30 @@
    ]
   },
   "3693930347660122883": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "WaterTemple",
    "kind": "chest",
@@ -13507,6 +15001,15 @@
    ]
   },
   "3718790579351798247": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -13586,6 +15089,9 @@
    ]
   },
   "3949488292768750868": {
+   "child_ways": [
+    {}
+   ],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -13597,6 +15103,19 @@
    ]
   },
   "4128092231168513176": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Ocarina": 1,
+     "Song of Time": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Song of Time": 1
+    }
+   ],
    "conf": "forced",
    "folder": "IceCavern",
    "kind": "chest",
@@ -13726,6 +15245,26 @@
    ]
   },
   "4399424945134189769": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Bow": 1,
+     "Iron Boots": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Zeldas Lullaby": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Iron Boots": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 2,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "WaterTemple",
    "kind": "gs",
@@ -14061,6 +15600,14 @@
    ]
   },
   "5306318520835485827": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Kokiri Sword": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "item",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -14169,6 +15716,7 @@
    ]
   },
   "5556173334779815044": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "FireTemple",
    "kind": "gs",
@@ -14190,6 +15738,9 @@
    ]
   },
   "5634724236470386190": {
+   "child_ways": [
+    {}
+   ],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -14219,6 +15770,17 @@
    ]
   },
   "5681107746948738726": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -14267,6 +15829,16 @@
    ]
   },
   "5781953901224064730": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -14429,6 +16001,19 @@
    ]
   },
   "6352163088611595134": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -14455,6 +16040,11 @@
    ]
   },
   "6449977980406424425": {
+   "child_ways": [
+    {
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -14470,6 +16060,19 @@
    ]
   },
   "645964684709624210": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -14496,6 +16099,7 @@
    ]
   },
   "6789992996625105554": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "FireTemple",
    "kind": "gs",
@@ -14517,6 +16121,15 @@
    ]
   },
   "6859289214373847284": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "item",
    "folder": "IceCavern",
    "kind": "chest",
@@ -14544,6 +16157,7 @@
    ]
   },
   "6948525240950728236": {
+   "child_ways": [],
    "conf": "item",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -14561,6 +16175,26 @@
    ]
   },
   "7165255787572043804": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Boomerang": 1
+    },
+    {
+     "Bomb Bag": 1,
+     "Progressive Hookshot": 1
+    },
+    {
+     "Boomerang": 1,
+     "Dins Fire": 1,
+     "Magic Meter": 1
+    },
+    {
+     "Dins Fire": 1,
+     "Magic Meter": 1,
+     "Progressive Hookshot": 1
+    }
+   ],
    "conf": "pool",
    "folder": "IceCavern",
    "kind": "gs",
@@ -14750,6 +16384,14 @@
    ]
   },
   "7535137041266964235": {
+   "child_ways": [
+    {
+     "Bow": 1,
+     "Kokiri Sword": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -15090,6 +16732,7 @@
    ]
   },
   "862385681502746018": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -15223,6 +16866,7 @@
    ]
   },
   "8757492004108970488": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -15239,6 +16883,7 @@
    ]
   },
   "876976950103637140": {
+   "child_ways": [],
    "conf": "unmatched",
    "folder": "FireTemple",
    "kind": "freestanding",
@@ -15259,6 +16904,19 @@
    ]
   },
   "8781054380795091131": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -15285,6 +16943,7 @@
    ]
   },
   "8823884712433934372": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "gs",
@@ -15305,6 +16964,15 @@
    ]
   },
   "8858270325665149688": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -15356,6 +17024,7 @@
    ]
   },
   "9038700938965170329": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "ForestTemple",
    "kind": "chest",
@@ -15489,6 +17158,7 @@
    ]
   },
   "9172014785497046138": {
+   "child_ways": [],
    "conf": "pool",
    "folder": "FireTemple",
    "kind": "gs",
@@ -15510,6 +17180,19 @@
    ]
   },
   "9221365632831348137": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "item",
    "folder": "ShadowTemple",
    "kind": "chest",
@@ -15557,6 +17240,19 @@
    ]
   },
   "942717339458442898": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "pool",
    "folder": "ShadowTemple",
    "kind": "pot",
@@ -15633,6 +17329,7 @@
    ]
   },
   "9478330070473364248": {
+   "child_ways": [],
    "conf": "item",
    "folder": "FireTemple",
    "kind": "bossheart",
@@ -15688,6 +17385,7 @@
    ]
   },
   "9634924691849556346": {
+   "child_ways": [],
    "conf": "forced",
    "folder": "FireTemple",
    "kind": "chest",
@@ -15701,6 +17399,19 @@
    ]
   },
   "9852624243105848451": {
+   "child_ways": [
+    {
+     "Bomb Bag": 1,
+     "Dins Fire": 1,
+     "Hover Boots": 1,
+     "Lens of Truth": 1,
+     "Magic Meter": 1,
+     "Ocarina": 1,
+     "Progressive Hookshot": 1,
+     "Progressive Strength Upgrade": 1,
+     "Zeldas Lullaby": 1
+    }
+   ],
    "conf": "forced",
    "folder": "ShadowTemple",
    "kind": "chest",

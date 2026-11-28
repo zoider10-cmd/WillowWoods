@@ -92,9 +92,9 @@ check("for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):" in ma
       'behind.update(entrance_shuffle(seed, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))' in main, "the shuffle's calls")
 block = main[main.index("    for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):"):main.index("    # (the tokens are placed by the logic when a rule counts them")]
 for line in ("door_access = {door: door_needs[door] if door in door_needs else entrance_access(needs, spots, door) for door in behind}",
-             'door_access["ShadowTemple"] = and_rules(door_access["ShadowTemple"], *(door_access[door_of[t]] for t in ENTRANCE_NOCTURNE_WAITS if t in door_of))',
+             'door_access["ShadowTemple"] = and_rules(door_access["ShadowTemple"], *(door_access[door_of[t]] for t in ENTRANCE_NOCTURNE_WAITS if t in door_of),',
              "doors = {door_of[d] for d in (area, ending_of_gift.get(h)) + tuple(waits.get(h, ())) if d in door_of}",
-             "return fit_rule(and_rules(rule, *(door_access[d] for d in sorted(doors)))) if doors and rule is not None else rule",
+             "return fit_rule(and_rules(rule, *(door_access[d] for d in sorted(doors)), *done)) if doors and rule is not None else rule",
              "needs = {h: behind_door(h, spots[h][0] if h in spots else None, n) for h, n in needs.items()}",
              "skull_asks = lambda h, at=None: behind_door(h, at or skulls[h][0], skull_fixed(h, at))",
              "heart_asks = lambda h: behind_door(h, lying[h][0], heart_fixed(h))"):
@@ -168,7 +168,7 @@ check(set(S.entrance_mixed(5, A + (DC, WELL))) == set(A + (DC, WELL)), "a mixed 
 for line in ('a.entrance_mix = ini["rando_entrances_mix"] == 1 and ini["rando_entrances"] == 3',
              "mixed = a.entrance_mix and (bool((a.ageless or 0) & 2) or a.no_logic)",
              "doors = ENTRANCE_ADULT + child_pool(True)",
-             "behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors)"):
+             "behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors,\n                                    child_temples() if placement >= CHILD_TEMPLES_FROM else None)"):
     check(line in main, "the main part lacks: %s" % line)
 # an adult through the Deku Tree's and the well's doors (placement ADULT_DOORS_FROM, 2026-11-28, the logic list's item 1):
 # the Deku Tree's mouth open for him (DEKU_MOUTH_OUT), the game's side sending him through the well's door. Seeds made

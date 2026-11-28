@@ -80,6 +80,40 @@ CLOSED_DOORS = (("Desert Colossus", "Spirit Temple Lobby"),)
 PARTIAL_SPLIT = ("Deku Tree", "Bottom of the Well")
 AGE_CLOSED = (("KF Outside Deku Tree", "Deku Tree Lobby"), ("Kakariko Village", "Bottom of the Well"))
 AGE_LOBBY = {("Bottom of the Well", "adult"): "Bottom of the Well Main Area"}
+# A child in an adult's temple (2026-11-28, the owner's ask: the logic list's item 6). With Dungeon entrances mixing the
+# groups, an adult's temple behind Jabu-Jabu's door is young Link's to do with Either age's items (and tunics). Worked
+# out here (--child-temples-into) by the same engine for the child alone, the temples' doors from the overworld closed,
+# with the adult's items his: can_use and the helpers that ask an age for an item (CHILD_HELPERS) take the items of
+# Either age's items (rando_seed.py AGELESS_ITEMS, seen in play: the Bow, Hammer, Longshot, fire arrows, boots; the
+# tunics, their own setting) for either age; where the temples write an adult's item as "is_adult and Item" it is made
+# can_use(Item) (CHILD_SUBS). Every other is_adult is his body (a ledge, a block, a Song of Time block, a wall to bomb
+# from a height) and stays the adult's: too much, never too little, until it is walked. The Silver and Golden Gauntlets
+# stay the adult's (not in that setting).
+CHILD_TEMPLES = ("Forest Temple", "Fire Temple", "Water Temple", "Shadow Temple", "Ice Cavern")
+CHILD_AGELESS = ("Bow", "Megaton_Hammer", "Iron_Boots", "Hover_Boots", "Hookshot", "Longshot", "Mirror_Shield", "Master_Sword",
+                 "Biggoron_Sword", "Goron_Tunic", "Zora_Tunic", "Slingshot", "Boomerang", "Kokiri_Sword", "Sticks", "Deku_Shield")
+CHILD_HELPERS = {
+    "can_use(item)": "(_is_magic_item(item) and item and Magic_Meter) or (_ageless_item(item) and item) "
+                     "or (_is_magic_arrow(item) and item and Bow and Magic_Meter) "
+                     "or (_is_adult_item(item) and is_adult and item) or (_is_child_item(item) and is_child and item)",
+    "_ageless_item(item)": " or ".join("item == %s" % i for i in CHILD_AGELESS),
+    "can_use_projectile": "has_explosives or Bow or Hookshot or Slingshot or Boomerang",
+    "has_shield": "(is_adult and Hylian_Shield) or Deku_Shield",
+    "can_shield": "(is_adult and Hylian_Shield) or Mirror_Shield or Deku_Shield",
+    "has_adult_sword": "not shuffle_master_sword or Master_Sword or Biggoron_Sword",
+    "can_adult_attack": "has_adult_sword or can_use(Megaton_Hammer) or can_use(Hookshot) or can_use(Bow) or has_explosives or can_use(Dins_Fire)",
+    "can_finish_boss": "is_adult or Kokiri_Sword or has_adult_sword",
+}
+CHILD_SUBS = (
+    ("is_adult and Iron_Boots and (Zora_Tunic or logic_fewer_tunic_requirements)",
+     "can_use(Iron_Boots) and (can_use(Zora_Tunic) or logic_fewer_tunic_requirements)"),   # (the Water Temple's dive)
+    ("is_adult and has_bottle and (Hover_Boots or Hookshot)", "has_bottle and (can_use(Hover_Boots) or can_use(Hookshot))"),
+    ("is_adult and (Hover_Boots or Hookshot)", "(can_use(Hover_Boots) or can_use(Hookshot))"),   # (the Fire Temple's pots by the boss)
+    ("is_adult and Goron_Tunic and", "can_use(Goron_Tunic) and"),   # (the Fire Temple's elevator room)
+    ("(is_adult and (Hookshot or Bow or Bombs))", "(can_use(Hookshot) or can_use(Bow) or Bombs)"),   # (the Forest Temple's first Skulltula)
+)
+CHILD_BOSSES = {"Forest Temple": "Forest Temple Phantom Ganon Heart", "Fire Temple": "Fire Temple Volvagia Heart",
+                "Water Temple": "Water Temple Morpha Heart", "Shadow Temple": "Shadow Temple Bongo Bongo Heart"}
 
 
 def load_commented(path):
@@ -325,11 +359,15 @@ def main():
     p.add_argument("--write")
     p.add_argument("--all", action="store_true", help="list pots, hearts and the like too")
     p.add_argument("--master-sword", action="store_true", help="with the Master Sword shuffled (the engine's shuffle_master_sword)")
+    p.add_argument("--child-temples-into", metavar="TABLE", help="work out CHILD_TEMPLES for a child with Either age's items and "
+                   "merge them into TABLE (its actors' child_ways, and \"child_temples\": each temple's folder, whether he reaches the boss)")
     p.add_argument("--ages-into", metavar="TABLE", help="work out PARTIAL_SPLIT's dungeons by age alone and merge them into TABLE "
                    "(its \"ages\" and its actors' age_ways, both tables: by_actor and, with the sword shuffled, ms_by_actor)")
     a = p.parse_args()
     if a.ages_into:
         return ages_into(a.ages_into)
+    if a.child_temples_into:
+        return child_temples_into(a.child_temples_into)
     calc = Calc(a.master_sword)
     result, ages = {}, {}
     for dungeon in a.dungeon or DUNGEONS:
@@ -347,6 +385,75 @@ def main():
         with open(a.write, "w", encoding="utf-8", newline="\n") as f:
             json.dump({"source": "tools/rando/dungeon_logic.py", "rules": result, "ages": ages, "by_actor": by_actor(result, calc.pins, ages)},
                       f, indent=1, sort_keys=True)
+
+
+_PLAIN_WORLD = []
+
+
+def child_world():
+    """world() with a child's use of the adult's items (CHILD_HELPERS, CHILD_SUBS on CHILD_TEMPLES' regions). Stops when a
+    rewrite no longer finds its text"""
+    data, settings, pins = _PLAIN_WORLD[0]()
+    data.helpers.update(CHILD_HELPERS)
+    used = {old: 0 for old, _ in CHILD_SUBS}
+    for r in data.regions:
+        if r.get("dungeon") not in CHILD_TEMPLES:
+            continue
+        for part in ("locations", "exits", "events"):
+            for k, v in list(r.get(part, {}).items()):
+                flat = " ".join(str(v).split())
+                for old, new in CHILD_SUBS:
+                    used[old] += flat.count(old)
+                    flat = flat.replace(old, new)
+                r[part][k] = flat
+    if not all(used.values()):
+        raise SystemExit("a rewrite of an adult's item found nothing: %s" % [o for o, n in used.items() if not n])
+    return data, settings, pins
+
+
+def child_temples_into(path):
+    """CHILD_TEMPLES for a child with Either age's items, merged into the table at path: child_ways on their actors in
+    by_actor and ms_by_actor (the sword shuffled for that one), [] where he does not get there; "child_temples": for each
+    temple's folder, its boss heart's actor and whether he reaches it. The actors' other ways are not touched."""
+    global world
+    with open(path, encoding="utf-8") as f:
+        table = json.load(f)
+    plain = world
+    _PLAIN_WORLD[:] = [plain]
+    try:
+        world = child_world
+        lobbies = {DUNGEONS[t][0] for t in CHILD_TEMPLES}
+        data, _, _ = plain()
+        closed = [(r["region_name"], target) for r in data.regions if r.get("dungeon") is None
+                  for target in r.get("exits", {}) if target in lobbies]
+        info = {}
+        for key, sword in (("by_actor", False), ("ms_by_actor", True)):
+            if key not in table:
+                continue
+            calc = Calc(sword, closed)
+            calc.ages_now = ("child",)
+            rules = {t: calc.rules(t) for t in CHILD_TEMPLES}
+            made = by_actor(rules, calc.pins)
+            folders = {}
+            for h, e in table[key].items():
+                if any(n in rules[t] for t in CHILD_TEMPLES for n in e["names"]):
+                    e["child_ways"] = made[h]["ways"] if h in made else []
+                    folders.setdefault(e["folder"], set()).update(t for t in CHILD_TEMPLES if e["names"][0] in rules[t])
+            if not sword:
+                for t in CHILD_TEMPLES:
+                    folder = [f for f, ts in folders.items() if t in ts]
+                    boss = [h for h, e in table[key].items() if e["names"][0] == CHILD_BOSSES.get(t)]
+                    info[folder[0]] = {"temple": t, "boss_heart": boss[0] if boss else None,
+                                       "boss": bool(boss) and bool(table[key][boss[0]].get("child_ways")),
+                                       "reached": sum(1 for v in rules[t].values() if v), "places": len(rules[t])}
+            print("%s: child ways for %d actors of the adult's temples" % (key, sum(1 for e in table[key].values() if "child_ways" in e)))
+        table["child_temples"] = info
+        for folder, i in sorted(info.items()):
+            print("  %-14s %3d of %3d places; boss reached: %s" % (folder, i["reached"], i["places"], i["boss"]))
+    finally:
+        world = plain
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(table, f, indent=1, sort_keys=True)
 
 
 def ages_into(path):
