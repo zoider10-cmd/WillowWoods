@@ -35,7 +35,7 @@ def main():
     src = open(S.__file__, encoding="utf-8").read()
     main_src = src[src.index("\ndef main():"):]
     for line in ("child_pool = lambda items, shut=False:",
-                 "entrance_child_pool(bool(door_rules) or shut,",
+                 "bool(door_rules) or shut, bool(a.open_forest), items, with_jabu, adult_doors, with_spirit and not (shut and not door_rules))",
                  "group = child_pool(bool((a.ageless or 0) & 2), placement >= STONES_FROM)",
                  "doors = ENTRANCE_ADULT + child_pool(True)",
                  "stones = [d for d in STONE_DUNGEONS if d in door_of] if placement >= STONES_FROM and not door_rules else []",

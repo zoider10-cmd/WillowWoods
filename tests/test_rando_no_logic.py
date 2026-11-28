@@ -49,7 +49,7 @@ check(any(f["ShadowTemple"] in S.ENTRANCE_NOCTURNE_WAITS for f in free), "No log
 kept = [S.entrance_mixed(s, ALL, True, False) for s in range(120)]
 check(not {(a, b) for f in kept for a, b in f.items()} & refused, "with the logic a pair the fits refuse comes up")
 for line in ("mixed = a.entrance_mix and (bool((a.ageless or 0) & 2) or a.no_logic)",
-             "child_pool = lambda items, shut=False: ENTRANCE_CHILD + ((JABU,) if with_jabu else ()) if a.no_logic else entrance_child_pool(bool(door_rules) or shut, bool(a.open_forest), items, with_jabu, adult_doors)",
+             "child_pool = lambda items, shut=False: ENTRANCE_CHILD + ((JABU,) if with_jabu else ()) + ((SPIRIT,) if with_spirit else ()) if a.no_logic else entrance_child_pool(",
              "nocturne_free = NOCTURNE in PROGRESSION or a.no_logic",
              "behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors,\n                                    (child_temples() | (adult_finished() if placement >= ADULT_DODONGO_FROM else {\"DodongoCavern\"}))",
              'behind.update(entrance_shuffle(seed, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))',
