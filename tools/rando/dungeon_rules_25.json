@@ -1,5 +1,1008 @@
 {
  "ages": {
+  "Bottom of the Well": {
+   "adult": {
+    "Bottom of the Well Back Left Bombable Chest": [
+     {
+      "Bomb Bag": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Basement Pot 1": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 10": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 11": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Basement Pot 12": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 2": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 3": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 4": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 5": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 6": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 7": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 8": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 9": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Ladders Bottom": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Ladders Middle": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Ladders Top": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Wood Beam Back": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Wood Beam Front": [
+     {}
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 1": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 2": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 3": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 4": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 5": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Skulltula Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Coffin Recovery Heart 1": [
+     {}
+    ],
+    "Bottom of the Well Coffin Recovery Heart 2": [
+     {}
+    ],
+    "Bottom of the Well Compass Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Fire Keese Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Fire Keese Pot": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Freestanding Key": [
+     {}
+    ],
+    "Bottom of the Well Front Center Bombable Chest": [
+     {
+      "Bomb Bag": 1
+     }
+    ],
+    "Bottom of the Well Front Left Fake Wall Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well GS East Inner Room": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well GS Like Like Cage": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well GS West Inner Room": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Invisible Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Left Side Pot 1": [
+     {}
+    ],
+    "Bottom of the Well Left Side Pot 2": [
+     {}
+    ],
+    "Bottom of the Well Left Side Pot 3": [
+     {}
+    ],
+    "Bottom of the Well Lens of Truth Chest": [
+     {
+      "Kokiri Sword": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Like Like Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Map Chest": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1,
+      "Progressive Strength Upgrade": 1
+     }
+    ],
+    "Bottom of the Well Near Entrance Pot 1": [
+     {}
+    ],
+    "Bottom of the Well Near Entrance Pot 2": [
+     {}
+    ],
+    "Bottom of the Well Right Bottom Fake Wall Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Underwater Front Chest": [
+     {
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Underwater Left Chest": [
+     {
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Underwater Pot": [
+     {
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well West Inner Room Flying Pot 1": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well West Inner Room Flying Pot 2": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well West Inner Room Flying Pot 3": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
+   "both": {
+    "Bottom of the Well Back Left Bombable Chest": [
+     {
+      "Bomb Bag": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Basement Pot 1": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 10": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 11": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Basement Pot 12": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 2": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 3": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 4": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 5": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 6": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 7": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 8": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 9": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Ladders Bottom": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Ladders Middle": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Ladders Top": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Wood Beam Back": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Wood Beam Front": [
+     {}
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 1": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 2": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 3": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 4": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 5": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Skulltula Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Coffin Recovery Heart 1": [
+     {}
+    ],
+    "Bottom of the Well Coffin Recovery Heart 2": [
+     {}
+    ],
+    "Bottom of the Well Compass Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Fire Keese Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Fire Keese Pot": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Freestanding Key": [
+     {}
+    ],
+    "Bottom of the Well Front Center Bombable Chest": [
+     {
+      "Bomb Bag": 1
+     }
+    ],
+    "Bottom of the Well Front Left Fake Wall Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well GS East Inner Room": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well GS Like Like Cage": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well GS West Inner Room": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Invisible Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Left Side Pot 1": [
+     {}
+    ],
+    "Bottom of the Well Left Side Pot 2": [
+     {}
+    ],
+    "Bottom of the Well Left Side Pot 3": [
+     {}
+    ],
+    "Bottom of the Well Lens of Truth Chest": [
+     {
+      "Kokiri Sword": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Like Like Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Map Chest": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1,
+      "Progressive Strength Upgrade": 1
+     }
+    ],
+    "Bottom of the Well Near Entrance Pot 1": [
+     {}
+    ],
+    "Bottom of the Well Near Entrance Pot 2": [
+     {}
+    ],
+    "Bottom of the Well Right Bottom Fake Wall Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Underwater Front Chest": [
+     {
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Underwater Left Chest": [
+     {
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Underwater Pot": [
+     {
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well West Inner Room Flying Pot 1": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well West Inner Room Flying Pot 2": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well West Inner Room Flying Pot 3": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
+   "child": {
+    "Bottom of the Well Back Left Bombable Chest": [
+     {
+      "Bomb Bag": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Basement Pot 1": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 10": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 11": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Basement Pot 12": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 2": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 3": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 4": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 5": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 6": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 7": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 8": [
+     {}
+    ],
+    "Bottom of the Well Basement Pot 9": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Ladders Bottom": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Ladders Middle": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Ladders Top": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Wood Beam Back": [
+     {}
+    ],
+    "Bottom of the Well Basement Silver Rupee Wood Beam Front": [
+     {}
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 1": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 2": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 3": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 4": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Room Pit Fall Blue Rupee 5": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Center Skulltula Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Coffin Recovery Heart 1": [
+     {}
+    ],
+    "Bottom of the Well Coffin Recovery Heart 2": [
+     {}
+    ],
+    "Bottom of the Well Compass Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Fire Keese Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Fire Keese Pot": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Freestanding Key": [
+     {}
+    ],
+    "Bottom of the Well Front Center Bombable Chest": [
+     {
+      "Bomb Bag": 1
+     }
+    ],
+    "Bottom of the Well Front Left Fake Wall Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well GS East Inner Room": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well GS Like Like Cage": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well GS West Inner Room": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Invisible Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Left Side Pot 1": [
+     {}
+    ],
+    "Bottom of the Well Left Side Pot 2": [
+     {}
+    ],
+    "Bottom of the Well Left Side Pot 3": [
+     {}
+    ],
+    "Bottom of the Well Lens of Truth Chest": [
+     {
+      "Kokiri Sword": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Like Like Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Map Chest": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1,
+      "Progressive Strength Upgrade": 1
+     }
+    ],
+    "Bottom of the Well Near Entrance Pot 1": [
+     {}
+    ],
+    "Bottom of the Well Near Entrance Pot 2": [
+     {}
+    ],
+    "Bottom of the Well Right Bottom Fake Wall Chest": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well Underwater Front Chest": [
+     {
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Underwater Left Chest": [
+     {
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well Underwater Pot": [
+     {
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "Bottom of the Well West Inner Room Flying Pot 1": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well West Inner Room Flying Pot 2": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Bottom of the Well West Inner Room Flying Pot 3": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   }
+  },
+  "Deku Tree": {
+   "adult": {
+    "Deku Tree Basement Chest": [
+     {}
+    ],
+    "Deku Tree Basement Recovery Heart 1": [
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Deku Tree Basement Recovery Heart 2": [
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Deku Tree Basement Recovery Heart 3": [
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Deku Tree Compass Chest": [],
+    "Deku Tree Compass Room Side Chest": [],
+    "Deku Tree GS Basement Back Room": [
+     {
+      "Bow": 1
+     }
+    ],
+    "Deku Tree GS Basement Gate": [
+     {}
+    ],
+    "Deku Tree GS Basement Vines": [
+     {
+      "Bow": 1
+     },
+     {
+      "Progressive Hookshot": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Deku Tree GS Compass Room": [],
+    "Deku Tree Lower Lobby Recovery Heart": [
+     {}
+    ],
+    "Deku Tree Map Chest": [
+     {}
+    ],
+    "Deku Tree Queen Gohma Heart": [
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Deku Tree Slingshot Chest": [
+     {}
+    ],
+    "Deku Tree Slingshot Room Side Chest": [
+     {}
+    ],
+    "Deku Tree Upper Lobby Recovery Heart": [
+     {}
+    ]
+   },
+   "both": {
+    "Deku Tree Basement Chest": [
+     {}
+    ],
+    "Deku Tree Basement Recovery Heart 1": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Deku Tree Basement Recovery Heart 2": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Deku Tree Basement Recovery Heart 3": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Deku Tree Compass Chest": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "Deku Tree Compass Room Side Chest": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "Deku Tree GS Basement Back Room": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Bow": 1
+     }
+    ],
+    "Deku Tree GS Basement Gate": [
+     {}
+    ],
+    "Deku Tree GS Basement Vines": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Bow": 1
+     },
+     {
+      "Progressive Hookshot": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Deku Tree GS Compass Room": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "Deku Tree Lower Lobby Recovery Heart": [
+     {}
+    ],
+    "Deku Tree Map Chest": [
+     {}
+    ],
+    "Deku Tree Queen Gohma Heart": [
+     {
+      "Boomerang": 1,
+      "Kokiri Sword": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Deku Tree Slingshot Chest": [
+     {}
+    ],
+    "Deku Tree Slingshot Room Side Chest": [
+     {}
+    ],
+    "Deku Tree Upper Lobby Recovery Heart": [
+     {}
+    ]
+   },
+   "child": {
+    "Deku Tree Basement Chest": [
+     {}
+    ],
+    "Deku Tree Basement Recovery Heart 1": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "Deku Tree Basement Recovery Heart 2": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "Deku Tree Basement Recovery Heart 3": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "Deku Tree Compass Chest": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "Deku Tree Compass Room Side Chest": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "Deku Tree GS Basement Back Room": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "Deku Tree GS Basement Gate": [
+     {}
+    ],
+    "Deku Tree GS Basement Vines": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "Deku Tree GS Compass Room": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "Deku Tree Lower Lobby Recovery Heart": [
+     {}
+    ],
+    "Deku Tree Map Chest": [
+     {}
+    ],
+    "Deku Tree Queen Gohma Heart": [
+     {
+      "Boomerang": 1,
+      "Kokiri Sword": 1
+     }
+    ],
+    "Deku Tree Slingshot Chest": [
+     {}
+    ],
+    "Deku Tree Slingshot Room Side Chest": [
+     {}
+    ],
+    "Deku Tree Upper Lobby Recovery Heart": [
+     {}
+    ]
+   }
+  },
   "Spirit Temple": {
    "adult": {
     "Spirit Temple Adult Boulder Silver Rupee Back Left": [
@@ -2700,6 +3703,29 @@
    ]
   },
   "10905582354954996284": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bomb Bag": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Bomb Bag": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Bomb Bag": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -2856,6 +3882,19 @@
    ]
   },
   "11368028582977069031": {
+   "age_ways": {
+    "adult": [],
+    "both": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -3078,6 +4117,32 @@
    ]
   },
   "11718708984125260282": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -3220,6 +4285,29 @@
    ]
   },
   "12165938013608963606": {
+   "age_ways": {
+    "adult": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "pool",
    "folder": "BottomOfTheWell",
    "kind": "gs",
@@ -3321,6 +4409,17 @@
    ]
   },
   "12889104996486369065": {
+   "age_ways": {
+    "adult": [
+     {}
+    ],
+    "both": [
+     {}
+    ],
+    "child": [
+     {}
+    ]
+   },
    "conf": "forced",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -3464,6 +4563,32 @@
    ]
   },
   "12988877782812797760": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -3482,6 +4607,17 @@
    ]
   },
   "13027331340815880287": {
+   "age_ways": {
+    "adult": [
+     {}
+    ],
+    "both": [
+     {}
+    ],
+    "child": [
+     {}
+    ]
+   },
    "conf": "forced",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -3549,6 +4685,19 @@
    ]
   },
   "13609975487234437568": {
+   "age_ways": {
+    "adult": [],
+    "both": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "InsideTheDekuTree",
    "kind": "gs",
@@ -3983,6 +5132,26 @@
    ]
   },
   "14911602953212243797": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -4276,6 +5445,47 @@
    ]
   },
   "16101480770659370603": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bow": 1
+     },
+     {
+      "Progressive Hookshot": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Bow": 1
+     },
+     {
+      "Progressive Hookshot": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "pool",
    "folder": "InsideTheDekuTree",
    "kind": "gs",
@@ -4344,6 +5554,33 @@
    ]
   },
   "16164791133086825945": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -4496,6 +5733,33 @@
    ]
   },
   "16355617740219907263": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -4581,6 +5845,33 @@
    ]
   },
   "16597323285320397604": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -4598,6 +5889,29 @@
    ]
   },
   "16654774376625985726": {
+   "age_ways": {
+    "adult": [
+     {
+      "Kokiri Sword": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "both": [
+     {
+      "Kokiri Sword": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "child": [
+     {
+      "Kokiri Sword": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -4895,6 +6209,26 @@
    ]
   },
   "17501688996789643983": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bow": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Bow": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "InsideTheDekuTree",
    "kind": "gs",
@@ -4982,6 +6316,17 @@
    ]
   },
   "17649154319341333603": {
+   "age_ways": {
+    "adult": [
+     {}
+    ],
+    "both": [
+     {}
+    ],
+    "child": [
+     {}
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "key",
@@ -5038,6 +6383,35 @@
    ]
   },
   "17948245526767051747": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1,
+      "Kokiri Sword": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1,
+      "Kokiri Sword": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "InsideTheDekuTree",
    "kind": "bossheart",
@@ -5093,6 +6467,47 @@
    ]
   },
   "18075358844331090388": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bow": 1
+     },
+     {
+      "Progressive Hookshot": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Bow": 1
+     },
+     {
+      "Progressive Hookshot": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "pool",
    "folder": "InsideTheDekuTree",
    "kind": "gs",
@@ -5222,6 +6637,33 @@
    ]
   },
   "1922216023914752593": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -5396,6 +6838,33 @@
    ]
   },
   "2222711177065858733": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -5866,6 +7335,29 @@
    ]
   },
   "3889761319471426870": {
+   "age_ways": {
+    "adult": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "gs",
@@ -6418,6 +7910,23 @@
    ]
   },
   "5429815628949128345": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bomb Bag": 1
+     }
+    ],
+    "both": [
+     {
+      "Bomb Bag": 1
+     }
+    ],
+    "child": [
+     {
+      "Bomb Bag": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -6563,6 +8072,33 @@
    ]
   },
   "5920725837809443985": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -6602,6 +8138,32 @@
    ]
   },
   "6064359710907908886": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -6620,6 +8182,26 @@
    ]
   },
   "631709185320708287": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -6799,6 +8381,33 @@
    ]
   },
   "729508615351641392": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -6842,6 +8451,29 @@
    ]
   },
   "7460556442932201772": {
+   "age_ways": {
+    "adult": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "pool",
    "folder": "BottomOfTheWell",
    "kind": "gs",
@@ -7042,6 +8674,17 @@
    ]
   },
   "821372075822700622": {
+   "age_ways": {
+    "adult": [
+     {}
+    ],
+    "both": [
+     {}
+    ],
+    "child": [
+     {}
+    ]
+   },
    "conf": "item",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -7090,6 +8733,26 @@
    ]
   },
   "8397646530660039355": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -7170,6 +8833,17 @@
    ]
   },
   "8579518566955184384": {
+   "age_ways": {
+    "adult": [
+     {}
+    ],
+    "both": [
+     {}
+    ],
+    "child": [
+     {}
+    ]
+   },
    "conf": "item",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -7209,6 +8883,33 @@
    ]
   },
   "8632533875205065781": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -7226,6 +8927,26 @@
    ]
   },
   "8650410172248468465": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "BottomOfTheWell",
    "kind": "pot",
@@ -7246,6 +8967,26 @@
    ]
   },
   "874970148260328653": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -7359,6 +9100,26 @@
    ]
   },
   "8975637636514249074": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -7390,6 +9151,33 @@
    ]
   },
   "9056903661273588275": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -7521,6 +9309,19 @@
    ]
   },
   "9284193025315608699": {
+   "age_ways": {
+    "adult": [],
+    "both": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -7560,6 +9361,38 @@
    ]
   },
   "9466613428674883506": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1,
+      "Progressive Strength Upgrade": 1
+     }
+    ],
+    "both": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1,
+      "Progressive Strength Upgrade": 1
+     }
+    ],
+    "child": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1,
+      "Progressive Strength Upgrade": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -8083,6 +9916,29 @@
    ]
   },
   "10905582354954996284": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bomb Bag": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Bomb Bag": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Bomb Bag": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -8239,6 +10095,19 @@
    ]
   },
   "11368028582977069031": {
+   "age_ways": {
+    "adult": [],
+    "both": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -8461,6 +10330,32 @@
    ]
   },
   "11718708984125260282": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -8603,6 +10498,29 @@
    ]
   },
   "12165938013608963606": {
+   "age_ways": {
+    "adult": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "pool",
    "folder": "BottomOfTheWell",
    "kind": "gs",
@@ -8704,6 +10622,17 @@
    ]
   },
   "12889104996486369065": {
+   "age_ways": {
+    "adult": [
+     {}
+    ],
+    "both": [
+     {}
+    ],
+    "child": [
+     {}
+    ]
+   },
    "conf": "forced",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -8847,6 +10776,32 @@
    ]
   },
   "12988877782812797760": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -8865,6 +10820,17 @@
    ]
   },
   "13027331340815880287": {
+   "age_ways": {
+    "adult": [
+     {}
+    ],
+    "both": [
+     {}
+    ],
+    "child": [
+     {}
+    ]
+   },
    "conf": "forced",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -8932,6 +10898,19 @@
    ]
   },
   "13609975487234437568": {
+   "age_ways": {
+    "adult": [],
+    "both": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "InsideTheDekuTree",
    "kind": "gs",
@@ -9366,6 +11345,26 @@
    ]
   },
   "14911602953212243797": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -9659,6 +11658,47 @@
    ]
   },
   "16101480770659370603": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bow": 1
+     },
+     {
+      "Progressive Hookshot": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Bow": 1
+     },
+     {
+      "Progressive Hookshot": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "pool",
    "folder": "InsideTheDekuTree",
    "kind": "gs",
@@ -9727,6 +11767,33 @@
    ]
   },
   "16164791133086825945": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -9879,6 +11946,33 @@
    ]
   },
   "16355617740219907263": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -9964,6 +12058,33 @@
    ]
   },
   "16597323285320397604": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -9981,6 +12102,29 @@
    ]
   },
   "16654774376625985726": {
+   "age_ways": {
+    "adult": [
+     {
+      "Kokiri Sword": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "both": [
+     {
+      "Kokiri Sword": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "child": [
+     {
+      "Kokiri Sword": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -10278,6 +12422,26 @@
    ]
   },
   "17501688996789643983": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bow": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Bow": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "InsideTheDekuTree",
    "kind": "gs",
@@ -10365,6 +12529,17 @@
    ]
   },
   "17649154319341333603": {
+   "age_ways": {
+    "adult": [
+     {}
+    ],
+    "both": [
+     {}
+    ],
+    "child": [
+     {}
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "key",
@@ -10421,6 +12596,35 @@
    ]
   },
   "17948245526767051747": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1,
+      "Kokiri Sword": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1,
+      "Kokiri Sword": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "InsideTheDekuTree",
    "kind": "bossheart",
@@ -10476,6 +12680,47 @@
    ]
   },
   "18075358844331090388": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bow": 1
+     },
+     {
+      "Progressive Hookshot": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Bow": 1
+     },
+     {
+      "Progressive Hookshot": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "pool",
    "folder": "InsideTheDekuTree",
    "kind": "gs",
@@ -10605,6 +12850,33 @@
    ]
   },
   "1922216023914752593": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -10779,6 +13051,33 @@
    ]
   },
   "2222711177065858733": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -11249,6 +13548,29 @@
    ]
   },
   "3889761319471426870": {
+   "age_ways": {
+    "adult": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "gs",
@@ -11801,6 +14123,23 @@
    ]
   },
   "5429815628949128345": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bomb Bag": 1
+     }
+    ],
+    "both": [
+     {
+      "Bomb Bag": 1
+     }
+    ],
+    "child": [
+     {
+      "Bomb Bag": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -11946,6 +14285,33 @@
    ]
   },
   "5920725837809443985": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -11985,6 +14351,32 @@
    ]
   },
   "6064359710907908886": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1,
+      "Ocarina": 1,
+      "Zeldas Lullaby": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -12003,6 +14395,26 @@
    ]
   },
   "631709185320708287": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -12182,6 +14594,33 @@
    ]
   },
   "729508615351641392": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -12225,6 +14664,29 @@
    ]
   },
   "7460556442932201772": {
+   "age_ways": {
+    "adult": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1,
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "pool",
    "folder": "BottomOfTheWell",
    "kind": "gs",
@@ -12434,6 +14896,17 @@
    ]
   },
   "821372075822700622": {
+   "age_ways": {
+    "adult": [
+     {}
+    ],
+    "both": [
+     {}
+    ],
+    "child": [
+     {}
+    ]
+   },
    "conf": "item",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -12482,6 +14955,26 @@
    ]
   },
   "8397646530660039355": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -12562,6 +15055,17 @@
    ]
   },
   "8579518566955184384": {
+   "age_ways": {
+    "adult": [
+     {}
+    ],
+    "both": [
+     {}
+    ],
+    "child": [
+     {}
+    ]
+   },
    "conf": "item",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -12601,6 +15105,33 @@
    ]
   },
   "8632533875205065781": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -12618,6 +15149,26 @@
    ]
   },
   "8650410172248468465": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "BottomOfTheWell",
    "kind": "pot",
@@ -12638,6 +15189,26 @@
    ]
   },
   "874970148260328653": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -12751,6 +15322,26 @@
    ]
   },
   "8975637636514249074": {
+   "age_ways": {
+    "adult": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Lens of Truth": 1,
+      "Magic Meter": 1
+     }
+    ]
+   },
    "conf": "forced",
    "folder": "BottomOfTheWell",
    "kind": "chest",
@@ -12782,6 +15373,33 @@
    ]
   },
   "9056903661273588275": {
+   "age_ways": {
+    "adult": [
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     },
+     {
+      "Bow": 1,
+      "Fire Arrows": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "both": [
+     {
+      "Boomerang": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "unmatched",
    "folder": "InsideTheDekuTree",
    "kind": "freestanding",
@@ -12913,6 +15531,19 @@
    ]
   },
   "9284193025315608699": {
+   "age_ways": {
+    "adult": [],
+    "both": [
+     {
+      "Boomerang": 1
+     }
+    ],
+    "child": [
+     {
+      "Boomerang": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "InsideTheDekuTree",
    "kind": "chest",
@@ -12952,6 +15583,38 @@
    ]
   },
   "9466613428674883506": {
+   "age_ways": {
+    "adult": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1,
+      "Progressive Strength Upgrade": 1
+     }
+    ],
+    "both": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1,
+      "Progressive Strength Upgrade": 1
+     }
+    ],
+    "child": [
+     {
+      "Bomb Bag": 1
+     },
+     {
+      "Dins Fire": 1,
+      "Magic Meter": 1,
+      "Progressive Strength Upgrade": 1
+     }
+    ]
+   },
    "conf": "item",
    "folder": "BottomOfTheWell",
    "kind": "chest",

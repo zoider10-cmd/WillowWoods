@@ -78,7 +78,7 @@ S.flower_entry_for(0)
 src = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
 main = src[src.index("\ndef main():"):]
 check("own_kept = placement >= OWN_KEPT_FROM and bool(a.open_forest)" in main, "main's switch")
-check("placement >= BOTTLE_ENTRY_FROM, own_kept) if dungeon_on else None" in main and "if own_kept:\n                opened.add(h)" in main,
+check("placement >= BOTTLE_ENTRY_FROM, own_kept,\n                            placement >= PARTIAL_FROM and adult_in(area)) if dungeon_on else None" in main and "if own_kept:\n                opened.add(h)" in main,
       "main does not ask dungeon_rule for it, or does not note the check")
 check("need if h in opened else each(forest_open, need, area)" in main, "main's step is done again on a check that has it")
 check(main.count("forest(n, spots[h][0], h)") == 1 and main.count("forest(need, area, h)") == 2 and "forest(need, area)" not in main,

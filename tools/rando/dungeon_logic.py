@@ -71,6 +71,15 @@ WAYS_MOST = 10
 AGE_SPLIT = ("Spirit Temple",)
 AGE_MODES = {"child": ("child",), "adult": ("adult",), "both": ("child", "adult")}
 CLOSED_DOORS = (("Desert Colossus", "Spirit Temple Lobby"),)
+# Partial clears (2026-11-28, the owner's ask: the logic list's item 5): the Deku Tree and the Bottom of the Well by age
+# too, an adult getting through both doors in the remake (the Deku Tree's mouth opened, rando_seed.py DEKU_MOUTH_OUT; the
+# well's door by the game's side, whose crawlspace is outside the dungeon: the owner, "adult can do most of the
+# dungeon"). Their ages are worked out on their own (--ages-into) and merged into a table made before, whose ways
+# stay as they were: the overworld's doors into them closed (AGE_CLOSED) and each age given its own way in. The well's
+# first region's way to its main area is the crawl (is_child): an adult starts past it (AGE_LOBBY).
+PARTIAL_SPLIT = ("Deku Tree", "Bottom of the Well")
+AGE_CLOSED = (("KF Outside Deku Tree", "Deku Tree Lobby"), ("Kakariko Village", "Bottom of the Well"))
+AGE_LOBBY = {("Bottom of the Well", "adult"): "Bottom of the Well Main Area"}
 
 
 def load_commented(path):
@@ -178,13 +187,13 @@ def tiers():
 
 
 class Calc:
-    def __init__(self, master_sword=False):
+    def __init__(self, master_sword=False, closed=()):
         self.data, settings, self.pins = world()
         # (master_sword: Shuffle the Master Sword, the engine's shuffle_master_sword: an adult's sword is the "Master
         #  Sword" tried, asked for only where a check needs one (has_adult_sword), a boss always: rando_seed.py SWORD_FROM)
         settings = dict(settings, shuffle_master_sword=bool(master_sword))
         # (the Spirit Temple's door from the Colossus closed: its way in is given to the ages asked for, AGE_SPLIT)
-        self.logic = Logic(self.data, settings, extra_exit_requirements={DOOR: ["Never Held"] for DOOR in CLOSED_DOORS})
+        self.logic = Logic(self.data, settings, extra_exit_requirements={DOOR: ["Never Held"] for DOOR in CLOSED_DOORS + tuple(closed)})
         self.ages_now = None
         self.fixed = {loc: self.data.vanilla_item(loc) for loc in self.logic.location_names()
                       if self.data.vanilla_item(loc) and any(w in self.data.vanilla_item(loc) for w in ("Key", "Silver Rupee"))}
@@ -208,7 +217,7 @@ class Calc:
         for age in ("child", "adult"):
             state.reached[age].add("Root")
         for age in ages:
-            state.reached[age].add(lobby)
+            state.reached[age].add(AGE_LOBBY.get((dungeon, age), lobby))
         state, _, _ = self.logic.sweep(self.fixed, state)
         return {loc for loc in self.locations.get(dungeon, ()) if self.logic.accessible(state, loc)}
 
@@ -316,7 +325,11 @@ def main():
     p.add_argument("--write")
     p.add_argument("--all", action="store_true", help="list pots, hearts and the like too")
     p.add_argument("--master-sword", action="store_true", help="with the Master Sword shuffled (the engine's shuffle_master_sword)")
+    p.add_argument("--ages-into", metavar="TABLE", help="work out PARTIAL_SPLIT's dungeons by age alone and merge them into TABLE "
+                   "(its \"ages\" and its actors' age_ways, both tables: by_actor and, with the sword shuffled, ms_by_actor)")
     a = p.parse_args()
+    if a.ages_into:
+        return ages_into(a.ages_into)
     calc = Calc(a.master_sword)
     result, ages = {}, {}
     for dungeon in a.dungeon or DUNGEONS:
@@ -334,6 +347,37 @@ def main():
         with open(a.write, "w", encoding="utf-8", newline="\n") as f:
             json.dump({"source": "tools/rando/dungeon_logic.py", "rules": result, "ages": ages, "by_actor": by_actor(result, calc.pins, ages)},
                       f, indent=1, sort_keys=True)
+
+
+def ages_into(path):
+    """PARTIAL_SPLIT's dungeons by age, merged into the table at path: its "ages" for them, and age_ways on their actors in
+    by_actor and ms_by_actor (worked out with the sword shuffled for that one). The actors' ways are not touched.
+    Stops when a dungeon's child ways are not its ways as the table has them (the child's door was its only way)."""
+    with open(path, encoding="utf-8") as f:
+        table = json.load(f)
+    for key, sword in (("by_actor", False), ("ms_by_actor", True)):
+        if key not in table:
+            continue
+        calc = Calc(sword, AGE_CLOSED)
+        rules, ages = {}, {}
+        for dungeon in PARTIAL_SPLIT:
+            rules[dungeon] = calc.rules(dungeon)
+            for mode, age in AGE_MODES.items():
+                calc.ages_now = age
+                ages.setdefault(dungeon, {})[mode] = calc.rules(dungeon)
+            calc.ages_now = None
+        made = by_actor(rules, calc.pins, ages)
+        for h, e in made.items():
+            if h not in table[key]:
+                raise SystemExit("%s: actor %s (%s) is not in the table" % (key, h, e["names"]))
+            if not sword and e["age_ways"]["child"] != table[key][h]["ways"]:
+                raise SystemExit("%s: %s's child ways are not its ways: %r / %r" % (key, e["names"], e["age_ways"]["child"], table[key][h]["ways"]))
+            table[key][h]["age_ways"] = e["age_ways"]
+        if not sword:
+            table.setdefault("ages", {}).update(ages)
+        print("%s: %d actors of %s given their ages' ways" % (key, len(made), ", ".join(PARTIAL_SPLIT)))
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(table, f, indent=1, sort_keys=True)
 
 
 if __name__ == "__main__":
