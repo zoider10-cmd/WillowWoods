@@ -422,6 +422,7 @@ def main(argv, before=None):
     if not exe or not os.path.isfile(os.path.join(game, "image.bin")):
         tell("No built game to start in %s." % game)
         return 1
+    lock = None
     try:
         os.makedirs(os.path.join(game, "user"), exist_ok=True)
         # (held until the game ends, which inherits it: a second Play never writes a seed under a game or another Play)
@@ -451,6 +452,9 @@ def main(argv, before=None):
         os.execve(exe, [exe, "--user", os.path.join(game, "user")], game_env(game, os.environ))
     except (OSError, shutil.Error, UnicodeError) as e:
         tell("%s could not start:\n\n%s" % (NAME, e))
+    finally:   # (not started: the folder can be opened again, also by this process. A start never comes here)
+        if lock is not None:
+            os.close(lock)
     return 1
 
 

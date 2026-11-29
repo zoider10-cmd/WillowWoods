@@ -83,6 +83,34 @@ def pick_folder(which=shutil.which, run=subprocess.run):
     return folder if done.returncode == 0 and os.path.isabs(folder) else None
 
 
+def obtain(wanted, pick, installer):
+    """a built game's folder, installed or picked (wanted), and remembered; None when there is none, which is said"""
+    if wanted == "install":
+        try:
+            folder = installer()
+        except install.InstallError as e:
+            play.tell(str(e))
+            return None
+    else:
+        folder = pick()
+    if not folder:
+        return None
+    if install.unfinished(folder):
+        play.tell("The install in %s didn't finish. Choose \"Install Willow Woods\" and that folder to continue it." % folder)
+        return None
+    if not built(folder):
+        play.tell("There is no built game in %s." % folder)
+        return None
+    return folder
+
+
+def remember(folder):
+    try:
+        keep(folder)
+    except (OSError, UnicodeError) as e:
+        play.tell("The folder is opened, but will be asked for again next time:\n\n%s" % e)
+
+
 def find(ask=play.choose, pick=pick_folder, installer=install.window):
     """the game folder to open, None to close"""
     folder = chosen()
@@ -90,28 +118,29 @@ def find(ask=play.choose, pick=pick_folder, installer=install.window):
         wanted = ask(play.NAME, "Install Willow Woods from your own copy of the game, or open one that is already on this PC.",
                      [("install", "Install Willow Woods"), ("pick", "Choose a game folder that is already built"),
                       ("close", "Close")])
-        if wanted == "install":
-            try:
-                picked = installer()
-            except install.InstallError as e:
-                play.tell(str(e))
-                continue
-        elif wanted == "pick":
-            picked = pick()
-        else:
+        if wanted not in ("install", "pick"):
             return None
-        if picked and install.unfinished(picked):
-            play.tell("The install in %s didn't finish. Choose \"Install Willow Woods\" and that folder to continue it."
-                      % picked)
-        elif picked and built(picked):
-            folder = picked
-            try:
-                keep(folder)
-            except (OSError, UnicodeError) as e:
-                play.tell("The folder is opened, but will be asked for again next time:\n\n%s" % e)
-        elif picked:
-            play.tell("There is no built game in %s." % picked)
+        folder = obtain(wanted, pick, installer)
+        if folder:
+            remember(folder)
     return folder
+
+
+def another(current, ask=play.choose, pick=pick_folder, installer=install.window):
+    """another game than the current one, to open and remember; None to stay. Nothing of any game is moved or deleted"""
+    while True:
+        wanted = ask("Choose another game or install", "The game open now is in:\n%s\n\nIt stays where it is, with its saves. "
+                     "Opening another one doesn't move or delete anything." % current,
+                     [("close", "Keep using this one"), ("pick", "Choose another game folder that is already built"),
+                      ("install", "Install another copy")])
+        if wanted not in ("install", "pick"):
+            return None
+        folder = obtain(wanted, pick, installer)
+        if folder and os.path.realpath(folder) == os.path.realpath(current):
+            return None
+        if folder:
+            remember(folder)
+            return folder
 
 
 def main(argv, which=shutil.which):
@@ -127,12 +156,22 @@ def main(argv, which=shutil.which):
         explain("Willow Woods needs kdialog or zenity to show its menu. Install one of them from your system's software app "
                 "or packages, then open Willow Woods again.")
         return 1
-    folder = argv[0] if argv else find()
-    if folder and install.unfinished(folder):
-        play.tell("The install in %s didn't finish, so it can't be played yet. Open Willow Woods by itself, choose \"Install "
-                  "Willow Woods\" and that folder to continue it." % folder)
-        return 1
-    return play.main([folder], menu.opened) if folder else 0
+    folder, code = argv[0] if argv else find(), 0
+    while folder:
+        if install.unfinished(folder):
+            play.tell("The install in %s didn't finish, so it can't be played yet. Open Willow Woods by itself, choose "
+                      "\"Install Willow Woods\" and that folder to continue it." % folder)
+            return 1
+        following = []
+
+        def others(current=folder, chosen_next=following):
+            found = another(current)
+            if found:
+                chosen_next.append(found)
+            return bool(found)
+        code = play.main([folder], lambda game, others=others: menu.opened(game, others))
+        folder = following[0] if following else None   # (this one's menu ended for it, and nothing of it was started)
+    return code
 
 
 if __name__ == "__main__":

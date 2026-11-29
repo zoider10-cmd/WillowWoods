@@ -538,8 +538,9 @@ def check_update(ask, updates):
 
 
 def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settings_window,
-         cosmetics_page=cosmetics_window, updates=None):
-    """True: play the save there is now. updates: willow_update.py's Check, already started; None: nothing is looked up"""
+         cosmetics_page=cosmetics_window, updates=None, others=None):
+    """True: play the save there is now. updates: willow_update.py's Check, already started; None: nothing is looked up.
+    others(): another game or the install, chosen (willow_app.py): True when this menu is to end for it; None: not offered"""
     while True:
         try:
             current, _, _ = saves(game)
@@ -549,10 +550,11 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
             tag = updates.newer() if updates else None
             if tag:
                 about += "\n\nUpdate available: %s" % tag
+            other = [("other", "Choose another game or install…")] if others else []
             look = [("update", "Update available: %s" % tag if tag else "Check for updates")] if updates else []
             picked = ask(play.NAME, about, [("play", "Play"), ("save", "Choose save"), ("new", "New seed (with the settings there are now)"),
                                             ("settings", "Randomizer settings"), ("cosmetics", "Cosmetics"),
-                                            ("paste", "Paste seed ID"), ("id", "Show this save's seed ID")] + look)
+                                            ("paste", "Paste seed ID"), ("id", "Show this save's seed ID")] + other + look)
             if picked is None:
                 return False
             if picked == "play":
@@ -569,6 +571,9 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
                     return True
             elif picked == "cosmetics":
                 cosmetics(game, cosmetics_page)
+            elif picked == "other":
+                if others():
+                    return False
             elif picked == "update":
                 check_update(ask, updates)
             elif picked == "paste":
@@ -587,12 +592,12 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
                 return False
 
 
-def opened(game):
+def opened(game, others=None):
     """the menu as the player opens it: with the look for a newer version, which it waits for a moment at most"""
     updates = update.Check(game)
     updates.start()
     updates.wait(update.START_WAIT)
-    return menu(game, updates=updates)
+    return menu(game, updates=updates, others=others)
 
 
 if __name__ == "__main__":

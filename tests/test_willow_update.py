@@ -187,7 +187,7 @@ class Checks(unittest.TestCase):
             return releases("v0.1.11")
         shown = []
         with mock.patch.object(update, "fetch", slow), mock.patch.object(update, "START_WAIT", 0.1), \
-                mock.patch.object(menu, "menu", lambda game, updates: shown.append(updates) or True), \
+                mock.patch.object(menu, "menu", lambda game, updates, others: shown.append(updates) or True), \
                 mock.patch.object(update.Check.__init__, "__defaults__", (slow,)):
             start = time.monotonic()
             self.assertTrue(menu.opened(str(self.dir)))
