@@ -10,6 +10,7 @@ cd "$(dirname "$0")/../.."
 # (made by playing the game: not to be shared unless the owner decides so. appimage.sh would take it)
 [ ! -e work ] || { echo "work/ must not be here"; exit 1; }
 export HOOKSHOT_VERSION="${HOOKSHOT_VERSION:?the version to give it}"
+: "${WILLOW_COMMIT:?the commit it is made of}"   # (the copy here is a repository of its own)
 export DEPS=$PWD/build-linux/deps TOOLS=$PWD/build-linux/tools
 OUT=${OUT:-/out}
 mkdir -p "$OUT"
@@ -48,5 +49,5 @@ TOOLS_READY=1 APPDIR_FINISH=scripts/linux/willow_package.py APPIMAGE_OUT=$OUT/Wi
     scripts/linux/appimage.sh
 [ -z "$(git status --porcelain --untracked-files=all)" ] || { echo "the build changed the commit's files:"; git status --short; exit 1; }
 BUNDLED=1 scripts/linux/check_player_build.sh "$OUT/WillowWoods-Linux-x86_64.AppImage"
-git rev-parse HEAD > "$OUT/COMMIT"
+echo "$WILLOW_COMMIT" > "$OUT/COMMIT"
 (cd "$OUT" && sha256sum WillowWoods-Linux-x86_64.AppImage WillowWoods-Linux-sources.tar COMMIT > SHA256SUMS && cat SHA256SUMS)

@@ -38,7 +38,8 @@ class ThePackage(unittest.TestCase):
         cls.addClassCleanup(temp.cleanup)
         cls.top = Path(temp.name)
         # (the commit's files are the ones git has, as they are here: what is being changed is tested before it is committed)
-        names = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".", ":!share"],
+        names = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".",
+                                ":!share/**"],
                                cwd=ROOT, stdout=subprocess.PIPE, check=True).stdout.decode().split("\0")
         cls.commit = {n: (ROOT / n).read_bytes() for n in names if n and (ROOT / n).is_file()}
         source = cls.top / "source"
@@ -126,6 +127,10 @@ class ThePackage(unittest.TestCase):
                 path.write_text("x")
                 self.assertIn("not one of the package's files: " + name, self.wrong())
                 path.unlink()
+        (self.tree / "share").mkdir(exist_ok=True)
+        (self.tree / "share/in-git.md").write_text("x")
+        with_note = dict(self.commit, **{"share/in-git.md": b"x"})
+        self.assertIn("not one of the package's files: share/in-git.md", package.check(str(self.app), with_note))
         (self.app / "notes.txt").write_text("x")
         self.assertIn("not expected at the top: notes.txt", self.wrong())
 
@@ -299,9 +304,46 @@ class TheContainer(unittest.TestCase):
     def test_what_goes_in_is_the_commit_alone(self):
         text = code("willow_container.sh")
         self.assertIn('git clone -q --depth 1 --no-tags "file://$PWD" "$TMP/src"', text)
-        self.assertIn("remote remove origin", text)
+        self.assertLess(text.index('rm -rf "$TMP/src/.git" "$TMP/src/share" "$TMP/src/assets/saves"'), text.index("git -C \"$TMP/src\" init"))
+        self.assertLess(text.index("exit 0"), text.index("podman build "), "a look makes no container")
         self.assertEqual(['tar -C "$TMP/src" --owner=0 --group=0 --numeric-owner -cf - . | podman cp - "$NAME:/src"',
                           'podman cp "$NAME:/out/." "$OUT"'], [n for n in text.splitlines() if "podman cp" in n])
+
+    @unittest.skipIf(os.name == "nt", "the container script is Linux's")
+    def test_the_copy_has_no_note_save_play_data_or_history(self):
+        """the script itself, in a made-up project, up to the first container (WILLOW_LOOK). Its podman says rootless, and
+        fails if it is asked for anything else"""
+        with tempfile.TemporaryDirectory(prefix="willow-copy-") as tmp:
+            repo, programs = Path(tmp) / "project", Path(tmp) / "bin"
+            for name, data in (("VERSION", "v1\n"), ("nx2/a.py", "a"), ("share/public-note.md", "a note in git"),
+                               ("assets/saves/x/progress.sav", "a save in git"), ("kept.ignored", "in git, though ignored")):
+                (repo / name).parent.mkdir(parents=True, exist_ok=True)
+                (repo / name).write_text(data)
+            (repo / "scripts/linux").mkdir(parents=True)
+            shutil.copy2(ROOT / "scripts/linux/willow_container.sh", repo / "scripts/linux")
+            (repo / ".gitignore").write_text("work\n*.ignored\n")
+            subprocess.run("git init -q . && git add -A -f && git -c user.name=t -c user.email=t@t commit -qm t", shell=True,
+                           cwd=repo, check=True)
+            for name in ("share/private.md", "work/hot_funcs.txt", "note.txt", "other.ignored"):
+                (repo / name).parent.mkdir(parents=True, exist_ok=True)
+                (repo / name).write_text("not in git")
+            programs.mkdir()
+            (programs / "podman").write_text('#!/bin/sh\n[ "$1" = info ] && echo true && exit 0\n[ "$1" = rm ] && exit 0\n'
+                                             'echo "ASKED FOR $*"\nexit 9\n')
+            (programs / "podman").chmod(0o755)
+
+            def run(**more):
+                return subprocess.run(["bash", "scripts/linux/willow_container.sh", tmp + "/out"], cwd=repo, text=True,
+                                      capture_output=True, env=dict({"PATH": "%s:%s" % (programs, os.environ["PATH"]),
+                                                                     "HOME": tmp}, **more))
+            done = run(WILLOW_LOOK="1")
+            self.assertEqual(0, done.returncode, done.stderr)
+            self.assertNotIn("ASKED FOR", done.stdout)
+            self.assertEqual([".gitignore", "VERSION", "kept.ignored", "nx2/a.py", "scripts/linux/willow_container.sh"],
+                             done.stdout.splitlines()[1:])
+            self.assertEqual([], list((Path(tmp) / ".cache").iterdir()), "the copy is removed")
+            (repo / "nx2/a.py").write_text("changed")
+            self.assertIn("not in a commit", run(WILLOW_LOOK="1").stdout)
 
     def test_a_dirty_copy_or_play_data_stops_the_build(self):
         with tempfile.TemporaryDirectory(prefix="willow-build-") as tmp:
@@ -311,7 +353,8 @@ class TheContainer(unittest.TestCase):
 
             def run():
                 return subprocess.run(["bash", "scripts/linux/willow_build.sh"], cwd=tmp, capture_output=True, text=True,
-                                      env={"PATH": os.environ["PATH"], "OUT": tmp + "/out", "HOME": tmp})
+                                      env={"PATH": os.environ["PATH"], "OUT": tmp + "/out", "HOME": tmp,
+                                           "WILLOW_COMMIT": "c"})
             subprocess.run("git init -q . && git add -A && git -c user.name=t -c user.email=t@t commit -qm t", shell=True,
                            cwd=tmp, check=True)
             self.assertIn("the version to give it", run().stderr, "a clean one goes on")

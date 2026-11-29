@@ -40,8 +40,8 @@ KEEP = {
     "scripts": ("tools.py", "ngx_sdk.py", "ffx_sdk.py", "xess_sdk.py", "linux/deps.sh", "linux/ngx-sdk.sh"),
 }
 # (assets/saves: the project's test save, made fresh and scrubbed, but a save of the game's all the same: no build reads it.
-# assets/branding: its own pictures)
-LEFT_OUT = ("builder/", "assets/saves/", "assets/branding/")
+# assets/branding: its own pictures. share: notes, some of which are in git)
+LEFT_OUT = ("builder/", "assets/saves/", "assets/branding/", "share/")
 NEEDED = ("LICENSE", "VERSION", "tools.lock", "nx2/make_game.py", "nx2/build.py", "gpu/vk/oot_rando.h",
           "builder/linux/linux_tools.py", "builder/linux/hookshot-folder", "builder/linux/willow_app.py",
           "builder/linux/willow_menu.py", "builder/linux/willow_play.py", "builder/linux/willow_ids.py",
