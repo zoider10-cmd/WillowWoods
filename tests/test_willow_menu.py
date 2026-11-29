@@ -280,6 +280,71 @@ class Saves(unittest.TestCase):
         self.assertTrue(menu.menu(self.game, self.answers("new", "yes"), None, self.made))
         self.assertIn("rando_skulltulas=1\n", self.read("hookshot_options.ini"))
 
+    def new_folder(self, options=""):
+        tmp = tempfile.TemporaryDirectory(prefix="willow-new-")
+        self.addCleanup(tmp.cleanup)
+        self.dir, self.game = Path(tmp.name), tmp.name
+        (self.dir / "user").mkdir()
+        if options:
+            self.put("hookshot_options.ini", options)
+
+    def test_play_with_the_randomizer_off_offers_it_first(self):
+        # (2026-11-28: a first install's Play started the normal game, and asked nothing)
+        layout = importlib.import_module("willow_layout")
+        for options in ("", "dlss=3\n", "rando_on=0\n"):
+            for number in range(len(layout.PRESETS)):
+                with self.subTest(options=options, number=number):
+                    self.new_folder(options)
+                    self.assertTrue(menu.menu(self.game, self.answers("play", str(number), "yes"), None, self.made))
+                    self.assertEqual((layout.preset(number), []), menu.settings_now(self.game))
+                    self.assertTrue(play.rando_on(self.game))
+                    self.assertEqual("no", self.asked[2][2][0][0], "the seed is still confirmed")
+        tags = [tag for tag, _ in self.asked[1][2]]
+        self.assertEqual(["0", "1", "2", "settings", "off"], tags, "Beginner first, the normal game last")
+
+    def test_play_with_settings_chosen_offers_those_first(self):
+        self.put("hookshot_options.ini", "rando_on=0\nrando_seed=5\nrando_chests=3\nrando_start_items=KS\n")
+        before = self.tree()
+        self.assertTrue(menu.menu(self.game, self.answers("play", "mine", "yes"), None, self.made))
+        self.assertEqual(["mine", "0", "1", "2", "settings", "off"], [tag for tag, _ in self.asked[1][2]])
+        self.assertIn("rando_chests=3\n", self.read("hookshot_options.ini"))
+        self.assertIn("rando_start_items=KS\n", self.read("hookshot_options.ini"))
+        self.assertEqual("Save 1", menu.saves(self.game)[0])
+        menu.switch(self.game, "Save 3")
+        self.assertEqual(before["user/save_rando/acc/progress.sav"], self.tree()["user/save_rando/acc/progress.sav"])
+        self.assertEqual(before["user/save_slots/save_rando/Owl/acc/progress.sav"],
+                         self.tree()["user/save_slots/save_rando/Owl/acc/progress.sav"])
+
+    def test_play_without_the_randomizer_is_chosen_on_purpose_and_asked_again(self):
+        self.new_folder("dlss=3\n")
+        before = self.tree()
+        for _ in range(2):
+            self.assertTrue(menu.menu(self.game, self.answers("play", "off"), None, self.made))
+            self.assertEqual(before, self.tree())
+
+    def test_play_cancelled_goes_back_to_the_menu_and_changes_nothing(self):
+        for options in ("", "rando_on=0\nrando_chests=3\n"):
+            self.new_folder(options)
+            before, windows = self.tree(), []
+            for left in (("play", None, None), ("play", "0", "no", None), ("play", "0", None, None),
+                         ("play", "settings", None)):
+                with self.subTest(options=options, answers=left):
+                    self.assertFalse(menu.menu(self.game, self.answers(*left), None, self.made, windows.append))
+                    self.assertEqual("play", self.asked[-1][2][0][0], "the menu again")
+                    self.assertEqual(before, self.tree())
+            self.assertEqual(1, len(windows))
+
+    def test_play_after_a_seed_that_could_not_be_made_starts_nothing(self):
+        self.new_folder()
+        self.assertFalse(menu.menu(self.game, self.answers("play", "0", "yes", None), None, lambda *a: "no zstandard"))
+        self.assertFalse(play.rando_on(self.game))
+        self.assertIn("no zstandard", self.told[0])
+
+    def test_play_with_the_randomizer_on_asks_nothing(self):
+        before = self.tree()
+        self.assertTrue(menu.menu(self.game, self.answers("play"), None, self.made))
+        self.assertEqual((1, before), (len(self.asked), self.tree()))
+
     def test_a_save_with_a_seed_or_a_record_is_not_free(self):
         self.put("user/save_slots/seeds/save 1.txt", "rando_seed=3\n")
         self.assertEqual("Save 11", menu.free_save(self.game))

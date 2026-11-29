@@ -246,6 +246,17 @@ class Installs(Case):
         self.assertIn("only be installed from the Willow Woods AppImage", build.run()["text"])
         self.assertFalse(self.folder.exists())
 
+    def test_the_end_says_that_the_menu_makes_the_first_seed(self):
+        window = (ROOT / "builder/linux/willow_setup.py").read_text(encoding="utf-8")
+        for text in (" ".join(w.AFTER.split()), " ".join(window.split())):
+            self.assertIn("Choose Play", text)
+            self.assertIn("first randomizer seed", text)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(0, w.terminal([str(self.source), str(self.folder), "fr"], lambda *a: self.build(),
+                                           lambda *a: ([], [])))
+        self.assertIn(w.AFTER, out.getvalue())
+
     def test_the_last_log_is_kept(self):
         self.build("full").run()
         first = Path(w.log_file()).read_text(encoding="utf-8")
