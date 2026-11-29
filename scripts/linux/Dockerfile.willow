@@ -6,3 +6,5 @@ RUN sed -i 's/^# *deb-src/deb-src/' /etc/apt/sources.list \
  && sed -i 's/^# *deb-src/deb-src/' /etc/apt/sources.list.d/*.list \
  && for f in /etc/apt/sources.list.d/*.list; do grep -q '^deb-src' "$f" || sed -n 's/^deb /deb-src /p' "$f" >> "$f"; done \
  && apt-get update
+# (where the result goes: the build itself has no capabilities, so it can't make a folder in /, which is read-only to its owner)
+RUN mkdir /out

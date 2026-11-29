@@ -301,6 +301,13 @@ class TheContainer(unittest.TestCase):
         self.assertEqual(1, text.count("podman create"))
         self.assertNotIn("podman run", text)
 
+    def test_the_build_needs_no_capability(self):
+        # (2026-11-28, the first run: "mkdir: cannot create directory '/out': Permission denied")
+        self.assertIn("\nRUN mkdir /out\n", script("Dockerfile.willow"))
+        text = code("willow_build.sh")
+        self.assertLess(text.index("export TAR_OPTIONS=--no-same-owner"), text.index("scripts/linux/deps.sh sysroot"))
+        self.assertIn("apt-get -o APT::Sandbox::User=root source", text)
+
     def test_what_goes_in_is_the_commit_alone(self):
         text = code("willow_container.sh")
         self.assertIn('git clone -q --depth 1 --no-tags "file://$PWD" "$TMP/src"', text)

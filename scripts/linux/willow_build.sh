@@ -12,6 +12,8 @@ cd "$(dirname "$0")/../.."
 export HOOKSHOT_VERSION="${HOOKSHOT_VERSION:?the version to give it}"
 : "${WILLOW_COMMIT:?the commit it is made of}"   # (the copy here is a repository of its own)
 export DEPS=$PWD/build-linux/deps TOOLS=$PWD/build-linux/tools
+# (root here has no capabilities: it can't give a file to another user, as tar does by itself when it is root)
+export TAR_OPTIONS=--no-same-owner
 OUT=${OUT:-/out}
 mkdir -p "$OUT"
 
