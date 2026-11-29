@@ -1,6 +1,8 @@
 #!/bin/sh
 # The Willow Woods AppImage (scripts/linux/willow_build.sh makes it). Everything it needs is inside: nothing is downloaded.
-#   WillowWoods.AppImage                 the menu of the game folder chosen before, or asks for one (builder/linux/willow_app.py)
+#   WillowWoods.AppImage                 the menu of the game folder chosen before; asks for one, or installs the game, when
+#                                        there is none (builder/linux/willow_app.py)
+#   WillowWoods.AppImage --install <game file> <folder> [<language>]     the install, in a terminal
 #   WillowWoods.AppImage <folder>        that game folder's menu. So are --play <folder> and --launch <folder>
 #   WillowWoods.AppImage --cli <args>    nx2/make_game.py itself, with the build tools inside
 HERE="$(dirname "$(readlink -f "$0")")"
