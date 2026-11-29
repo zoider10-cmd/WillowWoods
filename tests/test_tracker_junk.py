@@ -279,7 +279,7 @@ def main():
     check("if (checks) tracker_junk_read(tracker_junk_path(), stamp, checks);" in load and
           "const std::string stamp = on && checks ? tracker_seed_stamp() : std::string();" in load,
           "the junk record is not read with the seed's checks")
-    check('return game_folder_path() + "rando\\\\junk.txt";' in junk and 'mods\\\\rando-seed\\\\rando_stamp.txt' in junk,
+    check('return game_folder_path() + "rando/junk.txt";' in junk and 'mods/rando-seed/rando_stamp.txt' in junk,
           "the junk record is not rando\\junk.txt beside collected.txt, or the stamp is not the seed's")
     panel = block(menu, "float tracker_panel(")
     check("got ? 2 : tracker_junk[i] ? 3 : tracker_in_logic(tracker_checks[i])" in panel and

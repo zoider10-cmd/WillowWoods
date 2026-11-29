@@ -449,11 +449,11 @@ int tracker_pick[kTrackerRows];
 bool tracker_junk[kTrackerChecks];
 std::string tracker_junk_stamp;   // (the seed the marks are of, as its stamp file says: "" none)
 constexpr int kTrackerJunkPress = 18;   // (menu_tick's press[]: J, or the controller's button for it)
-std::string tracker_junk_path() { return game_folder_path() + "rando\\junk.txt"; }
+std::string tracker_junk_path() { return game_folder_path() + "rando/junk.txt"; }
 /// The seed's stamp: the first line of its rando_stamp.txt without the line's end ("" none), as host/hos_main.c reads it
 std::string tracker_seed_stamp() {
     char line[512] = "";
-    if (FILE* f = fopen((game_folder_path() + "mods\\rando-seed\\rando_stamp.txt").c_str(), "r")) {
+    if (FILE* f = fopen((game_folder_path() + "mods/rando-seed/rando_stamp.txt").c_str(), "r")) {
         if (!fgets(line, sizeof line, f)) line[0] = 0;
         fclose(f);
     }
@@ -3733,7 +3733,7 @@ void tracker_stones_load(const std::string& folder, bool on) {
     tracker_stone_total = (int)all.size();
     std::vector<std::string> heard;
     if (old) heard = all;
-    else if (FILE* f = !stones.empty() ? fopen((game_folder_path() + "rando\\hints_heard.txt").c_str(), "r") : nullptr) {
+    else if (FILE* f = !stones.empty() ? fopen((game_folder_path() + "rando/hints_heard.txt").c_str(), "r") : nullptr) {
         std::string stamp;
         if (FILE* g = fopen((folder + "rando_stamp.txt").c_str(), "r")) {
             char line[1024] = {};
@@ -3823,7 +3823,7 @@ void tracker_load(bool shown) {
     }
     if (last && now - last < 1000) return;
     last = now;
-    std::string path = game_folder_path() + "mods\\rando-seed\\tracker.txt";   // (the game folder's, wherever the options are)
+    std::string path = game_folder_path() + "mods/rando-seed/tracker.txt";   // (the game folder's, wherever the options are)
     int n = 0;
     // (a seed's files stay in the folder for the next game with the randomizer on: in the normal game and in Master Quest
     //  they are not read, and the tab says the randomizer is off)
@@ -3857,8 +3857,8 @@ void tracker_load(bool shown) {
     }
     tracker_stones_load(path.substr(0, path.find_last_of("\\/") + 1), on);
     tracker_stats_load(path.substr(0, path.find_last_of("\\/") + 1), on);
-    tracker_doors_load(path.substr(0, path.find_last_of("\\/") + 1), on, game_folder_path() + "rando\\doors_seen.txt", tracker_seed_stamp());
-    tracker_bosses_load(path.substr(0, path.find_last_of("\\/") + 1), on, game_folder_path() + "rando\\boss_rooms_seen.txt", tracker_seed_stamp());
+    tracker_doors_load(path.substr(0, path.find_last_of("\\/") + 1), on, game_folder_path() + "rando/doors_seen.txt", tracker_seed_stamp());
+    tracker_bosses_load(path.substr(0, path.find_last_of("\\/") + 1), on, game_folder_path() + "rando/boss_rooms_seen.txt", tracker_seed_stamp());
     int checks = 0;
     path = path.substr(0, path.find_last_of("\\/") + 1) + "checks.txt";
     if (FILE* f = on ? fopen(path.c_str(), "r") : nullptr) {
@@ -7967,7 +7967,7 @@ void tracker_press(int row, const bool* press, bool& changed) {
         const int n = (int)tracker_stone_lines.size();
         if ((press[3] || press[4]) && n > 1) {
             tracker_pick[row] = std::clamp(tracker_pick[row] + (press[4] ? 1 : -1), 0, n - 1);
-            tracker_stones_load(game_folder_path() + "mods\\rando-seed\\", tracker_on.load(std::memory_order_relaxed) != 0);
+            tracker_stones_load(game_folder_path() + "mods/rando-seed/", tracker_on.load(std::memory_order_relaxed) != 0);
             changed = true;
         }
         return;
@@ -8021,7 +8021,7 @@ void tracker_press(int row, const bool* press, bool& changed) {
     if (press[3] || press[4]) tracker_pick[row] = (tracker_pick[row] + n + 1 + (press[4] ? 1 : -1)) % (n + 1), changed = true;
     const TrackerCheck* k = press[7] && cheats_on() ? tracker_row_check(row, tracker_pick[row]) : nullptr;
     if (!k) return;
-    std::string path = game_folder_path() + "rando\\goto_check.txt";
+    std::string path = game_folder_path() + "rando/goto_check.txt";
     if (FILE* f = fopen(path.c_str(), "w")) {
         // (Willow Woods: the check's own place after them, for Link to be turned toward it as he lands: host/hos_main.c)
         fprintf(f, "%.2f %.2f %.2f %s %s %.2f %.2f %.2f\n", k->stand[0], k->stand[1] + 1.0f, k->stand[2], k->folder, k->ages,
@@ -8272,7 +8272,7 @@ void tracker_live_write() {
             snprintf(place, sizeof place, "%.1f %.1f %.1f %d\n", lx * 0.01, lz * 0.01, ly == INT_MIN ? 0.0 : ly * 0.01, link_age.load(std::memory_order_relaxed));
         if (link_last != place) {
             link_last = place;
-            std::thread([text = link_last, path = game_folder_path() + "rando\\tracker_link.txt"] {
+            std::thread([text = link_last, path = game_folder_path() + "rando/tracker_link.txt"] {
                 if (FILE* f = fopen((path + ".new").c_str(), "wb")) {
                     const bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
                     std::error_code ec;
@@ -8285,7 +8285,7 @@ void tracker_live_write() {
     last = words;
     // (written by a thread of its own, the words its own copy: a disk's wait is not the frame's. To a file beside it that
     //  then takes its name)
-    std::thread([words, path = game_folder_path() + "rando\\tracker_live.txt"] {
+    std::thread([words, path = game_folder_path() + "rando/tracker_live.txt"] {
         const std::string fresh = path + ".new";
         std::error_code ec;
         std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);

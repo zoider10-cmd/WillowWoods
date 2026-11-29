@@ -58,8 +58,8 @@ def main():
           and re.search(r"constexpr int kLiveSlice = (\d+);", menu) and int(re.search(r"constexpr int kLiveSlice = (\d+);", menu).group(1)) <= 16
           and "if (count != tracker_check_count) {" in write and "if (words == last) return;" in write
           # (and with it: the map's pictures handed over once the window has asked, and Link's place in a small file of its own)
-          and "mkwvk::map_export_wanted();" in write and 'path = game_folder_path() + "rando\\\\tracker_link.txt"] {' in write
-          and 'std::thread([words, path = game_folder_path() + "rando\\\\tracker_live.txt"] {' in write
+          and "mkwvk::map_export_wanted();" in write and 'path = game_folder_path() + "rando/tracker_link.txt"] {' in write
+          and 'std::thread([words, path = game_folder_path() + "rando/tracker_live.txt"] {' in write
           and "std::filesystem::rename(fresh, path, ec);" in write and "if (!tracker_check_count) tracker_load(false);" in write,
           "the live file is not made a few checks a frame, or not written only when it changed, whole, off the frame's thread")
     check("tracker_live_write();" in block(menu, "void menu_tick() {"), "the live file is not written from the menu's tick")

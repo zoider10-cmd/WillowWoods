@@ -272,7 +272,7 @@ menu_parts = "\n".join(srccut.block(menu, start, "vk_menu.cpp") for start in (
     "void tracker_boss_words(const char* area, char* one, char* two, size_t size) {",
     "int tracker_pairs_load(const std::string& file, bool on, const std::string& seen_path, const std::string& stamp,",
     "void tracker_bosses_load(const std::string& folder, bool on, const std::string& seen_path, const std::string& stamp) {"))
-check('tracker_bosses_load(path.substr(0, path.find_last_of("\\\\/") + 1), on, game_folder_path() + "rando\\\\boss_rooms_seen.txt", tracker_seed_stamp());' in menu,
+check('tracker_bosses_load(path.substr(0, path.find_last_of("\\\\/") + 1), on, game_folder_path() + "rando/boss_rooms_seen.txt", tracker_seed_stamp());' in menu,
       "the Tracker does not read the boss rooms with its lists")
 panel = srccut.block(menu, "float tracker_panel(ui::Ctx& c, float x0, float x1, float y0, float y_max, int row, const char* hint) {", "vk_menu.cpp")
 check("tracker_boss_words(tracker_name[row], boss_from, boss_leads, sizeof boss_from);" in panel and "for (const char* words : {way_in, leads, boss_from, boss_leads})" in panel

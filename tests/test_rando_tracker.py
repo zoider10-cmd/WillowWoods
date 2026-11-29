@@ -60,7 +60,7 @@ def main():
           "the menu's table has not a row for each line")
     check(re.search(r"char tracker_name\[kTrackerRows\]\[48\];\s*char tracker_value\[kTrackerRows\]\[72\];", menu),
           "the menu's room for a name and a value is not what the script writes for (47 and 71 characters)")
-    check('"mods\\\\rando-seed\\\\tracker.txt"' in menu and "TAB_TRACKER = 5," in menu and "TAB_COUNT = 6," in menu and
+    check('"mods/rando-seed/tracker.txt"' in menu and "TAB_TRACKER = 5," in menu and "TAB_COUNT = 6," in menu and
           '{"Graphics", "Audio", "Gameplay", "Controls", "Debug", "Tracker"}' in menu, "the menu has no Tracker tab that reads the seed's file")
     check("rows[i].tracker < tracker_count &&" in menu and "if (t == TAB_TRACKER) tracker_load();" in menu,
           "the rows past the file's lines are shown, or the file is not read for the tab")
@@ -238,7 +238,7 @@ def main():
     check("if (hit.side != 0) press[hit.side < 0 ? 3 : 4] = true;" in menu and "else if (tracker_pick[d.tracker]) press[7] = true;" in menu,
           "a click on a Tracker row's arrows goes to the check instead of stepping (seen in play), or its name does not go there")
     check("const TrackerCheck* k = press[7] && cheats_on() ? tracker_row_check(row, tracker_pick[row]) : nullptr;" in menu and
-          '"rando\\\\goto_check.txt"' in menu and "cheat_action.store(kTrackerGoAction);" in menu and
+          '"rando/goto_check.txt"' in menu and "cheat_action.store(kTrackerGoAction);" in menu and
           'fprintf(f, "%.2f %.2f %.2f %s %s %.2f %.2f %.2f\\n", k->stand[0], k->stand[1] + 1.0f, k->stand[2], k->folder, k->ages,' in menu and
           "k->pos[0], k->pos[1], k->pos[2]);" in menu and
           "if (got < 13) memcpy(k.stand, k.pos, sizeof k.stand);" in menu,
