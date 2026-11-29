@@ -345,6 +345,17 @@ class Saves(unittest.TestCase):
         self.assertTrue(menu.menu(self.game, self.answers("play"), None, self.made))
         self.assertEqual((1, before), (len(self.asked), self.tree()))
 
+    def test_another_game_is_offered_only_where_there_is_a_way_to_open_it(self):
+        before = self.tree()
+        self.assertFalse(menu.menu(self.game, self.answers(None), None, self.made))
+        self.assertNotIn("other", [tag for tag, _ in self.asked[0][2]])
+        went = [False, True]
+        self.assertFalse(menu.menu(self.game, self.answers("other", "other"), None, self.made, others=lambda: went.pop(0)))
+        self.assertEqual(([], 2), (went, len(self.asked)), "cancelled, the menu is there again; chosen, it ends")
+        self.assertEqual("Choose another game or install…", dict(self.asked[0][2])["other"])
+        self.assertEqual("play", self.asked[0][2][0][0])
+        self.assertEqual(before, self.tree())
+
     def test_a_save_with_a_seed_or_a_record_is_not_free(self):
         self.put("user/save_slots/seeds/save 1.txt", "rando_seed=3\n")
         self.assertEqual("Save 11", menu.free_save(self.game))

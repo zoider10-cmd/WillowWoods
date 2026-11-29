@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 RUN_ALL_SKIP = {"windows": "Linux's Play (fcntl, /proc)"}
@@ -313,6 +314,29 @@ class UpdateCheck(unittest.TestCase):
         self.assertIn("https://api.github.com/repos/zoider10-cmd/WillowWoods/releases?per_page=1", linux)
         self.assertIn('"https://github.com/zoider10-cmd/WillowWoods/releases"', linux)
         self.assertNotIn("execl(builder", linux, "no other project's builder is started")
+
+
+@unittest.skipIf(os.name == "nt", "Linux's Play")
+class TheLock(unittest.TestCase):
+    def test_a_game_that_was_not_started_can_be_opened_again(self):
+        # (the menu's "Choose another game": there and back, in one process)
+        play = load()
+        with tempfile.TemporaryDirectory(prefix="willow-lock-") as tmp:
+            for name in ("hookshot", "image.bin"):
+                (Path(tmp) / name).write_text("")
+            (Path(tmp) / "hookshot").chmod(0o755)
+            told, seen = [], []
+
+            def before(game):
+                seen.append(game)
+                if len(seen) == 1:   # (while its menu is open, a second start is refused)
+                    self.assertEqual(1, play.main([tmp], before))
+                return False
+            with mock.patch.object(play, "tell", told.append):
+                self.assertEqual(0, play.main([tmp], before))
+                self.assertEqual(1, len([t for t in told if "already running" in t]))
+                self.assertEqual(0, play.main([tmp], before))
+            self.assertEqual((2, 1), (len(seen), len(told)))
 
 
 if __name__ == "__main__":

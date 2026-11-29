@@ -25,7 +25,11 @@ class App(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
         self.told, self.played = [], []
-        for patch in (mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.dir / "config")}),
+        # (no program is found, so no dialog can open, and no release is looked up, whatever a test or the code does wrong)
+        for patch in (mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.dir / "config"),
+                                                   "XDG_DATA_HOME": str(self.dir / "data"), "PATH": str(self.dir / "none")}),
+                      mock.patch.object(app.menu.update.Check, "start", lambda check: None),
+                      mock.patch.object(app.subprocess, "Popen", mock.Mock(side_effect=AssertionError("a program was started"))),
                       mock.patch.object(app.play, "tell", self.told.append),
                       mock.patch.object(app.play, "main", lambda argv, before: self.played.append((argv, before)) or 7)):
             patch.start()
@@ -47,7 +51,9 @@ class App(unittest.TestCase):
     def test_a_folder_given_is_opened_with_the_menu_and_not_kept(self):
         for args in (["/x"], ["--play", "/x"], ["--launch", "/x"]):
             self.assertEqual(7, app.main(args, lambda name: name == "zenity"))
-        self.assertEqual([(["/x"], app.menu.opened)] * 3, self.played)
+        self.assertEqual([["/x"]] * 3, [argv for argv, _ in self.played])
+        with mock.patch.object(app.menu, "opened", lambda game, others: (game, callable(others))):
+            self.assertEqual(("/real/x", True), self.played[0][1]("/real/x"))
         self.assertFalse((self.dir / "config").exists())
 
     def test_anything_else_opens_nothing(self):
@@ -114,6 +120,62 @@ class App(unittest.TestCase):
             self.assertTrue(app.explain("text", lambda name: True, run))
             self.assertFalse(app.explain("text", lambda name: False, run))
         self.assertEqual(["notify-send", "gdbus", "xmessage"], ran)
+
+    def test_another_game_is_chosen_from_the_menu_opened_and_kept(self):
+        first, second = self.game("first"), self.game("second")
+        app.keep(first)
+        opened, go = [], [second, first, None]
+
+        def play_main(argv, before):   # (the real one opens the menu, and starts nothing when it says not to)
+            opened.append(argv[0])
+            return 0 if before(argv[0]) is False else 5
+
+        def menu_opened(game, others):
+            following = go.pop(0)
+            if following is None:
+                return True
+            with mock.patch.object(app, "another", lambda current: following):
+                self.assertTrue(others())
+            return False
+        with mock.patch.object(app.play, "main", play_main), mock.patch.object(app.menu, "opened", menu_opened):
+            self.assertEqual(5, app.main([], lambda name: True))
+        self.assertEqual([first, second, first], opened)
+
+    def test_cancelling_another_game_keeps_this_one(self):
+        first = self.game("first")
+        app.keep(first)
+        with mock.patch.object(app, "another", lambda current: None), \
+                mock.patch.object(app.menu, "opened", lambda game, others: others()), \
+                mock.patch.object(app.play, "main", lambda argv, before: (argv[0], before(argv[0]))):
+            self.assertEqual((first, False), app.main([], lambda name: True))
+        self.assertEqual(first, app.chosen())
+
+    def test_another_offers_both_and_changes_only_what_is_remembered(self):
+        first, second = self.game("first"), self.game("second")
+        app.keep(first)
+        asked = []
+
+        def another(answers, picks=(), installs=()):
+            answers, picks, installs = list(answers), list(picks), list(installs)
+
+            def ask(title, text, choices):
+                asked.append((text, [tag for tag, _ in choices]))
+                return answers.pop(0)
+            found = app.another(first, ask, lambda: picks.pop(0), lambda: installs.pop(0))
+            self.assertEqual(([], [], []), (answers, picks, installs))
+            return found
+        before = sorted((str(p), p.read_bytes()) for p in self.dir.rglob("*") if p.is_file())
+        for answers, picks, installs in ((["close"], [], []), ([None], [], []), (["pick", None], [None], []),
+                                         (["install", "close"], [], [None]), (["pick", "close"], [str(self.dir)], []),
+                                         (["pick"], [first], []), (["pick"], [first + "/../first"], [])):
+            with self.subTest(answers=answers, picks=picks):
+                self.assertIsNone(another(answers, picks, installs))
+                self.assertEqual(before, sorted((str(p), p.read_bytes()) for p in self.dir.rglob("*") if p.is_file()))
+        self.assertIn(first, asked[0][0])
+        self.assertEqual(["close", "pick", "install"], asked[0][1], "to keep this one is the first choice")
+        self.assertEqual(second, another(["pick"], [second]))
+        self.assertEqual(second, app.chosen())
+        self.assertEqual(first, app.another(second, lambda *a: "install", None, lambda: first))
 
     def test_a_terminal_install_needs_no_dialog(self):
         with mock.patch.object(app.install, "terminal", lambda argv: (5, argv)):
