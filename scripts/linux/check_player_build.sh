@@ -28,14 +28,19 @@ trap 'rm -rf "$TMP"' EXIT
 (cd "$TMP" && "$IMAGE" --appimage-extract >/dev/null)
 R=$TMP/squashfs-root
 T=$R/usr/share/hookshot
-# (the image is the builder alone: its build tools are tools.lock's, never inside it)
+# (the image is the builder alone: its build tools are tools.lock's, never inside it. BUNDLED=1: Willow Woods', which has
+# them all inside, scripts/linux/willow_package.py)
 for d in usr/lib/hookshot/emsdk usr/lib/hookshot/sysroot usr/lib/hookshot/ffmpeg usr/lib/hookshot/sdl2 usr/share/hookshot/cpm; do
+    if [ -n "${BUNDLED:-}" ]; then
+        [ -d "$R/$d" ] || { echo "the AppImage lacks $d"; exit 1; }
+        continue
+    fi
     [ ! -e "$R/$d" ] || { echo "the AppImage carries $d: the build tools are tools.lock's (builder/linux/linux_tools.py)"; exit 1; }
 done
 TOOLS=$(readlink -f "${TOOLS:-build-linux/tools}")
-[ -d "$TOOLS/.tools" ] || { echo "no build tools in $TOOLS (scripts/tools.py install $TOOLS --system linux-x64)"; exit 1; }
+[ -n "${BUNDLED:-}" ] || [ -d "$TOOLS/.tools" ] || { echo "no build tools in $TOOLS (scripts/tools.py install $TOOLS --system linux-x64)"; exit 1; }
 mkdir -p "$TMP/home" "$TMP/work" "$TMP/builder-home/hookshot/builder/toolchains"
-ln -s "$TOOLS" "$TMP/builder-home/hookshot/builder/toolchains/$(cat "$T/VERSION")"
+[ -n "${BUNDLED:-}" ] || ln -s "$TOOLS" "$TMP/builder-home/hookshot/builder/toolchains/$(cat "$T/VERSION")"
 # (AppRun's environment, from AppRun itself: its lines before it chooses what to start, sourced with $0 naming it, so HERE is
 # the image, then its build_tools: the tools found where the builder looks, with nothing to download)
 sed '/^if \[ "\${1:-}" = "--cli" \]/,$d' "$R/AppRun" > "$TMP/apprun-env.sh"

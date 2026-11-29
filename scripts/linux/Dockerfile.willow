@@ -1,0 +1,8 @@
+# The container Willow Woods' Linux package is made in (scripts/linux/willow_container.sh): scripts/linux/Dockerfile's, with
+# Ubuntu's source packages listed too. The package carries compiled parts of some of them, so it gets their exact source.
+ARG BASE=localhost/willow-linux-base
+FROM ${BASE}
+RUN sed -i 's/^# *deb-src/deb-src/' /etc/apt/sources.list \
+ && sed -i 's/^# *deb-src/deb-src/' /etc/apt/sources.list.d/*.list \
+ && for f in /etc/apt/sources.list.d/*.list; do grep -q '^deb-src' "$f" || sed -n 's/^deb /deb-src /p' "$f" >> "$f"; done \
+ && apt-get update

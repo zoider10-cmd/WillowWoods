@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Willow Woods
+Comment=Play Willow Woods, choose a save, and make seeds
+Exec=AppRun
+Icon=willow-woods
+Categories=Game;
+Terminal=false

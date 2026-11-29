@@ -8,6 +8,8 @@
 #                                 (a maintainer's step when a tool changes: RELEASING.md, "Bump a tool"; add.sh there
 #                                 holds the tools.py add lines). The builder downloads them by tools.lock, not the AppImage
 #
+#   scripts/linux/deps.sh sysroot the first, and the sysroot alone (scripts/linux/willow_build.sh: Willow Woods' own)
+#
 # The AppImage:
 #   python/           CPython (python-build-standalone) with lz4, numpy, capstone, unicorn and zstandard: the tools
 #                     (and nx2/prompt_requirements.txt's, which draw the button prompts) and --cli's download of the
@@ -29,7 +31,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 WHAT=${1:-appimage}
-case $WHAT in appimage|tools) ;; *) echo "usage: scripts/linux/deps.sh [tools]"; exit 2 ;; esac
+case $WHAT in appimage|tools|sysroot) ;; *) echo "usage: scripts/linux/deps.sh [tools|sysroot]"; exit 2 ;; esac
 DEPS=${DEPS:-$PWD/build-linux/deps}
 DL=$DEPS/downloads
 mkdir -p "$DEPS" "$DL"
@@ -215,7 +217,7 @@ if [ -n "$LLVM_JOB" ]; then
     [ "$llvm_status" = 0 ] || { echo "LLVM: failed (exit $llvm_status)"; exit 1; }
 fi
 
-if [ "$WHAT" = tools ]; then
+if [ "$WHAT" != appimage ]; then
     # ---- the sysroot (made again each time: it is this system's files, which its packages' updates change) ----
     S=$DEPS/sysroot
     rm -rf "$S"
@@ -241,6 +243,7 @@ if [ "$WHAT" = tools ]; then
         [ -e "$GCC/$f" ] && cp -aL "$GCC/$f" "$G/" || true
     done
     # (libgcc_s.so is a linker script naming /lib/x86_64-linux-gnu/libgcc_s.so.1: found in the sysroot through lib -> usr/lib)
+    [ "$WHAT" = tools ] || { echo "deps and the sysroot in $DEPS"; exit 0; }
 
     # ---- each tool's licenses in its own folder, then the archives tools.lock names ----
     lic() { [ -s "$2" ] || "${CURL[@]}" -sS -o "$2" "$1"; }

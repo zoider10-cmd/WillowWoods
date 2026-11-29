@@ -1,0 +1,28 @@
+#!/bin/sh
+# The Willow Woods AppImage (scripts/linux/willow_build.sh makes it). Everything it needs is inside: nothing is downloaded.
+#   WillowWoods.AppImage                 the menu of the game folder chosen before, or asks for one (builder/linux/willow_app.py)
+#   WillowWoods.AppImage <folder>        that game folder's menu. So are --play <folder> and --launch <folder>
+#   WillowWoods.AppImage --cli <args>    nx2/make_game.py itself, with the build tools inside
+HERE="$(dirname "$(readlink -f "$0")")"
+export HOOKSHOT_TOOLS="$HERE/usr/share/hookshot"
+# (written into the game folder's hookshot_version.txt, so its launcher finds this app)
+if [ -n "${APPIMAGE:-}" ]; then
+    export HOOKSHOT_BUILDER_EXE="$APPIMAGE"
+else
+    export HOOKSHOT_BUILDER_EXE="$HERE/AppRun"
+fi
+PY="$HERE/usr/python/bin/python3"
+# The build tools' places (EMSDK and the others). They are in here, so there is no --install: none is ever downloaded, and
+# none is taken from another project's folders
+build_tools() {
+    tools_env=$(HOOKSHOT_BUILDER_HOME="$HERE/none" HOOKSHOT_LAUNCHER_HOME="$HERE/none" \
+        "$PY" -I -B "$HOOKSHOT_TOOLS/builder/linux/linux_tools.py" env) && tools_ok=1 || tools_ok=
+    eval "$tools_env"
+    [ -n "$tools_ok" ]
+}
+if [ "${1:-}" = "--cli" ]; then
+    shift
+    build_tools || exit 1
+    exec "$PY" -I -B "$HOOKSHOT_TOOLS/nx2/make_game.py" "$@"
+fi
+exec "$PY" -I -B "$HOOKSHOT_TOOLS/builder/linux/willow_app.py" "$@"

@@ -27,7 +27,9 @@ VERSION=${HOOKSHOT_VERSION:-$(git describe --tags --long --always --match "v[0-9
 PY=$DEPS/python/bin/python3
 # ---- the build tools, tools.lock's linux-x64 lines, at their places under $TOOLS (as in an installed builder) ----
 TOOLS=${TOOLS:-$B/tools}
-"$PY" -I scripts/tools.py install "$TOOLS" --system linux-x64 --cache "${TOOLS_CACHE:-$B/tools-cache}"
+# (TOOLS_READY: they are in $TOOLS already. scripts/linux/willow_build.sh, whose sysroot is its own)
+[ -n "${TOOLS_READY:-}" ] ||
+    "$PY" -I scripts/tools.py install "$TOOLS" --system linux-x64 --cache "${TOOLS_CACHE:-$B/tools-cache}"
 export EMSDK=$TOOLS/usr/lib/hookshot/emsdk RX_CPM=$TOOLS/usr/share/hookshot/cpm
 S=$TOOLS/usr/lib/hookshot/sysroot
 
@@ -135,7 +137,9 @@ cp assets/hookshot.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/hookshot.pn
 
 # (no update information: players get the Hookshot Launcher, which installs this AppImage from a release and checks it
 # against the release's signed SHA256SUMS; on its own it is a way to try a build on this PC)
-OUT=$B/Hookshot-$VERSION-x86_64.AppImage
+OUT=${APPIMAGE_OUT:-$B/Hookshot-$VERSION-x86_64.AppImage}
 rm -f "$OUT"
+# (what makes it Willow Woods', and checks it: scripts/linux/willow_package.py, from scripts/linux/willow_build.sh)
+[ -z "${APPDIR_FINISH:-}" ] || "$PY" -I -B "$APPDIR_FINISH" finish "$APPDIR" --tools "$TOOLS"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$DEPS/appimagetool" --runtime-file "$DEPS/runtime-x86_64" --comp zstd "$APPDIR" "$OUT"
 echo "$OUT: $(du -h "$OUT" | cut -f1)"
