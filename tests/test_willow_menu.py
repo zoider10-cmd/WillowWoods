@@ -263,7 +263,7 @@ class Saves(unittest.TestCase):
                         self.assertTrue(menu.menu(tmp, self.answers("new", str(number), "yes"), None, self.made))
                         self.assertEqual((layout.preset(number), []), menu.settings_now(tmp))
                         self.assertTrue(play.rando_on(tmp))
-                        self.assertIn(("dlss=3" in options), (("dlss=3" in self.read("hookshot_options.ini")),))
+                        self.assertEqual("dlss=3" in options, "dlss=3" in self.read("hookshot_options.ini"))
         self.assertEqual(["Beginner", "Standard", "Everything shuffled"], [c[1].partition(" (")[0] for c in self.asked[1][2][:3]])
 
     def test_a_new_player_can_choose_each_setting_or_nothing(self):

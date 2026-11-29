@@ -301,7 +301,8 @@ def new_save(game, name, lines, tool=play.run_tool):
     switch(game, name, lines)
     problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
     if problem is None and not os.path.isdir(play.seed_mod(game)):
-        problem = "The seed tool made no seed. Are Chests off in these settings?"
+        problem = "The seed tool made no seed. Are Chests off in these settings? In Randomizer settings, turn them on or " \
+                  "choose a preset."
     if problem is None:
         play.seed_keep(game, name)
         return None
@@ -421,6 +422,22 @@ def apply_settings(game, values, start):
         play.write_lines(play.options_file(game), lines)
 
 
+def new_seed(game, ask, window, tool):
+    """New seed: whether the new save is ready to be played. With no setting chosen yet (a first install has none, and no seed
+    can be made of none), a preset is asked for first, or the settings' window, as the Windows launcher says to"""
+    values, start = settings_now(game)
+    seed = random.SystemRandom().randint(1, ids.SEED_MAX - 1)
+    if any(values.values()):
+        return make_new(game, ask, seed, None, tool)
+    picked = ask("New seed", "No randomizer settings have been chosen yet. Choose a preset to start with. You can change the "
+                 "settings for your next seed in Randomizer settings.",
+                 [(str(n), name + (" (a good start)" if n == 0 else "")) for n, (name, _) in enumerate(layout.PRESETS)] +
+                 [("settings", "Choose each setting myself")])
+    if picked == "settings":
+        return settings(game, ask, window, tool)
+    return picked is not None and make_new(game, ask, seed, layout.preset(int(picked)), tool, start)
+
+
 def show_window(script, what, state, run):
     """a window's answer, None when it was cancelled; SaveError when it could not be shown. what: its name, in words"""
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON") and k != "LD_LIBRARY_PATH"}
@@ -520,7 +537,7 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
             if picked == "save":
                 choose_save(game, ask)
             elif picked == "new":
-                if make_new(game, ask, random.SystemRandom().randint(1, ids.SEED_MAX - 1), None, tool):
+                if new_seed(game, ask, window, tool):
                     return True
             elif picked == "settings":
                 if settings(game, ask, window, tool):
