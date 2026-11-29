@@ -206,6 +206,25 @@ Moved "m_nochecks" $null $d $b
 Moved "m_underhalf" "# the checks`nForest|Pot|F|CA|5 2 3|-|00000000000000bb|Nut`n" $d $b
 Put $kept "boss_doors.txt" $null
 Moved "m_bossesnow" $c $d $b
+# (bug 167: the seed tool's end. Failed, or moved something: the kept seed and its settings are back, whole; else nothing is done)
+function Ended($what, $failed, $checks) {
+    Put $kept "checks.txt" $c; Put $kept "entrances.txt" $d; Put $kept "boss_doors.txt" $b
+    [IO.File]::WriteAllText($kept + ".txt", "rando_seed=5`r`nrando_fast_push=1`r`n")
+    [IO.File]::WriteAllText((Join-Path $dir "hookshot_options.ini"), "vsync=1`r`nrando_on=1`r`nrando_seed=5`r`nrando_fast_push=0`r`n")
+    Put $mod "checks.txt" $checks; Put $mod "entrances.txt" $d; Put $mod "boss_doors.txt" $b; Put $mod "extra.txt" "left"
+    $back = [SaveSlots]::SeedPutBack($dir, "Run", $failed)
+    $list = Join-Path $mod "checks.txt"
+    $whole = (Test-Path $list) -and ([IO.File]::ReadAllText($list) -ceq $c)
+    $keeps = ([IO.File]::ReadAllText((Join-Path $kept "checks.txt")) -ceq $c) -and -not (Test-Path (Join-Path $kept "extra.txt"))
+    Say $what ("" + $back + "|" + $whole + "|" + (Test-Path (Join-Path $mod "extra.txt")) + "|" + $keeps + "|" + ((Get-Content (Join-Path $dir "hookshot_options.ini")) -join ";"))
+}
+Ended "e_fine" $false $c
+Ended "e_moved" $false $c.Replace("aa|Bow", "aa|Nut")
+Ended "e_failedwhole" $true $c
+Ended "e_failedhalf" $true "# the checks`nForest|Pot|F|CA|5 2 3|-|00000000000000bb|Nut`n"
+Ended "e_failednone" $true $null
+Remove-Item (Join-Path $kept "checks.txt")
+Say "e_nolist" ([SaveSlots]::SeedPutBack($dir, "Run", $true))
 # (bug 165: what of Either age's counts as another seed, with each of the door settings on one side or both)
 function Differs($was, $now) {
     [IO.File]::WriteAllText($kept + ".txt", "rando_seed=5`r`n" + $was.Replace(";", "`r`n"))
@@ -259,6 +278,17 @@ def main():
           "ModeStrip" not in src,
           "the game and the save chosen are not made the ones Continue plays before the game starts, or the randomizer's choice is not the Randomizer setting")
     check("AskAtPlay" not in src and "PlaySaveForm" not in src, "the question at Play, tried and left, is still there")
+    # (bugs 166 and 167: the kept seed is put back before anything is asked, so No leaves nothing half written; and a seed
+    #  the tool failed on is never kept as a save's)
+    play = src.replace("\r\n", "\n")
+    play = play[play.index("void OnPlay(bool masterQuest) {"):]
+    play = play[:play.index("\n    }\n")]
+    steps = ("string problem = RunRandomizer();", "back = own && SaveSlots.SeedPutBack(dir, played, problem != null);",
+             'Anyway("The randomizer seed could not be made", problem', "else if (rando && !back) SaveSlots.SeedKeep(dir, played);",
+             "if (!RunCosmetics()) return;")
+    at = [play.find(s) for s in steps]
+    check(-1 not in at and at == sorted(at) and play.count("SaveSlots.SeedKeep(") == 1,
+          "Play asks about a failed seed tool before it puts the save's kept seed back, or keeps a seed the tool failed on (bug 167): %r" % at)
     csc = Path(os.environ.get("WINDIR", "")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
     if os.name != "nt" or not csc.is_file():
         print("PASS: the launcher's saves to play (the source only: no .NET Framework compiler here)")
@@ -341,7 +371,7 @@ def main():
           "a save without a seed of its own does not take the seed there is, or a seed changed since a save's Play is not told: %r" % got["seedtaken"])
     check(got["tagmain"] != "" and got["tagfive"] != "" and got["tagmain"] != got["tagfive"] and got["tagmain"].count(" + ") == 2 and got["tagnone"] == "",
           "two seeds do not have two tags of three words, or a save without a seed has one: %r %r" % (got["tagmain"], got["tagfive"]))
-    check("if (rando) SaveSlots.SeedKeep(dir, played);" in src and "SaveSlots.SeedDiffers(dir, played)" in src and
+    check("else if (rando && !back) SaveSlots.SeedKeep(dir, played);" in src and "SaveSlots.SeedDiffers(dir, played)" in src and
           "if (!SeedKept(dir, current)) SeedKeep(dir, current); SeedIn(dir, names[at]);" in src,
           "a save's seed is not kept at its Play, or the seed there is when another save is chosen is taken for its own")
     check(got["seedback"] == "" and got["seedfirst"] == first and got["seedagain"] == "" and got["seedsecond"] == second,
@@ -374,12 +404,11 @@ def main():
           "Either age's items or tunics changed where doors or bosses are shuffled is not another seed: %r" % wrong)
     check(got["a_items"] == got["a_tunics"] == "False" and got["a_swords"] == "FalseFalse" and got["a_old"] == "FalseTrueTrue" and
           got["a_push"] == "False", "a setting that moves no item is another seed, or the old 2 of Either age's is not: %r" % got)
-    flat = src.replace("\r\n", "\n")
-    play = flat[flat.index("void OnPlay(bool masterQuest) {"):]
-    play = play[:play.index("\n    }\n")]
-    check(play.index("if (!RunRandomizer()) return;") < play.index("if (own && SaveSlots.ItemsMoved(dir, played)) {") <
-          play.index("if (rando) SaveSlots.SeedKeep(dir, played);"),
-          "Play does not compare the seed written again with the save's kept one before it keeps it")
+    back = "True|True|False|True|vsync=1;rando_on=1;rando_seed=5;rando_fast_push=1"
+    wrong = {k: got[k] for k in ("e_moved", "e_failedwhole", "e_failedhalf", "e_failednone") if got[k] != back}
+    check(not wrong, "after the seed tool failed or moved something, the save's kept seed and settings are not back, whole: %r" % wrong)
+    check(got["e_fine"] == "False|True|True|True|vsync=1;rando_on=1;rando_seed=5;rando_fast_push=0" and got["e_nolist"] == "False",
+          "a seed written again in place is put back, or one with no list kept is: %r %r" % (got["e_fine"], got["e_nolist"]))
     check("copy.Click += (o, e) => OnCopy();" in src and "SaveSlots.Copy(dir, SaveCopies.Folders[Mode], (string)list.SelectedItem, to);" in src and
           "SaveSlots.Copy(dir, saveFolder, from, to);" in src, "the windows have no button to copy a save")
     # (seen in play: Start with no name typed did nothing. The slot keeps its name then; and the window to choose has Rename)
