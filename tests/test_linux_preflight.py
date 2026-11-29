@@ -66,6 +66,10 @@ class LinuxPreflightTests(unittest.TestCase):
         self.checkout = self.root / "checkout"
         self.checkout.mkdir()
         (self.checkout / "requirements.txt").write_bytes((ROOT / "requirements.txt").read_bytes())
+        for name in self.make.RANDO_FILES:   # (stand-ins: a build without its randomizer stops, tests/test_randomizer_shipped.py)
+            path = self.checkout / "tools/rando" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"")
         self.stack.enter_context(mock.patch.object(self.make, "ROOT", str(self.checkout)))
         # Keep the shipped-profile lookup in the authored checkout, not the import-time ROOT.
         self.stack.enter_context(mock.patch.object(self.make, "vk_profile_for",

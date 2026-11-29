@@ -103,8 +103,9 @@ def main():
     check(not faults and [(r.area, r.name) for r in shipped][:3] == [("Kakariko Village", "Piece of Heart"), ("Goron City", "Chest (green rupee)"), ("Goron City", "Chest (purple rupee) #1")],
           "the tools' file: %r %r" % (faults, shipped))
     check(S.user_rules_parse(S.USER_RULES_MINE) == ([], []), "the player's file starts with a rule, or a fault")
-    make = (ROOT / "nx2" / "make_game.py").read_text(encoding="utf-8")
-    check('"check_rules.txt"):' in make, "the build does not copy the tools' check rules beside the seed tool")
+    sys.path.insert(0, str(ROOT / "nx2"))
+    import make_game   # (each is copied, and a build without one stops: tests/test_randomizer_shipped.py)
+    check(S.USER_RULES_FILES[0] in make_game.RANDO_FILES, "the build does not copy the tools' check rules beside the seed tool")
     src = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
     check("if same_seed:\n            with open(os.path.join(mod, USER_RULES_USED), encoding=\"utf-8\") as f:" in src and
           "f.write(user_text)" in src and

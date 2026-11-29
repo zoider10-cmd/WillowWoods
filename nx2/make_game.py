@@ -2671,6 +2671,37 @@ def stale_copies(found, parents, visible):
 INSTALLED_NOTE = ".hookshot_installed.json"   # (in the game folder: what the finish copied in, each file's hash and stat)
 
 
+# What a game folder's rando/ gets of tools/rando: the launchers run rando_seed.py and rando_cosmetics.py there at Play
+# (tools/rando/README.md). With them, what they read beside themselves: the Tracker's directions and their licence
+# (rando_seed.py CHECK_WAYS), the logic's tables, each check's own rule (DUNGEON_RULES_FILE, DUNGEON_RULES2_FILE,
+# OVERWORLD_RULES_FILE, KEYLESS_FILE; left out before, a player's seed asked as before placement 21), the check rules that
+# come with the tools (USER_RULES_FILES), and evfl, the library it edits flows with, and its licence (Gossip Stone hints,
+# Epona by Epona's Song, the quests' order; left out before, those settings stopped the seed). Every one is needed
+RANDO_FILES = ("rando_seed.py", "rando_cosmetics.py", "atlas_ways.json", "ATLAS_NOTICE.txt",
+               "dungeon_rules.json", "dungeon_rules_25.json", "overworld_rules.json", "dungeon_keyless.json", "check_rules.txt",
+               ) + tuple("evfl/" + name for name in (
+                   "LICENSE", "PROVENANCE.md", "__init__.py", "_version.py", "actor.py", "common.py", "container.py", "dic.py",
+                   "entry_point.py", "enums.py", "event.py", "evfl.py", "flowchart.py", "repr_util.py", "timeline.py", "util.py"))
+
+
+def check_randomizer():
+    """Before anything is read or built: Willow Woods is never built without its randomizer (2026-11-28: the Linux AppImage
+    left it out, and it was passed over)"""
+    missing = [n for n in RANDO_FILES if not os.path.isfile(os.path.join(ROOT, "tools", "rando", *n.split("/")))]
+    if missing:
+        fail("This copy of the Willow Woods builder is missing parts of its randomizer (%s), so nothing was built. Download "
+             "Willow Woods again and unpack all of it." % ", ".join(missing))
+
+
+def staged_randomizer(out):
+    """[(src, dst)] of RANDO_FILES, for the finish to copy and swap in with the game: all of it, or none"""
+    files = [(os.path.join(ROOT, "tools", "rando", *n.split("/")), os.path.join(out, "rando", *n.split("/")))
+             for n in RANDO_FILES]
+    for _, dst in files:
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+    return files
+
+
 def file_sha1(path):
     h = hashlib.sha1(usedforsecurity=False)
     with open(path, "rb") as f:
@@ -2822,6 +2853,7 @@ def main(a=None):
         fail("choose only one game source: --nup, --nx, or --romfs with --exefs")
     if not a.out or not (a.update or a.nup or a.nx or (a.romfs and a.exefs)):
         fail("needs --out, and --nup, --nx, or --romfs with --exefs")
+    check_randomizer()
     if not (a.update or a.nup or a.nx):
         check_romfs_folder(a.romfs)
     out = os.path.abspath(a.out)
@@ -3158,6 +3190,7 @@ def main(a=None):
     staged.append((os.path.join(work, "sa", "image", "image.bin"), os.path.join(out, "image.bin")))
     if launcher:
         staged.append((launcher, os.path.join(out, BESIDE[0])))
+    staged += staged_randomizer(out)
     # (a file the last finish put in the folder, still as it was and with the same bytes as the new one, is not copied again:
     # an update with nothing changed links the same 460 MB exe again, and its copy and swap were 4-8 s of the finish on the
     # lab, more where an antivirus reads each new exe. A file that differs is staged and swapped as before)
@@ -3259,38 +3292,6 @@ def main(a=None):
                     os.remove(old_launcher)
         except OSError as e:
             print("the launcher was not copied (%s): start hookshot.exe directly" % e, flush=True)
-    # (the randomizer: the launcher runs <game folder>/rando/rando_seed.py at Play; tools/rando/README.md)
-    rando = os.path.join(ROOT, "tools", "rando", "rando_seed.py")
-    if os.path.isfile(rando):
-        try:
-            os.makedirs(os.path.join(out, "rando"), exist_ok=True)
-            shutil.copy2(rando, os.path.join(out, "rando", "rando_seed.py"))
-            # (and the Tracker tab's directions to the checks it reads, with their licence: rando_seed.py CHECK_WAYS)
-            # (Willow Woods, 2026-11-22: and the logic's tables, each check's own rule: rando_seed.py DUNGEON_RULES_FILE,
-            # DUNGEON_RULES2_FILE, OVERWORLD_RULES_FILE. Left out before, a player's seed asked as before placement 21)
-            # (2026-11-24: and dungeon_keyless.json, Small keys: Anywhere, rando_seed.py KEYLESS_FILE)
-            for data in ("atlas_ways.json", "ATLAS_NOTICE.txt", "dungeon_rules.json", "dungeon_rules_25.json", "overworld_rules.json", "dungeon_keyless.json",
-                         "check_rules.txt"):   # (2026-11-26: the check rules that come with the tools, rando_seed.py USER_RULES_FILES)
-                if os.path.isfile(os.path.join(ROOT, "tools", "rando", data)):
-                    shutil.copy2(os.path.join(ROOT, "tools", "rando", data), os.path.join(out, "rando", data))
-            # (Willow Woods, 2026-11-22: and the evfl library the seed tool edits flows with, its LICENSE with it (rando_seed.py
-            # evfl_module: Gossip Stone hints, Epona by Epona's Song, the quests' order). Left out before, those settings
-            # stopped a player's seed with an error)
-            evfl = os.path.join(ROOT, "tools", "rando", "evfl")
-            if os.path.isdir(evfl):
-                shutil.copytree(evfl, os.path.join(out, "rando", "evfl"), dirs_exist_ok=True,
-                                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        except OSError as e:
-            print("the randomizer's script was not copied (%s): run tools/rando/rando_seed.py by hand" % e, flush=True)
-    # (cosmetics: the launcher runs <game folder>/rando/rando_cosmetics.py at Play too; it reads the game's files with
-    # rando_seed.py, beside it)
-    cosmetics = os.path.join(ROOT, "tools", "rando", "rando_cosmetics.py")
-    if os.path.isfile(cosmetics):
-        try:
-            os.makedirs(os.path.join(out, "rando"), exist_ok=True)
-            shutil.copy2(cosmetics, os.path.join(out, "rando", "rando_cosmetics.py"))
-        except OSError as e:
-            print("the cosmetics script was not copied (%s): run tools/rando/rando_cosmetics.py by hand" % e, flush=True)
     ship_state_list(out)
     # (Willow Woods, from ReLink 0.7.9.2) the item wheel's icons, names and sounds (gpu/vk/vk_wheel.cpp, host/oot_wheel.c,
     # host/nn_audio.c): the game's own, from the RomFS, at every build (nx2/wheel_assets.py). Without them the wheel shows the

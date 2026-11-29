@@ -81,10 +81,12 @@ def main():
           "the newer dungeons' table is missing, holds fewer actors, or names an item the seed tool doesn't know")
     check(S.dungeon_table_for(24) == S.DUNGEON_RULES_FILE and S.dungeon_table_for(25) == S.DUNGEON_RULES2_FILE,
           "a seed made before placement 25 does not keep the old table, or a new one does not take the newer")
-    make = open(os.path.join(ROOT, "nx2", "make_game.py"), encoding="utf-8").read()
-    check('"dungeon_rules.json", "dungeon_rules_25.json", "overworld_rules.json"' in make,
+    sys.path.insert(0, os.path.join(ROOT, "nx2"))
+    import make_game
+    shipped = set(make_game.RANDO_FILES)   # (each copied, and a build without one stopped: tests/test_randomizer_shipped.py)
+    check({S.DUNGEON_RULES_FILE, S.DUNGEON_RULES2_FILE, S.OVERWORLD_RULES_FILE} <= shipped,
           "a built game folder gets no logic tables: its seeds ask as before placement 21")
-    check('shutil.copytree(evfl, os.path.join(out, "rando", "evfl")' in make,
+    check({"evfl/" + n for n in os.listdir(os.path.join(ROOT, "tools", "rando", "evfl")) if n != "__pycache__"} <= shipped,
           "a built game folder gets no evfl library: hints, Epona by her song and the quests' order stop the seed")
     print("FAIL" if failed else "PASS: each dungeon check by its own rule")
     return 1 if failed else 0

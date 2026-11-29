@@ -256,8 +256,9 @@ def mod_and_sources():
     check("if (!RunCosmetics()) return;" in launcher and 'RunAtPlay("rando_cosmetics.py", "cosmetics", on,' in launcher and "--if-changed" in launcher,
           "the launcher does not write the colours at Play")
     check('"hookshot_cosmetics.ini"' in (ROOT / "tools" / "rando" / "rando_cosmetics.py").read_text(encoding="utf-8"), "the script reads another file")
-    make = (ROOT / "nx2" / "make_game.py").read_text(encoding="utf-8")
-    check('os.path.join(ROOT, "tools", "rando", "rando_cosmetics.py")' in make and 'os.path.join(out, "rando", "rando_cosmetics.py")' in make,
+    sys.path.insert(0, str(ROOT / "nx2"))
+    import make_game   # (each is copied, and a build without one stops: tests/test_randomizer_shipped.py)
+    check("rando_cosmetics.py" in make_game.RANDO_FILES,
           "the build does not put the cosmetics script beside the game, where the launcher runs it")
 
 

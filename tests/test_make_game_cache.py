@@ -158,6 +158,10 @@ class NupCacheHarness(unittest.TestCase):
             stack.enter_context(mock.patch("ctypes.WinDLL", create=True))
             # (the hot list, link order, PGO profile and chunk boundaries come from <checkout>/work: an empty one here. The lift's
             # key hashes nx2/ relative to the checkout, which relpath refuses across drives (Windows CI): not what is checked here)
+            for name in make_game.RANDO_FILES:   # (stand-ins: a build without its randomizer stops, tests/test_randomizer_shipped.py)
+                path = self.root / "checkout/tools/rando" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"")
             stack.enter_context(mock.patch.object(make_game, "ROOT", str(self.root / "checkout")))
             # vk_profile_for's default root was bound at import; use this authored checkout too.
             stack.enter_context(mock.patch.object(make_game, "vk_profile_for",

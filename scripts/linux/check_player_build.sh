@@ -10,6 +10,7 @@
 # as builder/linux/linux_tools.py finds them, here tools.lock's in
 # build-linux/tools ($TOOLS), given as the builder's toolchains folder for this version, so nothing is downloaded) in an
 # otherwise empty one, so nothing of the checkout or of CI's caches stands in for what the image lacks:
+#   - the randomizer: every file nx2/make_game.py puts in a game folder's rando/;
 #   - AppRun --cli --help: nx2/make_game.py, as --cli starts it (RecompLauncher's prepare);
 #   - nx2/build.py --standalone --dry-run, as make_game.py runs it: its whole start-up up to the compile, which is where
 #     the game's lifted code is first needed. Every other file the compile would read must be in the image, the Vulkan back
@@ -48,6 +49,11 @@ sleep 1   # (so a file written below is newer than the stamp)
 echo "== the pipeline state list (assets/pipeline_states/: nx2/make_game.py merges it beside the game)"
 (cd "$T" && in_image "$R/usr/python/bin/python3" -I -B nx2/pipeline_states.py check --dir assets/pipeline_states) ||
     { echo "the AppImage carries no readable assets/pipeline_states/: a new install's first field load would be drawn white"; exit 1; }
+
+echo "== the randomizer (nx2/make_game.py RANDO_FILES: every game folder gets it)"
+(cd "$T" && in_image "$R/usr/python/bin/python3" -I -B -c \
+    'import sys; sys.path.insert(0, "nx2"); import make_game; make_game.check_randomizer()') ||
+    { echo "the AppImage does not carry the whole randomizer (tools/rando)"; exit 1; }
 
 echo "== AppRun --cli --help"
 in_image "$R/AppRun" --cli --help > "$TMP/help.txt"

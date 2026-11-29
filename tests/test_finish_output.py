@@ -72,7 +72,9 @@ class FinishOutputTests(unittest.TestCase):
             # Comprehensions use globals. Keep one namespace, as in production, and discover only authored setup files.
             namespace = dict(make_game.__dict__, built=str(self.built), out=str(self.out), work=str(self.work),
                              ROOT=str(self.root / "tools"), LINUX=False if launcher else make_game.LINUX,
-                             a=SimpleNamespace(fsr=False, no_fsr=False, update=None, fetch_fsr_runtime=False))
+                             a=SimpleNamespace(fsr=False, no_fsr=False, update=None, fetch_fsr_runtime=False),
+                             # (the randomizer's files go the same way: tests/test_randomizer_shipped.py)
+                             staged_randomizer=lambda out: [])
             exec(FINISH, namespace)
 
     def assert_installed_unchanged(self):

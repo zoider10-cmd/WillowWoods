@@ -48,6 +48,9 @@ T=$APPDIR/usr/share/hookshot
 cp -a nx2 host scripts LICENSE README.md assets tools.lock "$T/"
 printf '%s
 ' "$VERSION" > "$T/VERSION"   # (no git history in here: nx2/version.py reads the release name from it)
+# (the randomizer and its cosmetics, which nx2/make_game.py puts in every game folder and won't build without: the files
+# git has, as in the Windows package (scripts/release_parts.py), so no seed or test file left beside them comes along)
+git ls-files -z tools/rando | xargs -0 cp -a --parents -t "$T/"
 mkdir -p "$T/builder" "$T/gpu/render" "$T/gpu/vk" "$T/third_party"
 cp -a builder/linux "$T/builder/"
 cp -a gpu/render/*.h "$T/gpu/render/"
