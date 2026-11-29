@@ -187,6 +187,17 @@ class Installs(Case):
                 self.assertEqual("the player's", (folder / "mine.txt").read_text())
                 self.assertFalse(w.unfinished(str(folder)))
 
+    def test_a_damaged_file_is_said_in_words(self):
+        # (what the packaged installer said of made-up files, 2026-11-28)
+        for error, detail in (("nup.py stopped (exit status 1): /a é.nup: no TOC at 0x80", "/a é.nup: no TOC at 0x80"),
+                              ("nx.py stopped (exit status 1): ValueError: invalid NXMF", "ValueError: invalid NXMF")):
+            said = w.words(error)
+            self.assertTrue(said.startswith("Your game file couldn't be read."), said)
+            self.assertTrue(said.endswith("\n\nDetails: " + detail), said)
+        memory = "nup.py stopped (signal 9): the system stopped it, most likely because the PC ran out of memory"
+        self.assertEqual(memory, w.words(memory), "that is not the file's fault")
+        self.assertEqual("build.py stopped (exit status 1): x", w.words("build.py stopped (exit status 1): x"))
+
     def test_a_bad_file_on_a_second_try_takes_nothing_away(self):
         self.build("full").run()
         before = self.tree(self.folder)

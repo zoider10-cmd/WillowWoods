@@ -306,6 +306,10 @@ def awake(run=subprocess.run):
 
 def words(error):
     """make_game.py's error without what is the project's own builder's"""
+    read = re.match(r"(?:nup|nx)\.py stopped \([^)]*\): (.*)", error, re.S)
+    if read and "the system stopped it" not in error:
+        error = "Your game file couldn't be read. It may be damaged, incomplete or of another kind, or its drive may have a " \
+                "problem. Try copying it again.\n\nDetails: " + read[1]
     error = re.sub(r" ?Please send the text under Show details to the Hookshot issues page\.", "", error)
     return error.replace("In Hookshot Builder, choose", "Choose").replace("in Hookshot Builder", "in " + NAME) \
         .replace("Hookshot Builder", NAME).replace("Hookshot", NAME)
