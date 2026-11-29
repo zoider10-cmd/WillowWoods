@@ -197,7 +197,7 @@ class TheStarter(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="willow-apprun-")
         self.addCleanup(temp.cleanup)
-        self.app = Path(temp.name) / "App Dir"
+        self.app = Path(temp.name).resolve() / "App Dir"   # (AppRun's readlink -f: /home can be a link to /var/home)
         tree = self.app / package.TREE
         for name in ("builder/linux/linux_tools.py", "scripts/tools.py"):
             (tree / name).parent.mkdir(parents=True, exist_ok=True)
