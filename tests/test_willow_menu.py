@@ -249,6 +249,37 @@ class Saves(unittest.TestCase):
         self.assertEqual("Save 4", (self.put("user/save_slots/save_rando.txt", "Save 3\n3|Save 3\n4|Save 4\n"),
                                     menu.free_save(self.game))[1], "not Save 1: it has a seed now")
 
+    def test_a_new_player_chooses_a_preset_for_the_first_seed(self):
+        # (2026-11-28, the first install from the AppImage: with no settings yet, New seed made none, "Are Chests off?")
+        layout = importlib.import_module("willow_layout")
+        for options in ("", "dlss=3\n", "rando_on=0\nrando_chests=0\n"):
+            for number, (name, _) in enumerate(layout.PRESETS):
+                with self.subTest(options=options, name=name):
+                    with tempfile.TemporaryDirectory(prefix="willow-new-") as tmp:
+                        self.dir, self.game = Path(tmp), tmp
+                        (self.dir / "user").mkdir()
+                        if options:
+                            self.put("hookshot_options.ini", options)
+                        self.assertTrue(menu.menu(tmp, self.answers("new", str(number), "yes"), None, self.made))
+                        self.assertEqual((layout.preset(number), []), menu.settings_now(tmp))
+                        self.assertTrue(play.rando_on(tmp))
+                        self.assertIn(("dlss=3" in options), (("dlss=3" in self.read("hookshot_options.ini")),))
+        self.assertEqual(["Beginner", "Standard", "Everything shuffled"], [c[1].partition(" (")[0] for c in self.asked[1][2][:3]])
+
+    def test_a_new_player_can_choose_each_setting_or_nothing(self):
+        self.put("hookshot_options.ini", "dlss=3\n")
+        before, windows = self.tree(), []
+        for left in (("new", None, None), ("new", "0", "no", None), ("new", "settings", None)):
+            with self.subTest(answers=left):
+                self.assertFalse(menu.menu(self.game, self.answers(*left), None, self.made, windows.append))
+                self.assertEqual(before, self.tree())
+        self.assertEqual(1, len(windows), "the settings' window")
+
+    def test_settings_that_are_there_are_used_without_a_question(self):
+        self.put("hookshot_options.ini", "rando_on=0\nrando_seed=5\nrando_skulltulas=1\n")
+        self.assertTrue(menu.menu(self.game, self.answers("new", "yes"), None, self.made))
+        self.assertIn("rando_skulltulas=1\n", self.read("hookshot_options.ini"))
+
     def test_a_save_with_a_seed_or_a_record_is_not_free(self):
         self.put("user/save_slots/seeds/save 1.txt", "rando_seed=3\n")
         self.assertEqual("Save 11", menu.free_save(self.game))
