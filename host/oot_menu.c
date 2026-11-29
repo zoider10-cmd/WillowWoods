@@ -834,14 +834,35 @@ void hos_oot_menu_tick(Ctx *c, uint64_t screen) {
     if (screen == pause_screen_now()) InterlockedIncrement(&ticks);
 }
 #else
+#include <string.h>
 void hos_input_clear_toggles(void);
+/* The pause menu's shown page (0 Collection, 1 Equipment, 2 Items, 3 System; -1 none yet), as focus_locked reads it on
+   Windows: from the pane that gets the focus. Item buttons put an item on L or R on the Items page only (oot_wheel.c).
+   Written by whichever thread runs the hook, read by the input's. The reads are of mapped memory alone (hos_mem_region) */
+static int page_now = -1;
+static uint64_t page_read(uint64_t a, unsigned n) {
+    uint64_t v = 0;
+    if (hos_mem_region(a, n)) memcpy(&v, GP(a), n);
+    return v;
+}
+static void page_focus(uint64_t pane) {
+    static const char *const pages[] = {"PaCollectMenu_00", "PaEquipmentMenu_00", "PaItemMenu_00", "PaSystemMenu_00"};
+    const uint64_t at = (page_read(pane + 65, 1) & 0x20) ? page_read(pane + 32, 8) + 48 : pane + 32;
+    const uint64_t name = page_read(page_read(page_read(page_read(at, 8) + 128, 8) + 248, 8) + 24, 8);
+    char text[32] = "";
+    for (unsigned i = 0; i + 1 < sizeof text; i++)   /* (a byte at a time: a name can end where its memory does) */
+        if (!(text[i] = (char)page_read(name + i, 1))) break;
+    for (int i = 0; i < 4; i++)
+        if (!strcmp(text, pages[i])) __atomic_store_n(&page_now, i, __ATOMIC_RELEASE);
+}
 /* Every menu screen's pane-focus hook runs on Linux too, without mouse menu navigation. */
 void hos_oot_menu_focus(Ctx *c, uint64_t screen, uint64_t pane, uint64_t lr) {
-    (void)c, (void)screen, (void)pane, (void)lr;
+    (void)c, (void)screen, (void)lr;
     hos_input_clear_toggles();
+    page_focus(pane);
 }
 int hos_wheel_menu_tick(Ctx *c, uint64_t screen);   /* (Willow Woods, from ReLink: host/oot_wheel.c) */
 void hos_oot_menu_tick(Ctx *c, uint64_t screen) { if (screen) hos_wheel_menu_tick(c, screen); }
 int hos_oot_menu_open(void) { return 0; }
-int hos_oot_pause_page(void) { return -1; }
+int hos_oot_pause_page(void) { return __atomic_load_n(&page_now, __ATOMIC_ACQUIRE); }
 #endif

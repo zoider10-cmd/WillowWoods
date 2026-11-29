@@ -22,6 +22,8 @@ typedef struct { int unused; } Ctx;
 static int clears;
 void hos_input_clear_toggles(void) { clears++; }
 int hos_wheel_menu_tick(Ctx *c, uint64_t screen) { (void)c, (void)screen; return 0; }   /* (host/oot_wheel.c: the item wheel, off) */
+#define GP(a) ((void *)(uintptr_t)(a))
+int hos_mem_region(uint64_t addr, uint64_t size) { (void)addr, (void)size; return 0; }   /* (the pause menu's page, read from the pane: no guest memory here; tests/test_pause_page_linux.py) */
 // LINUX_MENU
 int main(void) {
     hos_oot_menu_focus(0, 0, 0, 0);
