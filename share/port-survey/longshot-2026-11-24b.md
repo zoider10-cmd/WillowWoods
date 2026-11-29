@@ -5,7 +5,7 @@ VRAM, narrow PCIe, Steam Deck/Linux, older CPUs, 16 GB RAM), never breaking the 
 
 Follows longshot-2026-11-24.md (surveyed to 8aa5ab87). Read with `git show` in the no-checkout clone; nothing built, run
 or installed. All five commits are new here (none is an ancestor of 544229a2, the sources.json base note). Our tree
-searched at C:\Users\beerc\Hookshot.
+searched at %USERPROFILE%\Hookshot.
 
 **Summary.** A small batch with no renderer or performance change. Two player-visible fixes: the d-pad prompt icons
 follow the bindings (keyboard players saw a pad's d-pad), and the area title card's frame fits ultrawide and 16:10

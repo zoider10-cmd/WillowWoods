@@ -41,7 +41,7 @@ not touched:
 
 ```bash
 G="/f/Games/OOT Remake Rando"; T=/f/Games/perf-ab/seedtest; mkdir -p $T && cp "$G/hookshot_options.ini" $T/
-(cd $T && py -I /c/Users/beerc/Hookshot/tools/rando/rando_seed.py "$(cygpath -w "$G/romfs")" --game "$(cygpath -w $T)" --seed 4242)
+(cd $T && py -I $HOME/Hookshot/tools/rando/rando_seed.py "$(cygpath -w "$G/romfs")" --game "$(cygpath -w $T)" --seed 4242)
 # read $T/mods/rando-seed/checks.txt and spoiler.txt, then rm -rf $T
 ```
 
@@ -114,7 +114,7 @@ py -I .claude/skills/rando-test/scripts/disasm.py --c 0x801d3620        # that f
 bash .claude/skills/rando-test/scripts/decompile.sh 0x804d8240 0x801d3620   # Ghidra's C of those functions (~5 s)
 ```
 
-Ghidra 12.2 and Java 25 are set up in `C:\Users\beerc\tools` (outside the repo; `scripts/ghidra/` has the project's
+Ghidra 12.2 and Java 25 are set up in `%USERPROFILE%\tools` (outside the repo; `scripts/ghidra/` has the project's
 import and decompile scripts to set it up again). The project has the code loaded without the whole-program analysis
 (that ran out of memory and failed): each call makes and decompiles only the functions asked for.
 

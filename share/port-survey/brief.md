@@ -1,11 +1,11 @@
 # Brief: survey HeyListen for our build (read only)
 
-Our project: C:\Users\beerc\Hookshot, branch amd-fix-sharkiix-version — a fork of Hookshot (a static recompiler of
+Our project: %USERPROFILE%\Hookshot, branch amd-fix-sharkiix-version — a fork of Hookshot (a static recompiler of
 the Switch 2 Ocarina of Time remake with a Vulkan back end) by way of Mako 4.1.1, plus picks from Longshot and
 ProjectReLink, plus a randomizer. The owner's PC: AMD Radeon RX 9070 XT on Windows 11.
 
 HeyListen (https://github.com/Sacrappy/HeyListen, GPL-3.0-or-later like ours) is another Hookshot fork. A partial
-clone is at C:\Users\beerc\AppData\Local\Temp\claude\c8d5bd0e01f2723b\08dd94cd-2b55-4534-9893-754c5d5cc16a\scratchpad\src\heylisten
+clone is at %USERPROFILE%\AppData\Local\Temp\claude\c8d5bd0e01f2723b\08dd94cd-2b55-4534-9893-754c5d5cc16a\scratchpad\src\heylisten
 (no checkout: read files with `git show HEAD:engine/<path>`, diffs with `git show <hash>` / `git diff a2e65052 HEAD:engine -- <path>`).
 Its `engine/` is Hookshot imported by subtree at Hookshot commit a2e65052, which OUR tree also contains (our tree has
 1172 commits since it, HeyListen 670 engine commits; list in ..\hl_commits.txt). HeyListen's docs/tickets and

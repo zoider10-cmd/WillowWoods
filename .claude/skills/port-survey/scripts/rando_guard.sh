@@ -5,7 +5,7 @@
 # 2. Runs every game-free check and compares the failing list with the one saved for <base commit> (the branch has old
 #    failures; only new ones count). The randomizer's own checks (tests/test_rando_*) must all pass as before.
 # Exit 1 on a new failure. The in-game check (a seed's item, a shop, the tracker) is run_headless.sh's: see SKILL.md.
-cd /c/Users/beerc/Hookshot || exit 1
+cd "$HOME/Hookshot" || exit 1
 base=$1; label=${2:-port}; W=${TEMP:-/tmp}/port-survey; mkdir -p "$W"
 export PATH=$PWD/llvm-mingw/bin:$PATH
 echo "== files the randomizer owns or leans on, touched since $base:"

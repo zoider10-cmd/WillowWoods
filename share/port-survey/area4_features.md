@@ -2,7 +2,7 @@
 
 Scope: crash and stability fixes, audio, the overlay and menu rows, DLSS/FSR 4/temporal, Linux, the builder, and the
 measurement tools. Everything here was read only. HeyListen hashes are from its clone; our tree is
-`C:\Users\beerc\Hookshot` (branch amd-fix-sharkiix-version).
+`%USERPROFILE%\Hookshot` (branch amd-fix-sharkiix-version).
 
 Many of HeyListen's November commits are picks from Longshot or upstream Hookshot, and **we already hold most of them**:
 - the guest commit wait at the commit limit (4fcd16d4 equals our `commit_wait` in `host/mkw_glue.c`);
