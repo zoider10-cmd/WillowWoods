@@ -37,6 +37,9 @@ NAME = "Willow Woods"
 NEED = 60 << 30       # (bytes free while building: README.md, docs/getting-started.md. Not measured on Linux yet)
 MEMORY = 15 << 30     # (a 16 GB PC says a little less)
 GLIBC = (2, 35)
+# (the first start took about 5 and a half minutes on a fast PC, 2026-11-28. willow_setup.py says the same)
+AFTER = "Choose Play, and the menu helps you make your first randomizer seed. The first start also prepares the game's " \
+        "graphics. That took about 5 minutes on a fast PC, and can take much longer on others. Leave it running."
 CPU = ("avx2", "bmi1", "bmi2", "fma", "f16c", "movbe", "abm")   # (x86-64-v3, which the game is compiled for)
 MAGIC = {".nup": b"NUP\x01", ".nx": b"NXAR"}
 # (no Linux permissions, links or big files, or kept in memory)
@@ -676,7 +679,7 @@ def terminal(argv, build=Build, checks=check):
     result = done.get()
     print(result["text"])
     if result["ok"]:
-        print("Open Willow Woods and choose this folder. The first Play takes longer: it prepares the game's graphics.")
+        print("Open Willow Woods and choose this folder.\n" + AFTER)
     return 0 if result["ok"] else 1
 
 

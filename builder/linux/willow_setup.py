@@ -19,6 +19,10 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 TITLE = "Install Willow Woods"
+# (willow_install.py's AFTER)
+AFTER = "\n\nChoose Play, and the menu helps you make your first randomizer seed. The first start also prepares the " \
+        "game's graphics. That took about 5 minutes on a fast PC, and can take much longer on others. The window can stay " \
+        "black meanwhile. Leave it running."
 
 
 def label(text="", *classes, **more):
@@ -236,8 +240,7 @@ class Window(Adw.ApplicationWindow):
         self.leaving = False
         self.end_title.set_label("Willow Woods is installed" if ok else "The install was cancelled" if message["cancelled"]
                                  else "The install didn't finish")
-        self.end_text.set_label(message["text"] + ("\n\nThe first Play takes longer: it prepares the game's graphics, and the "
-                                                   "window can stay black meanwhile." if ok else ""))
+        self.end_text.set_label(message["text"] + (AFTER if ok else ""))
         self.shortcut.set_visible(ok)
         self.shortcut.set_sensitive(True)
         self.shortcut_text.set_label("")

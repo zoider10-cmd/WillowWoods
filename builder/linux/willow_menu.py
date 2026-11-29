@@ -422,20 +422,43 @@ def apply_settings(game, values, start):
         play.write_lines(play.options_file(game), lines)
 
 
+def some_seed():
+    return random.SystemRandom().randint(1, ids.SEED_MAX - 1)
+
+
+PRESET_CHOICES = [(str(n), name + (" (a good start)" if n == 0 else "")) for n, (name, _) in enumerate(layout.PRESETS)] + \
+    [("settings", "Choose each setting myself")]
+
+
+def from_choice(game, ask, window, tool, picked):
+    """one of PRESET_CHOICES, done: whether the new save is ready to be played"""
+    if picked == "settings":
+        return settings(game, ask, window, tool)
+    return picked is not None and make_new(game, ask, some_seed(), layout.preset(int(picked)), tool, settings_now(game)[1])
+
+
 def new_seed(game, ask, window, tool):
     """New seed: whether the new save is ready to be played. With no setting chosen yet (a first install has none, and no seed
     can be made of none), a preset is asked for first, or the settings' window, as the Windows launcher says to"""
-    values, start = settings_now(game)
-    seed = random.SystemRandom().randint(1, ids.SEED_MAX - 1)
-    if any(values.values()):
-        return make_new(game, ask, seed, None, tool)
-    picked = ask("New seed", "No randomizer settings have been chosen yet. Choose a preset to start with. You can change the "
-                 "settings for your next seed in Randomizer settings.",
-                 [(str(n), name + (" (a good start)" if n == 0 else "")) for n, (name, _) in enumerate(layout.PRESETS)] +
-                 [("settings", "Choose each setting myself")])
-    if picked == "settings":
-        return settings(game, ask, window, tool)
-    return picked is not None and make_new(game, ask, seed, layout.preset(int(picked)), tool, start)
+    if any(settings_now(game)[0].values()):
+        return make_new(game, ask, some_seed(), None, tool)
+    return from_choice(game, ask, window, tool, ask(
+        "New seed", "No randomizer settings have been chosen yet. Choose a preset to start with. You can change the settings "
+        "for your next seed in Randomizer settings.", PRESET_CHOICES))
+
+
+def play_off(game, ask, window, tool):
+    """Play with the randomizer off, as it is after a first install: whether to start. A seed is offered first, in a new, empty
+    save as always. The normal game is the last choice, only ever started by choosing it, and asked about again next time"""
+    mine = [("mine", "Use my settings")] if any(settings_now(game)[0].values()) else []
+    picked = ask("Play", "The randomizer is off. Choose how to make a randomizer seed, or play without it. A seed is made in a "
+                 "new, empty save, so your other saves are kept.",
+                 mine + PRESET_CHOICES + [("off", "Play without the randomizer")])
+    if picked == "off":
+        return True
+    if picked == "mine":
+        return make_new(game, ask, some_seed(), None, tool)
+    return from_choice(game, ask, window, tool, picked)
 
 
 def show_window(script, what, state, run):
@@ -522,7 +545,7 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
             current, _, _ = saves(game)
             on = play.rando_on(game)
             about = ("Save: \"%s\"%s" % (current, "   (empty: a new game)" if is_empty(game, current, current) else "")) if on \
-                else "The randomizer is off: Play starts the normal game. New seed turns it on."
+                else "The randomizer is off. Play helps you make a randomizer seed."
             tag = updates.newer() if updates else None
             if tag:
                 about += "\n\nUpdate available: %s" % tag
@@ -533,7 +556,9 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
             if picked is None:
                 return False
             if picked == "play":
-                return True
+                if on or play_off(game, ask, window, tool):
+                    return True
+                continue
             if picked == "save":
                 choose_save(game, ask)
             elif picked == "new":
