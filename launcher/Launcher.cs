@@ -270,6 +270,14 @@ public static class SaveSlots {
             if (!DoorsOf(kept, doors).SetEquals(DoorsOf(mod, doors))) return true;
         return false;
     }
+    // After the seed tool, for a save with progress: when it failed (what it left may be half written: bug 167) or something
+    // moved, the seed kept for that save is put back, with its settings. true: it was. With no list kept: never.
+    // builder/linux/willow_play.py update_seed is the same.
+    public static bool SeedPutBack(string dir, string name, bool failed) {
+        if (ItemsOf(Path.Combine(SeedRoot(dir), name)).Count == 0 || (!failed && !ItemsMoved(dir, name))) return false;
+        SeedIn(dir, name);
+        return true;
+    }
 
     // (the seed there is now is not the one that save was last played on: settings that move no item aside. A line one
     //  side leaves out is 0, as the seed tool reads it: the owner was asked 2026-11-20 for "rando_frogs=0" in the options
@@ -6155,23 +6163,28 @@ class LauncherForm : Form {
             if (answer == 0) { try { SaveSlots.SeedIn(dir, played); } catch { } LoadAll(); Invalidate(); }
             own = answer == 0;
         }
-        if (!RunRandomizer()) return;
+        string problem = RunRandomizer();
         // (bug 166: a seed written again for a save with progress is kept only with every item, door and boss where it was;
-        //  else the one kept for the save is put back, with its settings)
+        //  else, or when the tool failed, the one kept for the save is put back, with its settings. Before anything is
+        //  asked: No left a half-written seed, bug 167)
+        bool back = false;
         try {
-            if (own && SaveSlots.ItemsMoved(dir, played)) {
-                SaveSlots.SeedIn(dir, played);
-                LoadAll(); Invalidate();
-                if (MessageBox.Show(this, "Making the seed of \"" + played + "\" again would have moved its items, so it was not kept. The save's own " +
-                                    "seed and settings were put back, as they were when you last played it. Any randomizer setting changed since is " +
-                                    "undone.\n\nStart the game?", Fork.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-            }
-        } catch (Exception ex) {   // (not started: the seed there may not be the save's, and Play would keep it as its own)
+            back = own && SaveSlots.SeedPutBack(dir, played, problem != null);
+            if (back) { LoadAll(); Invalidate(); }
+        } catch (Exception ex) {   // (not started: the seed there may not be the save's)
             MessageBox.Show(this, "The seed of \"" + played + "\" could not be checked or put back, so the game was not started:\n" + ex.Message,
                             Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
-        if (rando) SaveSlots.SeedKeep(dir, played);   // (the seed this save is played on, from now: SaveSlots)
+        const string own_back = "The save's own seed and settings were put back, as they were when you last played it. Any randomizer setting " +
+                                "changed since is undone.";
+        // (a seed the tool failed on is never kept as the save's)
+        if (problem != null) { if (!Anyway("The randomizer seed could not be made", problem + (back ? "\n\n" + own_back : ""))) return; }
+        else if (back) {
+            if (MessageBox.Show(this, "Making the seed of \"" + played + "\" again would have moved its items, so it was not kept. " + own_back +
+                                "\n\nStart the game?", Fork.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        }
+        else if (rando) SaveSlots.SeedKeep(dir, played);   // (the seed this save is played on, from now: SaveSlots)
         if (!RunCosmetics()) return;
         try { Directory.CreateDirectory(Path.GetDirectoryName(PlayedFile)); File.WriteAllText(PlayedFile, PlayStamp()); } catch { }   // (what Continue compares with: PlayStamp)
         try {
@@ -6186,13 +6199,13 @@ class LauncherForm : Form {
     // (the randomizer: a seed's chests are placed by <game folder>\rando\rando_seed.py (tools/rando in the source: the build puts
     // it there), run with the player's Python before the game starts. It writes mods\rando-seed, does nothing when that is
     // already this seed's. With the randomizer off it is not run. What it said is kept in rando\last_run.txt.
-    // false: it failed and the player chose not to start the game)
-    bool RunRandomizer() {
+    // What went wrong, or null: OnPlay asks, once the save's own seed is back)
+    string RunRandomizer() {
         bool on = settings.ContainsKey("rando_on") && settings["rando_on"].Value != 0;
         // (off: the seed is left where it is and the game leaves it out, host/mods.c, so that going from the normal game to
         // the randomizer and back makes no seed again. Master Quest leaves it out too)
-        if (!on || mqMode) return true;
-        return RunAtPlay("rando_seed.py", "rando-seed", on, "last_run.txt", "The randomizer seed could not be made");
+        if (!on || mqMode) return null;
+        return RunAtPlay("rando_seed.py", "rando-seed", on, "last_run.txt");
     }
 
     // (cosmetics: the tunics' colours are written by <game folder>\rando\rando_cosmetics.py (tools/rando in the source), as the
@@ -6201,15 +6214,22 @@ class LauncherForm : Form {
     bool RunCosmetics() {
         bool on = false;
         foreach (var s in cosmetics.Values) on |= s.Value != 0;
-        return RunAtPlay("rando_cosmetics.py", "cosmetics", on, "last_cosmetics.txt", "The cosmetic colours could not be written");
+        string problem = RunAtPlay("rando_cosmetics.py", "cosmetics", on, "last_cosmetics.txt");
+        return problem == null || Anyway("The cosmetic colours could not be written", problem);
+    }
+
+    // (what failed and why: false, the player chose not to start the game)
+    bool Anyway(string failed, string problem) {
+        return MessageBox.Show(this, failed + ":\n\n" + problem + "\n\nStart the game anyway?", Fork.Name,
+                               MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
     }
 
     // (a script of <game folder>\rando run with the player's Python before the game starts: it makes mods\<mod> when `on`, and
-    // takes it away when not. false: it failed and the player chose not to start the game)
-    bool RunAtPlay(string name, string mod, bool on, string log, string failed) {
+    // takes it away when not. What went wrong, its last 900 letters, or null)
+    string RunAtPlay(string name, string mod, bool on, string log) {
         string script = Path.Combine(dir, "rando", name), romfs = Path.Combine(dir, "romfs");
-        if (!File.Exists(script) || !Directory.Exists(romfs)) return true;   // (a game folder without it: as before)
-        if (!on && !Directory.Exists(Path.Combine(dir, "mods", mod))) return true;   // (nothing to place, nothing to take away)
+        if (!File.Exists(script) || !Directory.Exists(romfs)) return null;   // (a game folder without it: as before)
+        if (!on && !Directory.Exists(Path.Combine(dir, "mods", mod))) return null;   // (nothing to place, nothing to take away)
         string said = "", problem = null;
         Cursor = Cursors.WaitCursor;
         try {
@@ -6236,10 +6256,7 @@ class LauncherForm : Form {
         } catch (Exception ex) { problem = ex.Message; }
         finally { Cursor = Cursors.Default; }
         try { File.WriteAllText(Path.Combine(dir, "rando", log), said); } catch { }
-        if (problem == null) return true;
-        if (problem.Length > 900) problem = problem.Substring(problem.Length - 900);
-        return MessageBox.Show(this, failed + ":\n\n" + problem + "\n\nStart the game anyway?", Fork.Name,
-                               MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+        return problem != null && problem.Length > 900 ? problem.Substring(problem.Length - 900) : problem;
     }
 
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);

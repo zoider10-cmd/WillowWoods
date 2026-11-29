@@ -120,7 +120,7 @@ def main():
     check("for name, on in" not in script and 'for name, opened in (("deku", a.open_deku), ("forest", a.open_forest)):' in script,
           "the seed's script writes over the randomizer's switch again")
     check('if (!_stricmp(mods[i].name, "rando-seed") && strcmp(hos_save_folder(), "save_rando")) {' in mods and
-          "if (!on || mqMode) return true;" in launcher,
+          "if (!on || mqMode) return null;" in launcher,
           "the game loads a seed with the randomizer off, or the launcher takes the seed away for a normal game")
     # (nothing of the randomizer in the normal game or in Master Quest: the switch on is not enough in Master Quest, the
     #  Tracker tab reads a seed only when the game side says the randomizer's game is played, and its tools do nothing)

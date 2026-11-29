@@ -284,7 +284,7 @@ def main():
     play = play[play.index("void OnPlay(bool masterQuest) {"):]
     play = play[:play.index("\n    }\n")]
     steps = ("string problem = RunRandomizer();", "back = own && SaveSlots.SeedPutBack(dir, played, problem != null);",
-             'Anyway("The randomizer seed could not be made", problem', "else if (rando && !back) SaveSlots.SeedKeep(dir, played);",
+             'Anyway("The randomizer seed could not be made", problem', "else if (rando) SaveSlots.SeedKeep(dir, played);",
              "if (!RunCosmetics()) return;")
     at = [play.find(s) for s in steps]
     check(-1 not in at and at == sorted(at) and play.count("SaveSlots.SeedKeep(") == 1,
@@ -371,7 +371,7 @@ def main():
           "a save without a seed of its own does not take the seed there is, or a seed changed since a save's Play is not told: %r" % got["seedtaken"])
     check(got["tagmain"] != "" and got["tagfive"] != "" and got["tagmain"] != got["tagfive"] and got["tagmain"].count(" + ") == 2 and got["tagnone"] == "",
           "two seeds do not have two tags of three words, or a save without a seed has one: %r %r" % (got["tagmain"], got["tagfive"]))
-    check("else if (rando && !back) SaveSlots.SeedKeep(dir, played);" in src and "SaveSlots.SeedDiffers(dir, played)" in src and
+    check("else if (rando) SaveSlots.SeedKeep(dir, played);" in src and "SaveSlots.SeedDiffers(dir, played)" in src and
           "if (!SeedKept(dir, current)) SeedKeep(dir, current); SeedIn(dir, names[at]);" in src,
           "a save's seed is not kept at its Play, or the seed there is when another save is chosen is taken for its own")
     check(got["seedback"] == "" and got["seedfirst"] == first and got["seedagain"] == "" and got["seedsecond"] == second,
