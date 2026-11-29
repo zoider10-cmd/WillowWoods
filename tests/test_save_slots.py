@@ -12,6 +12,9 @@ Framework's own compiler, as launcher/build.ps1 does, and SaveSlots is run on a 
   empty (a new game); choosing the first again brings its saves back and takes the other's out;
 - each game's saves are apart (the normal game's, the randomizer's, Master Quest's);
 - the randomizer's record of the checks collected goes with its save;
+- a seed written again is told from one whose items, doors or bosses moved (ItemsMoved, bug 166), and Either age's
+  items and tunics are another seed only where doors or bosses are shuffled (bug 165). builder/linux/willow_play.py has
+  the same rules (tests/test_willow_play.py);
 - a name is not used twice, the save played is not deleted, a save can be renamed, played or waiting, and one deleted
   is gone with what it held.
 
@@ -171,6 +174,55 @@ Say "movednames" (Names "save_rando")
 Say "movedown" ([SaveSlots]::Move($dir, "save_rando", "Save 3", 1))
 Say "movetop" ([SaveSlots]::Move($dir, "save_rando", "Main", -5))
 Say "movegone" ([SaveSlots]::Move($dir, "save_rando", "nothing", 1))
+# (bug 166: the seed written again against the one kept for the save, on a folder of its own. ItemsMoved)
+$dir = Join-Path $args[1] "moved"
+$kept = Join-Path $dir "user\save_slots\seeds\Run"
+$mod = Join-Path $dir "mods\rando-seed"
+New-Item -ItemType Directory -Force $kept, $mod | Out-Null
+function Put($folder, $name, $text) {
+    $p = Join-Path $folder $name
+    if ($text -eq $null) { if (Test-Path $p) { Remove-Item $p } } else { [IO.File]::WriteAllText($p, $text) }
+}
+function Moved($what, $checks, $doors, $bosses) {
+    Put $mod "checks.txt" $checks; Put $mod "entrances.txt" $doors; Put $mod "boss_doors.txt" $bosses
+    Say $what ([SaveSlots]::ItemsMoved($dir, "Run"))
+}
+$c = "# the checks`nForest|Chest|F|CA|1 2 3|-|00000000000000aa|Bow|1 2 4`nForest|Pot|F|CA|5 2 3|-|00000000000000bb|Nut`nMarket|Shelf 1|M|CA|7 8 9|BM|-|Bomb`n"
+$d = "Forest|Fire|The Forest|The Fire`n"
+$b = "Gohma|Dodongo|a|b`n"
+Moved "m_nothingkept" $c $d $b
+Put $kept "checks.txt" $c; Put $kept "entrances.txt" $d; Put $kept "boss_doors.txt" $b
+Moved "m_same" $c $d $b
+Moved "m_crlf" $c.Replace("`n", "`r`n") $d.Replace("`n", "`r`n") $b.Replace("`n", "`r`n")
+Moved "m_names" $c.Replace("Chest", "Big chest").Replace("Shelf 1", "The first shelf").Replace("|-|0", "|ZL|0") "Forest|Fire|Another word|For it`n" $b
+Moved "m_onemore" ($c + "New|Check|N|CA|1 1 1|-|00000000000000cc|Boomerang`n") $d $b
+Moved "m_item" $c.Replace("aa|Bow", "aa|Nut") $d $b
+Moved "m_shelfitem" $c.Replace("-|Bomb", "-|Bow") $d $b
+Moved "m_door" $c $d.Replace("|Fire|", "|Water|") $b
+Moved "m_nodoors" $c $null $b
+Moved "m_boss" $c $d $b.Replace("|Dodongo|", "|Barinade|")
+Moved "m_nobosses" $c $d $null
+Moved "m_nochecks" $null $d $b
+Moved "m_underhalf" "# the checks`nForest|Pot|F|CA|5 2 3|-|00000000000000bb|Nut`n" $d $b
+Put $kept "boss_doors.txt" $null
+Moved "m_bossesnow" $c $d $b
+# (bug 165: what of Either age's counts as another seed, with each of the door settings on one side or both)
+function Differs($was, $now) {
+    [IO.File]::WriteAllText($kept + ".txt", "rando_seed=5`r`n" + $was.Replace(";", "`r`n"))
+    [IO.File]::WriteAllText((Join-Path $dir "hookshot_options.ini"), "rando_on=1`r`nrando_seed=5`r`n" + $now.Replace(";", "`r`n"))
+    [string][SaveSlots]::SeedDiffers($dir, "Run")
+}
+foreach ($key in "items", "tunics") {
+    $k = "rando_ageless_" + $key
+    Say ("a_" + $key) (Differs ($k + "=0") ($k + "=1"))
+    foreach ($door in "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle") {
+        Say ("a_" + $key + "_" + $door) ((Differs ($k + "=0;" + $door + "=1") ($k + "=1;" + $door + "=1")) + (Differs ($k + "=1;" + $door + "=1") ($door + "=1")))
+    }
+}
+Say "a_swords" ((Differs "rando_ageless=0" "rando_ageless=1") + (Differs "rando_ageless=0;rando_entrances=3" "rando_ageless=1;rando_entrances=3"))
+Say "a_old" ((Differs "rando_ageless=2" "rando_ageless=1") + (Differs "rando_ageless=2;rando_entrances=3" "rando_ageless=1;rando_entrances=3") + (Differs "rando_ageless=0;rando_boss_shuffle=1" "rando_ageless=2;rando_boss_shuffle=1"))
+Say "a_push" (Differs "rando_fast_push=0;rando_entrances=3" "rando_fast_push=1;rando_entrances=3")
+$dir = $args[1]
 Say "copyleft" ((Test-Path (Join-Path $dir "user\save_slots\save_rando\Third.part")) -or (Test-Path (Join-Path $dir "user\save_slots\save_rando\Main copy.part")))
 '''
 
@@ -313,6 +365,21 @@ def main():
           "the window to choose has no New seed button or no way to move a save, or the launcher does not read the settings after it")
     check(got["copywaiting"] == "" and got["copiedwaiting"] == "one" and got["copyleft"] == "False",
           "a copy of a save that waits is not made, or a half-made folder is left: %r" % got)
+    same = ("m_nothingkept", "m_same", "m_crlf", "m_names", "m_onemore")
+    moved = ("m_item", "m_shelfitem", "m_door", "m_nodoors", "m_boss", "m_nobosses", "m_nochecks", "m_underhalf", "m_bossesnow")
+    wrong = [k for k in same if got[k] != "False"] + [k for k in moved if got[k] != "True"]
+    check(not wrong, "a seed written again in place is taken for one that moved, or the other way round: %r" % wrong)
+    wrong = {k: got[k] for k in got if k.startswith(("a_items_", "a_tunics_")) and got[k] != "TrueTrue"}
+    check(not wrong and sum(k.startswith(("a_items_", "a_tunics_")) for k in got) == 6,
+          "Either age's items or tunics changed where doors or bosses are shuffled is not another seed: %r" % wrong)
+    check(got["a_items"] == got["a_tunics"] == "False" and got["a_swords"] == "FalseFalse" and got["a_old"] == "FalseTrueTrue" and
+          got["a_push"] == "False", "a setting that moves no item is another seed, or the old 2 of Either age's is not: %r" % got)
+    flat = src.replace("\r\n", "\n")
+    play = flat[flat.index("void OnPlay(bool masterQuest) {"):]
+    play = play[:play.index("\n    }\n")]
+    check(play.index("if (!RunRandomizer()) return;") < play.index("if (own && SaveSlots.ItemsMoved(dir, played)) {") <
+          play.index("if (rando) SaveSlots.SeedKeep(dir, played);"),
+          "Play does not compare the seed written again with the save's kept one before it keeps it")
     check("copy.Click += (o, e) => OnCopy();" in src and "SaveSlots.Copy(dir, SaveCopies.Folders[Mode], (string)list.SelectedItem, to);" in src and
           "SaveSlots.Copy(dir, saveFolder, from, to);" in src, "the windows have no button to copy a save")
     # (seen in play: Start with no name typed did nothing. The slot keeps its name then; and the window to choose has Rename)
