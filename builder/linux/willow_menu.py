@@ -1,5 +1,5 @@
-"""Willow Woods' menu on Linux: Play, Choose save, New seed, Settings, Paste seed ID and the save's seed ID, asked with
-kdialog or zenity; the settings have a window, willow_settings.py. Play itself is willow_play.py's.
+"""Willow Woods' menu on Linux: Play, Choose save, New seed, Settings, Cosmetics, Paste seed ID and the save's seed ID,
+asked with kdialog or zenity; the settings and the cosmetics have a window each (willow_settings.py, willow_cosmetics.py). Play itself is willow_play.py's.
 
     python3 -I builder/linux/willow_menu.py <game folder>
 
@@ -24,6 +24,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import willow_ids as ids  # noqa: E402  (same folder; python -I leaves it off the path)
 import willow_layout as layout  # noqa: E402
+import willow_looks as looks  # noqa: E402
 import willow_play as play  # noqa: E402
 
 DEFAULTS = 10
@@ -407,21 +408,41 @@ def apply_settings(game, values, start):
         play.write_lines(play.options_file(game), lines)
 
 
-def settings_window(state, run=subprocess.run):
-    """the window's answer, None when it was cancelled; SaveError when it could not be shown"""
+def show_window(script, what, state, run):
+    """a window's answer, None when it was cancelled; SaveError when it could not be shown. what: its name, in words"""
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON") and k != "LD_LIBRARY_PATH"}
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "willow_settings.py")
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), script)
     try:
-        done = run([SYSTEM_PYTHON, "-I", script], input=json.dumps(state) + "\n", stdout=subprocess.PIPE,
+        done = run([SYSTEM_PYTHON, "-I", path], input=json.dumps(state) + "\n", stdout=subprocess.PIPE,
                    stderr=subprocess.PIPE, text=True, env=env)
     except OSError as e:
-        raise SaveError("The settings window could not be opened, so nothing was changed:\n\n%s" % e) from e
+        raise SaveError("The %s window could not be opened, so nothing was changed:\n\n%s" % (what, e)) from e
     print(done.stderr, end="", file=sys.stderr)
     if done.returncode:
-        raise SaveError("The settings window stopped, so nothing was changed. It needs GTK 4, libadwaita and PyGObject.\n\n"
-                        + done.stderr.strip()[-600:])
+        raise SaveError("The %s window stopped, so nothing was changed. It needs GTK 4, libadwaita and PyGObject.\n\n%s"
+                        % (what, done.stderr.strip()[-600:]))
     said = done.stdout.strip().splitlines()
     return json.loads(said[-1]) if said else None
+
+
+def settings_window(state, run=subprocess.run):
+    return show_window("willow_settings.py", "settings", state, run)
+
+
+def cosmetics_window(state, run=subprocess.run):
+    return show_window("willow_cosmetics.py", "cosmetics", state, run)
+
+
+def cosmetics(game, window):
+    """the cosmetics chosen in the window, written: the changed lines of hookshot_cosmetics.ini alone. Play makes them"""
+    path = os.path.join(game, "hookshot_cosmetics.ini")
+    answer = window({"values": looks.read(play.read_lines(path))})
+    if answer is None:
+        return
+    values, lines = looks.checked(answer), play.read_lines(path)
+    new = looks.changed_lines(lines, values)
+    if new != lines:
+        play.write_lines(path, new)
 
 
 def settings(game, ask, window, tool):
@@ -440,7 +461,8 @@ def settings(game, ask, window, tool):
     return make_new(game, ask, random.SystemRandom().randint(1, ids.SEED_MAX - 1), values, tool, start)
 
 
-def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settings_window):
+def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settings_window,
+         cosmetics_page=cosmetics_window):
     """True: play the save there is now"""
     while True:
         try:
@@ -449,7 +471,7 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
             about = ("Save: \"%s\"%s" % (current, "   (empty: a new game)" if is_empty(game, current, current) else "")) if on \
                 else "The randomizer is off: Play starts the normal game. New seed turns it on."
             picked = ask(play.NAME, about, [("play", "Play"), ("save", "Choose save"), ("new", "New seed (with the settings there are now)"),
-                                            ("settings", "Randomizer settings"),
+                                            ("settings", "Randomizer settings"), ("cosmetics", "Cosmetics"),
                                             ("paste", "Paste seed ID"), ("id", "Show this save's seed ID")])
             if picked is None:
                 return False
@@ -463,6 +485,8 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
             elif picked == "settings":
                 if settings(game, ask, window, tool):
                     return True
+            elif picked == "cosmetics":
+                cosmetics(game, cosmetics_page)
             elif picked == "paste":
                 pasted = text("Paste seed ID", "Paste the seed ID here (Ctrl+V). It goes to a new, empty save.")
                 if pasted:
