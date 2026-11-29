@@ -21,6 +21,10 @@ WANT = {
     "licenses/libertinus/PROVENANCE.md": "third_party/fonts/PROVENANCE.md",
     "licenses/fidelityfx/LICENSE.md": "third_party/fidelityfx/LICENSE.md",
     "licenses/fidelityfx/PROVENANCE.md": "third_party/fidelityfx/PROVENANCE.md",
+    "licenses/fidelityfx-sdk/LICENSE.txt": "third_party/fidelityfx-sdk/LICENSE.txt",
+    "licenses/fidelityfx-sdk/PROVENANCE.md": "third_party/fidelityfx-sdk/PROVENANCE.md",
+    "licenses/crt_shaders/PROVENANCE.md": "third_party/crt_shaders/PROVENANCE.md",
+    "licenses/crt_shaders/crt/shaders/crt-lottes.slang": "third_party/crt_shaders/crt/shaders/crt-lottes.slang",
 }
 
 

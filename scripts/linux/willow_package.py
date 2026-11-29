@@ -43,6 +43,8 @@ KEEP = {
 # assets/branding: its own pictures. share: notes, some of which are in git)
 LEFT_OUT = ("builder/", "assets/saves/", "assets/branding/", "share/")
 NEEDED = ("LICENSE", "VERSION", "tools.lock", "nx2/make_game.py", "nx2/build.py", "gpu/vk/oot_rando.h",
+          "third_party/stb/stb_truetype.h", "licenses/imgui/LICENSE.txt", "licenses/zstd/LICENSE", "licenses/libertinus/OFL.txt",
+          "licenses/fidelityfx/LICENSE.md", "licenses/fidelityfx-sdk/LICENSE.txt", "licenses/crt_shaders/PROVENANCE.md",
           "builder/linux/linux_tools.py", "builder/linux/hookshot-folder", "builder/linux/willow_app.py",
           "builder/linux/willow_menu.py", "builder/linux/willow_play.py", "builder/linux/willow_ids.py",
           "builder/linux/willow_layout.py", "builder/linux/willow_looks.py", "builder/linux/willow_settings.py",

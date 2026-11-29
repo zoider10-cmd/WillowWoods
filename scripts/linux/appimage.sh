@@ -71,6 +71,9 @@ cp -a third_party/imgui third_party/zstd third_party/fonts "$T/third_party/"
 # (AMD FSR 4, when chosen: AMD's MIT FSR API headers, which the player's Vulkan back end builds with (make_game.py --fsr,
 # nx2/build.py). AMD's runtime is not among them: on Linux the player's own amd_fidelityfx_upscaler_vk.so, the readme)
 cp -a third_party/fidelityfx "$T/third_party/"
+# (stb_truetype.h, with its licence at its end: host/posix/gdi_posix.c, found by the build's -I. Without it the first whole build
+# from Willow Woods' AppImage stopped near its end, 2026-11-28: tests/test_appimage_include_paths.py)
+cp -a third_party/stb "$T/third_party/"
 mkdir -p "$T/third_party/zbic" "$T/third_party/a64-kit"
 # (zbic's single-file zstd too: the player's Vulkan back end builds zstd.c and includes zstd.h; v2.2.0-rc.1
 # carried only zbic.so, and every Linux build with DLSS stopped at FileNotFoundError: zstd.h)
@@ -97,6 +100,11 @@ cp third_party/imgui/LICENSE.txt third_party/imgui/PROVENANCE.md "$T/licenses/im
 cp third_party/zstd/LICENSE third_party/zstd/PROVENANCE.md "$T/licenses/zstd/"
 cp third_party/fonts/libertinus/OFL.txt third_party/fonts/PROVENANCE.md "$T/licenses/libertinus/"
 cp third_party/fidelityfx/LICENSE.md third_party/fidelityfx/PROVENANCE.md "$T/licenses/fidelityfx/"   # (with AMD FSR 4)
+# (what compiled shaders in gpu/vk/shaders were made from: AMD's FSR 3 and FSR 1, MIT, and the CRT filters, whose notices are
+# in their own sources)
+mkdir -p "$T/licenses/fidelityfx-sdk"
+cp third_party/fidelityfx-sdk/LICENSE.txt third_party/fidelityfx-sdk/PROVENANCE.md "$T/licenses/fidelityfx-sdk/"
+cp -a third_party/crt_shaders "$T/licenses/"
 # ---- end of the licences ----
 
 # ---- the third-party code's objects, compiled here with the build tools every player's build uses (tools.lock's clang,
