@@ -1,5 +1,6 @@
 """Willow Woods' menu on Linux: Play, Choose save, New seed, Settings, Cosmetics, Paste seed ID and the save's seed ID,
-asked with kdialog or zenity; the settings and the cosmetics have a window each (willow_settings.py, willow_cosmetics.py). Play itself is willow_play.py's.
+asked with kdialog or zenity; the settings and the cosmetics have a window each (willow_settings.py, willow_cosmetics.py). It
+also says when there is a newer Willow Woods (willow_update.py), and can open its page. Play itself is willow_play.py's.
 
     python3 -I builder/linux/willow_menu.py <game folder>
 
@@ -26,6 +27,7 @@ import willow_ids as ids  # noqa: E402  (same folder; python -I leaves it off th
 import willow_layout as layout  # noqa: E402
 import willow_looks as looks  # noqa: E402
 import willow_play as play  # noqa: E402
+import willow_update as update  # noqa: E402
 
 DEFAULTS = 10
 SYSTEM_PYTHON = "/usr/bin/python3"   # (the one with PyGObject: the build's own has no window toolkit)
@@ -327,6 +329,17 @@ def ask_text(title, text, initial="", which=shutil.which, run=subprocess.run):
     return done.stdout.strip() if done.returncode == 0 else None
 
 
+def inform(title, text, which=shutil.which, run=subprocess.run):
+    """something to read that is nothing wrong (play.tell is for that)"""
+    try:
+        if which("kdialog"):
+            run(["kdialog", "--title", title, "--msgbox", text])
+        elif which("zenity"):
+            run(["zenity", "--info", "--title=" + title, "--no-markup", "--text=" + text])
+    except OSError:
+        pass
+
+
 def notice(text):
     try:
         if shutil.which("notify-send"):
@@ -461,18 +474,45 @@ def settings(game, ask, window, tool):
     return make_new(game, ask, random.SystemRandom().randint(1, ids.SEED_MAX - 1), values, tool, start)
 
 
+def check_update(ask, updates):
+    """Check for updates, or the newer version there is: what is known, and its page if they want it"""
+    if not updates.newer():   # (asked for: looked at again, and waited for)
+        updates.start()
+        updates.wait(update.ASKED_WAIT)
+    tag = updates.newer()
+    if tag:
+        if ask("Update available", "Willow Woods %s is out. This game is %s.\n\nIts download is for Windows: there is no "
+               "Linux version to install yet, so nothing is downloaded or installed from here. Its page says what is new."
+               % (tag, updates.have), [("open", "Open its page"), ("back", "Back")]) == "open" and not update.open_page(tag):
+            play.tell("The page could not be opened. It is at:\n%s" % (update.PAGE + tag))
+    elif not updates.done:
+        play.tell("Could not check for updates. Are you offline? Everything else works without it.")
+    elif updates.latest is None:
+        inform("No updates", "Willow Woods has no releases to compare with.")
+    elif updates.have is None:
+        play.tell("The newest Willow Woods is %s, but this game's version could not be read, so they can't be compared."
+                  % updates.latest)
+    else:
+        inform("Up to date", "There is no newer Willow Woods.\n\nThis game: %s\nNewest release: %s"
+               % (updates.have, updates.latest))
+
+
 def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settings_window,
-         cosmetics_page=cosmetics_window):
-    """True: play the save there is now"""
+         cosmetics_page=cosmetics_window, updates=None):
+    """True: play the save there is now. updates: willow_update.py's Check, already started; None: nothing is looked up"""
     while True:
         try:
             current, _, _ = saves(game)
             on = play.rando_on(game)
             about = ("Save: \"%s\"%s" % (current, "   (empty: a new game)" if is_empty(game, current, current) else "")) if on \
                 else "The randomizer is off: Play starts the normal game. New seed turns it on."
+            tag = updates.newer() if updates else None
+            if tag:
+                about += "\n\nUpdate available: %s" % tag
+            look = [("update", "Update available: %s" % tag if tag else "Check for updates")] if updates else []
             picked = ask(play.NAME, about, [("play", "Play"), ("save", "Choose save"), ("new", "New seed (with the settings there are now)"),
                                             ("settings", "Randomizer settings"), ("cosmetics", "Cosmetics"),
-                                            ("paste", "Paste seed ID"), ("id", "Show this save's seed ID")])
+                                            ("paste", "Paste seed ID"), ("id", "Show this save's seed ID")] + look)
             if picked is None:
                 return False
             if picked == "play":
@@ -487,6 +527,8 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
                     return True
             elif picked == "cosmetics":
                 cosmetics(game, cosmetics_page)
+            elif picked == "update":
+                check_update(ask, updates)
             elif picked == "paste":
                 pasted = text("Paste seed ID", "Paste the seed ID here (Ctrl+V). It goes to a new, empty save.")
                 if pasted:
@@ -503,5 +545,13 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
                 return False
 
 
+def opened(game):
+    """the menu as the player opens it: with the look for a newer version, which it waits for a moment at most"""
+    updates = update.Check(game)
+    updates.start()
+    updates.wait(update.START_WAIT)
+    return menu(game, updates=updates)
+
+
 if __name__ == "__main__":
-    sys.exit(play.main(sys.argv[1:], menu))
+    sys.exit(play.main(sys.argv[1:], opened))
