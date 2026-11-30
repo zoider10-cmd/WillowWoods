@@ -71,8 +71,17 @@ CASES = [
          kept={"B": (7, "SEVEN", X, "")}, left={"user/willow_stage/rando-seed.old": (5, "FIVE", X, "")},
          want=dict(live="SEVEN", aside=("FIVE",))),
     # ---- the seed tool (rules 1 and 6) ----
-    case("tool: a whole seed of another number, kept nowhere, is copied aside", options=ON % 9, live=(5, "FIVE", X, ""),
+    case("tool: a whole seed of another number, kept nowhere, is asked about", options=ON % 9, live=(5, "FIVE", X, ""),
+         tool="other", want=dict(started=False, same=True)),   # (found by test_seed_random.py: "Start anyway", then the tool works again)
+    case("tool: and so is one that Chests off would take away", options="rando_seed=5\nrando_chests=0\n", live=(5, "FIVE", X, ""),
+         tool="other", want=dict(started=False, same=True)),
+    case("tool: and then it is copied aside", options=ON % 9, live=(5, "FIVE", X, ""), answers=("yes",),
          tool="other", want=dict(started=True, live="MADE 9", aside=("FIVE",))),
+    case("tool: a new game isn't asked about it", options=ON % 9, live=(5, "FIVE", X, ""), progress=False,
+         tool="other", want=dict(started=True, live="MADE 9", aside=("FIVE",))),
+    case("tool: a kept copy with no list: what moves is still put back", live=(5, "FIVE", X, ""), settings={"A": ON % 5},
+         kept={"A": (5, "FIVE", X, "no checks")}, tool="other", answers=("yes",),
+         want=dict(started=True, live="FIVE", kept={"A": "FIVE"}, aside=("FIVE",))),
     case("tool: 'new' with a damaged copy", options=ON % 9, settings={"A": ON % 5}, kept={"A": (5, "HALF", X, "no b")},
          live=(9, "NINE", Y, ""), answers=("new",), tool="other", want=dict(started=True, live="MADE 9", aside=("NINE",))),
     case("tool: a stamp with a file missing is asked about", live=(5, "HALF", X, "no b"), tool="other",

@@ -60,7 +60,7 @@ class Base(unittest.TestCase):
         words = wrong[6:] if wrong.startswith("stamp ") else ""
         self.put(at + "/rando_stamp.txt", "placement 51 seed %d chests 3 keys 0%s\nfixes 110\n" % (number, words and " " + words))
         self.put(at + "/checks.txt", "".join("F|C%d|F|CA|1 2 3|-|%016x|%s\n" % (i, i, item) for i, item in enumerate(items)))
-        for word, name in (("no b", "romfs/b.bin"), ("no stamp", "rando_stamp.txt"), ("no list", "rando_manifest.txt")):
+        for word, name in (("no b", "romfs/b.bin"), ("no stamp", "rando_stamp.txt"), ("no list", "rando_manifest.txt"), ("no checks", "checks.txt")):
             if word in wrong:
                 (self.dir / at / name).unlink()
 
