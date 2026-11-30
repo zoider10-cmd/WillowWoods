@@ -91,6 +91,7 @@ def main():
     check("late = not a.songs and (a.open_door or a.door_song)" in late and "for h, temples in story_waits().items():" in late and
           "*(temple_done(d) for d in temples if d in TEMPLE_BOSSES)" in late and "made = skull_door(step(made), hh, d)" in late,
           "main doesn't ask for them")
+    check('nuts = gift_hash("scrub_nuts")' in late and "frozenset(way) | {BB}" in late, "the Lost Woods' nut scrub doesn't ask for his grotto's bombs")
     shelf = source[source.index("made = None if made is None else each(lambda w: w | wallet_need(shelf_prices[h]), made)"):][:420]
     check("placement >= FINISH_FROM" in shelf and "made = step(made)" in shelf, "a shelf's wallet misses the progressive step")
     for line in failed:

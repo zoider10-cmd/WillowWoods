@@ -248,7 +248,7 @@ def main():
           "asked = {old: new for old, new in now_gives.items() if new in SONG_ITEMS or new in lesson_safe}" in script,
           "Anywhere: the lessons asked about by name hold anything, lose their item to a Gold Skulltula or a Piece of Heart, or a lesson's gift "
           "and what is asked about it are not changed apart")
-    check("if gives[h] != g.item and g.flow and h not in lessons:" in script and "(tuple(SONG_GATES) if a.songs else ())" in script,
+    check("if gives[h] != g.item and g.flow and h not in lessons:" in script and "(tuple(SONG_GATES | SONG_MORE) if a.songs else ())" in script,
           "a lesson is changed as a plain gift too, or a gating song can be a Gold Skulltula's")
     # (found in play: the ocarina's own flow added the lesson's own song as well)
     check("adds = {(entry, old): new if new in SONG_ITEMS else SONG_PLAY_OTHER" in script and
