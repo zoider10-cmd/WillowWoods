@@ -4,8 +4,8 @@ holds some checks back until temples are really done (their awakening scenes, Ha
 
 - the seed tool (tools/rando/rando_seed.py check_after) finds those checks in a checks file: the Nocturne's, the
   Prelude's and the Light Arrows' gifts, Lake Hylia's chests after the Water Temple, the Shadow Temple's own checks when
-  the Nocturne is its lesson's alone, and the checks that need an item only a waiting check gives; main writes them to
-  check_after.txt;
+  the Nocturne is its lesson's alone. Never a check for where its item is (bug 180: a spoiler); main writes them to
+  check_after.txt, and seeds already made get it with fixes 111;
 - the game's side (host/hos_main.c) tells the Tracker which temples' scenes have played, a bit each in the seed tool's
   STORY_TEMPLES order (OOT_TRACKER_TEMPLES);
 - the Tracker (gpu/vk/vk_menu.cpp) reads the file, and its tracker_after_words, compiled here alone, names the temples
