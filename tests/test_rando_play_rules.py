@@ -1,4 +1,4 @@
-"""Bugs 175 and 176 (the owner, playing, 2026-11-30): checks whose rule was another place's, or their area's easiest one.
+"""Bugs 175, 176 and 182 (the owner, playing, 2026-11-30): checks whose rule was another place's, or their area's easiest one.
 From placement 52 each has a rule of its own, in the owner's words (tools/rando/overworld_own.json, "from": 52), worked out by
 overworld_logic.py for each group of settings into overworld_rules.json's "own_from". Older placements use what they did. No
 game files.
@@ -7,6 +7,7 @@ python -I -B tests/test_rando_play_rules.py"""
 import hashlib
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -33,7 +34,10 @@ WANT = {
     "dbe2df96a63dee50": ("Goron City Pot #10", [LULLABY]),
     "49d90141ceaf30d5": ("Goron City Pot #11", [LULLABY]),
     "45a78b80847f72ae": ("Goron City Pot #13", [BOMBS, BRACELET]),
+    "5fc4b82a3d4ae3c4": ("Hyrule Field Chest (red rupee), Lake Hylia #2",
+                         [{"Dins Fire", "Magic Meter"}, {"Bow", "Fire Arrows", "Magic Meter"}]),
 }
+FIRE = "Item_Arrow_Fire"
 OLDER = "cf021dc8e87919434fd96c6142ff993378917f8078c565a3aa7cc37ab522cf96"
 
 
@@ -80,7 +84,7 @@ class PlayRules(unittest.TestCase):
 
     def test_the_seed_tool_keeps_each_item_they_name(self):
         # (it leaves out one that no seed asks for, such as the Fire Arrows: a rule that names one is easier than it says)
-        items = {name: seed.DUNGEON_AP_ITEMS[(name, 1)] for name in BOMBS | LULLABY | STORMS | BRACELET}
+        items = {name: seed.DUNGEON_AP_ITEMS[(name, 1)] for _, ways in WANT.values() for way in ways for name in way}
         for h, (name, want) in WANT.items():
             with self.subTest(name):
                 made = seed.overworld_rule(seed.overworld_own("open,open,1", 52)[int(h, 16)], frozenset(items.values()))
@@ -88,6 +92,50 @@ class PlayRules(unittest.TestCase):
                 self.assertEqual({frozenset(items[i] for i in way) for way in want}, set(got))
                 for item in (i for way in got for i in way):
                     self.assertIn(item, seed.CHECK_CODES, "the Tracker can't say it")
+
+    # ---- bug 182: fire ----
+    CHEST = [{"Dins Fire": 1, "Magic Meter": 1}, {"Bow": 1, "Fire Arrows": 1, "Magic Meter": 1}]
+
+    def made(self, progression, lessons=None, placement=52):
+        made = seed.overworld_rule(self.CHEST, frozenset(progression), lessons, placement=placement)
+        return None if made is None else {frozenset(w) for w in (made if isinstance(made, seed.Either) else [made])}
+
+    def test_fire_takes_dins_fire_or_the_fire_arrows_whatever_is_shuffled(self):
+        magic, bow, din = seed.MAGIC_DOUBLE, seed.BOW, seed.DIN
+        fairy = frozenset((seed.BB, "its fairy's own rule"))
+        both = {frozenset((din, magic)), frozenset((bow, FIRE, magic))}
+        self.assertEqual(both, self.made((magic, bow, din, FIRE)))
+        # (Din's Fire isn't shuffled: it is at its fairy, which asks for what it takes to get there)
+        self.assertEqual({fairy | {magic}, frozenset((bow, FIRE, magic))}, self.made((magic, bow, FIRE), {din: fairy}))
+        # (one that no rule can ask for is no way at all: never a way without it)
+        self.assertEqual({frozenset((din, magic))}, self.made((magic, bow, din)))
+        self.assertEqual({frozenset((bow, FIRE, magic))}, self.made((magic, bow, FIRE)))
+        self.assertIsNone(self.made((magic, bow)))
+
+    def test_older_placements_leave_them_out_as_they_did(self):
+        magic, bow = seed.MAGIC_DOUBLE, seed.BOW
+        self.assertEqual({frozenset((magic,))}, {min(self.made((magic, bow), placement=51), key=len)})
+
+    def test_the_fire_arrows_gate_from_this_placement_wherever_they_are_shuffled(self):
+        self.assertEqual("FA", seed.CHECK_CODES.get(FIRE))
+        with open(seed.__file__, encoding="utf-8") as f:
+            source = f.read()
+        self.assertIn("if suns and placement >= PLAY_RULES_FROM:", source)
+        self.assertIn("PROGRESSION = PROGRESSION | {SUN_ITEM}", source)
+        self.assertEqual(seed.SUN_ITEM, FIRE)
+
+    def test_the_tracker_knows_each_item_by_its_inventory_name(self):
+        with open(os.path.join(ROOT, "gpu", "vk", "vk_menu.cpp"), encoding="utf-8") as f:
+            menu = f.read()
+        with open(os.path.join(ROOT, "gpu", "vk", "oot_cheat_items.h"), encoding="utf-8") as f:
+            names = set(re.findall(r'"([^"\n]+)"', f.read()))
+        at = menu.index("kLogicItems[] = {")
+        rows = re.findall(r'\{"(\w+)", "([^"]+)", \{([^}]*)\}\}', menu[at:menu.index("\n};", at)])
+        self.assertIn("FA", [code for code, _, _ in rows])
+        for code, name, held in rows:
+            for row in re.findall(r'"([^"]+)"', held):
+                self.assertIn(row, names, "%s (%s) could never be held" % (code, name))
+        self.assertEqual(set(), set(seed.CHECK_CODES.values()) - {code for code, _, _ in rows}, "codes the Tracker doesn't know")
 
     def test_each_rule_says_where_it_comes_from(self):
         with open(os.path.join(RANDO, "overworld_own.json"), encoding="utf-8") as f:
