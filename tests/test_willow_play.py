@@ -269,6 +269,7 @@ class WillowPlay(unittest.TestCase):
         for error in (Killed(), OSError(28, "No space left on device")):
             for fail in range(1, 30):
                 shutil.rmtree(root, ignore_errors=True)
+                shutil.rmtree(root.with_name(".o"), ignore_errors=True)   # (where an old one waits)
                 for number in ("5", "9"):   # (5 is kept; 9 is the seed there is when it is kept in its place)
                     self.put("hookshot_options.ini", "rando_on=1\nrando_seed=%s\nrando_chests=3\n" % number)
                     for name, text in (("romfs/a.bin", "seed " + number), ("rando_manifest.txt", "romfs/a.bin\n"),
@@ -295,7 +296,7 @@ class WillowPlay(unittest.TestCase):
                 with self.subTest(after=fail, error=repr(error)):
                     if text.is_file():
                         number = "9" if "rando_seed=9" in text.read_text() else "5"
-                        there = files if files.is_file() else root / "Save 3.old" / "romfs" / "a.bin"
+                        there = files if files.is_file() else root.with_name(".o") / "Save 3" / "romfs" / "a.bin"
                         self.assertEqual("seed " + number, there.read_text())
                     if not isinstance(error, Killed):
                         self.assertTrue(files.is_file(), "an error, not a kill: a whole seed's files are kept")

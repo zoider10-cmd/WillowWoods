@@ -141,9 +141,13 @@ def same_tree(a, b):
 
 
 def sync(path):
+    """a file or a folder put on the drive. Some drives can't do that to a folder, which is no error (rando_seed.py's sync_folder)"""
     fd = os.open(path, os.O_RDONLY)
     try:
         os.fsync(fd)
+    except OSError as e:
+        if not os.path.isdir(path) or e.errno not in (errno.EINVAL, errno.ENOTSUP, errno.EBADF):
+            raise
     finally:
         os.close(fd)
 
@@ -196,35 +200,58 @@ def take_away(path, gone):
 
 
 def swap_names(game, target):
-    """where target's new copy is made, where the old one waits, and where that is then taken away: on target's own drive, with
-    names no save has. In mods/, they start with a dot: the game loads every other folder there as a mod (host/mods.c)"""
+    """where target's new copy is made, where the old one waits, and where that is then taken away: on target's own drive, in
+    places no save's name can be (until 2026-11-30 a kept one waited as X.old, which can be a save's own name). In mods/, they start with a dot: the game loads every other folder there as a mod (host/mods.c)"""
     folder = os.path.dirname(target)
     if target == seed_mod(game):
         return tuple(os.path.join(folder, name) for name in (".n", ".o", ".d"))
     slots = os.path.join(game, "user", SLOTS)
-    return os.path.join(slots, ".n"), target + ".old", os.path.join(slots, ".d")
+    return os.path.join(slots, ".n"), os.path.join(slots, ".o", os.path.basename(target)), os.path.join(slots, ".d")
+
+
+def is_save(game, name):
+    """whether anything says that there is a save of that name: the list, its saves that wait, or its seed's settings"""
+    slots = os.path.join(game, "user", SLOTS)
+    names = [line.split("|")[-1].strip() for line in read_lines(os.path.join(slots, RANDO + ".txt"))]
+    for folder, ends in (("seeds", (".txt", ".txt.was")), (RANDO, ("", ".collected.txt"))):
+        at = os.path.join(slots, folder)
+        there = {n.lower() for n in os.listdir(at)} if os.path.isdir(at) else ()
+        if any((name + end).lower() in there for end in ends):
+            return True
+    return name.lower() in [n.lower() for n in names]
+
+
+def old_left(game, target):
+    """where an old one that a stop left can be: where it waits now, and for a kept one, X.old, when that is no save's"""
+    old = swap_names(game, target)[1]
+    if target != seed_mod(game) and not is_save(game, os.path.basename(target) + ".old"):
+        return [old, target + ".old"]
+    return [old]
 
 
 def replace_tree(game, source, target, then=None):
     """target made a copy of source (None: taken away). The copy is whole before the old one goes. then() is run with the new
     one in place; when that or anything before it fails, the old one comes back. An old one that a stop left is never lost"""
-    new, old, gone = swap_names(game, target)
-    if not os.path.lexists(target) and os.path.isdir(old):   # (a run stopped between the two renames below)
-        os.rename(old, target)
-    if os.path.lexists(old):
-        protect(game, old, "It was left by a change that was stopped.", half=True)
+    (new, old, gone), lefts = swap_names(game, target), old_left(game, target)
+    for left in lefts:
+        if not os.path.lexists(target) and os.path.isdir(left):   # (a run stopped between the two renames below)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            os.rename(left, target)
+        if os.path.lexists(left):
+            protect(game, left, "It was left by a change that was stopped.", half=True)
     for left in (new, gone):   # (ours: a copy that isn't finished, and one that was replaced or is kept elsewhere)
         if os.path.lexists(left):
             remove_tree(left)
-    if os.path.lexists(old):
-        os.rename(old, gone)
-        remove_tree(gone)
+    for left in lefts:
+        if os.path.lexists(left):
+            take_away(left, gone)
     had = placed = False
     try:
         if source is not None:
             for folder in (os.path.dirname(target), os.path.dirname(new)):
                 os.makedirs(folder, exist_ok=True)
             copy_tree(source, new)
+        os.makedirs(os.path.dirname(old), exist_ok=True)
         check_closed(game)
         if os.path.isdir(target):
             os.rename(target, old)
@@ -367,8 +394,8 @@ def seed_find(game, name):
     """where the two are now. A stopped change can have left them under another name: the files (replace_tree), and the
     settings beside files that are still theirs (seed_keep). Nothing is moved: only looking never changes a file"""
     text, files = seed_kept(game, name)
-    if not os.path.lexists(files) and os.path.isdir(files + ".old"):
-        files += ".old"
+    if not os.path.lexists(files):
+        files = next((left for left in old_left(game, files) if os.path.isdir(left)), files)
     if not os.path.lexists(text) and os.path.isfile(text + ".was") and seed_ok(files, read_lines(text + ".was")):
         text += ".was"
     return text, files
@@ -380,6 +407,7 @@ def seed_settle(game, name):
     if now != (text, files):
         check_closed(game)
     if now[1] != files:
+        os.makedirs(os.path.dirname(files), exist_ok=True)
         os.rename(now[1], files)
     if now[0] != text:
         os.replace(now[0], text)
@@ -528,9 +556,10 @@ def seed_differs(game, name):
     return os.path.isfile(seed_find(game, name)[0]) and bool(seed_changes(game, name))
 
 
-def seed_keep(game, name):
+def seed_keep(game, name, chosen=False):
     """the seed there is now kept as that save's: it is the one it is played on from now. Only a whole one of these settings,
-    or rightly none. Its files and its settings are two steps: other settings wait under another name meanwhile, so one cut
+    or rightly none. A whole one whose place it takes is set aside first, unless the player chose that (chosen) or its items
+    are where they were. Its files and its settings are two steps: other settings wait under another name meanwhile, so one cut
     short between them leaves a save with no seed of its own, which takes the one there is (update_seed), never one with
     another's settings"""
     mod, lines = live_settle(game), seed_lines(game)
@@ -547,6 +576,8 @@ def seed_keep(game, name):
         return
     if none:   # (nothing takes its place, so a whole one is safe first)
         protect(game, files, "Chests were turned off for \"%s\"." % name, read_lines(text))
+    elif not chosen and (items_of(files) is None or items_moved(files, mod)):
+        protect(game, files, "Another seed was made for \"%s\"." % name, read_lines(text))
     if os.path.isfile(text) and read_lines(text) != lines:
         os.replace(text, aside)
         try:
@@ -585,8 +616,8 @@ def seed_own(game, name):
     if seed_state(game, name) not in ("whole", "none") and not seed_repair(game, name):
         return "The copy kept of the seed of \"%s\" is damaged or missing, and the seed there is now can't be used to repair it. So " \
                "nothing was changed or started.\n\nYour progress is safe. To try making its own seed again, use Choose save to change " \
-               "to another save, then back to this one, and choose Play. It asks before it makes the seed again, as items can " \
-               "still move. If you aren't sure, keep the game folder as it is and ask for help:\n%s" % (name, HELP)
+               "to another save (with no other, New seed makes one), then back to this one with Choose save, and choose Play. " \
+               "It asks before it makes the seed again, as items can still move. If you aren't sure, keep the game folder as it is and ask for help:\n%s" % (name, HELP)
     protect(game, live_settle(game), "The own seed of \"%s\" was put back in its place." % name)
     seed_in(game, name)
     return None
@@ -632,6 +663,11 @@ def guard_seed(game, name, own):
     """Before the seed tool, which takes the seed there is away before it writes the new one: that seed kept as the save's
     (own), when it has none, or copied aside. The folder of a whole copy of it, else None. An error: the tool must not run"""
     mod, (text, files) = live_settle(game), seed_settle(game, name)
+    (_, old, gone) = swap_names(game, mod)
+    if os.path.lexists(old):   # (beside the one there is: once the tool takes that away, it would be taken for it)
+        protect(game, old, "It was left by a change that was stopped.", half=True)
+        check_closed(game)
+        take_away(old, gone)
     ok = os.path.isfile(text) and seed_ok(files, read_lines(text))
     if own and not ok and seed_ok(mod, seed_lines(game)):
         if not os.path.isfile(text) or (items_of(files) is not None and not items_moved(files, mod)):
@@ -821,7 +857,7 @@ def prepare(game, ask=choose, tool=run_tool):
         check_closed(game)
         return answer
     if rando_on(game):
-        name, own = current_save(game), not save_is_empty(game)
+        name, own, chosen = current_save(game), not save_is_empty(game), False
         twice = save_waits(game, name)
         if twice:
             tell("Saves named \"%s\" are in two places, so nothing was changed or started. Changing the save was probably cut short "
@@ -837,7 +873,7 @@ def prepare(game, ask=choose, tool=run_tool):
                     return False
             elif answer != "new":
                 return False
-            own = answer == "own"
+            own, chosen = answer == "own", answer == "new"
         none = not os.path.isdir(live_find(game)) and chests_on(seed_lines(game))
         if own and (none or seed_bad(game)) and seed_state(game, name) not in ("whole", "none"):
             if ask("This save's seed isn't finished",
@@ -874,7 +910,7 @@ def prepare(game, ask=choose, tool=run_tool):
                  "items would be moved when it is made again. Choose Play to try again.\n\n" + (problem or ""))
             return False
         elif problem is None:
-            if not keeping(name, lambda: seed_keep(game, name), ask)[0]:
+            if not keeping(name, lambda: seed_keep(game, name, chosen), ask)[0]:
                 return False
         elif put_back is None:
             if not anyway("Your items have moved", problem, ask):

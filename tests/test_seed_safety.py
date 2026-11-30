@@ -332,7 +332,7 @@ class Linux(Base):
     def test_a_kept_seed_that_cannot_be_set_aside_is_never_replaced(self):
         real = shutil.copytree
         for c in seed_cases.CASES:
-            if not c["name"].startswith("keep:") or not c["want"]["aside"]:
+            if not c["name"].startswith("keep:") or "FIVE" not in c["want"].get("aside", ()) or c["left"]:
                 continue
             with self.subTest(c["name"]):
                 self.make(c)
@@ -551,8 +551,8 @@ class Linux(Base):
                 menu.switch(self.game, "A")
                 self.assertEqual(b"A's", self.tree()["user/save_rando/x/progress.sav"])
                 self.asked.clear()
-                self.assertTrue(play.prepare(self.game, self.ask("yes"), self.tool("other")))
-                self.assertEqual(["This save's seed isn't finished"], [title for title, _ in self.asked])
+                self.assertTrue(play.prepare(self.game, self.ask("yes", "yes"), self.tool("other")))
+                self.assertEqual(["This save's seed isn't finished", "Your items have moved"], [title for title, _ in self.asked])
                 self.assertEqual("MADE 5", self.body("mods/rando-seed"))
 
     def test_the_settings_that_move_no_item_are_the_seed_tools(self):

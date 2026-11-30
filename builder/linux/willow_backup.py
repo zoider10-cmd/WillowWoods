@@ -182,12 +182,14 @@ def check(top, full=False):
 def numbered(place):
     try:
         return sorted((n for n in os.listdir(place) if n.isascii() and n.isdigit()), key=int)
-    except FileNotFoundError:
+    except (FileNotFoundError, NotADirectoryError):   # (a file there is told when one is made)
         return []
 
 
 def elsewhere(game):
     """[(step, id, folder)] of the backups in folders the player chose"""
+    if not os.path.isdir(root(game)):
+        return []
     rows = [line.split("|", 2) for line in play.read_lines(os.path.join(root(game), "elsewhere.txt"))]
     return [tuple(r) for r in rows if len(r) == 3]
 
@@ -356,7 +358,11 @@ def make(game, place, closed, partial=False):
             raise Meanwhile() from e
     part, home = os.path.join(place, "n"), os.path.realpath(place) == os.path.realpath(root(game))
     asked()
+    rows, top = elsewhere(game), None
     try:
+        for folder in (place, root(game)):
+            if os.path.lexists(folder) and not os.path.isdir(folder):
+                raise Failed("There is a file where the backups go: %s. Move or rename it, then try again." % folder)
         clear(game, part)
         for _ in range(3):
             changed = None
@@ -380,6 +386,8 @@ def make(game, place, closed, partial=False):
             os.mkdir(part)
             with open(os.path.join(part, MARK), "w", encoding="utf-8", errors="surrogateescape") as f:
                 f.write(mark_of(game))
+            for rel in sorted(seen.dirs):   # (the empty ones too: a change of save cut short can't be undone without them)
+                os.makedirs(os.path.join(part, short(rel)), exist_ok=True)
             digests = {}
             for n, rel in enumerate(files):
                 if n % 500 == 0:
@@ -421,23 +429,34 @@ def make(game, place, closed, partial=False):
         asked()
         top = os.path.join(place, "%02d" % (max([int(n) for n in numbered(place)], default=0) + 1))
         play.sync(part)
+        if not home:   # (first: it counts only with the backup there, and one that isn't written down would be made again and again)
+            os.makedirs(root(game), exist_ok=True)
+            play.write_lines(os.path.join(root(game), "elsewhere.txt"),
+                             ["|".join(row) for row in rows] + ["%d|%s|%s" % (STEP, identity, top)])
         os.rename(part, top)
         play.sync(place)
         try:
             os.remove(os.path.join(top, MARK))
         except OSError:
             pass
-        if not home:
-            os.makedirs(root(game), exist_ok=True)
-            play.write_lines(os.path.join(root(game), "elsewhere.txt"),
-                             ["|".join(row) for row in elsewhere(game)] + ["%d|%s|%s" % (STEP, identity, top)])
         return top, identity
     except (OSError, ValueError, shutil.Error) as e:
         undo(game, part)
+        unsay(game, rows, top)
         raise Failed(said(e)) from e
     except BaseException:
         undo(game, part)
+        unsay(game, rows, top)
         raise
+
+
+def unsay(game, rows, top):
+    """where one was to be, taken back when it isn't there"""
+    try:
+        if top and not os.path.lexists(top) and elsewhere(game) != rows:
+            play.write_lines(os.path.join(root(game), "elsewhere.txt"), ["|".join(row) for row in rows])
+    except OSError:
+        pass
 
 
 def undo(game, part):

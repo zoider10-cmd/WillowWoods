@@ -181,6 +181,8 @@ class Backup(unittest.TestCase):
                 points += 1
             self.assertTrue(backup.ensure(str(game), self.ask(), lambda: None, self.said.append, lambda: None))
             to = self.dir.parent / ("restored%d" % at)
+            for folder in ("rando", "mods"):   # (a game folder's own, with its tools and the player's mods)
+                (to / folder).mkdir(parents=True)
             for name, place in list(backup.AREAS) + [("o", "")]:
                 if (game / "backups/01" / name).is_dir():
                     shutil.copytree(game / "backups/01" / name, to / place, dirs_exist_ok=True)

@@ -83,8 +83,8 @@ CASES = [
     case("tool: a new game isn't asked about it", options=ON % 9, live=(5, "FIVE", X, ""), progress=False,
          tool="other", want=dict(started=True, live="MADE 9", aside=("FIVE",))),
     case("tool: a kept copy with no list: what moves is still put back", live=(5, "FIVE", X, ""), settings={"A": ON % 5},
-         kept={"A": (5, "FIVE", X, "no checks")}, tool="other", answers=("yes",),
-         want=dict(started=True, live="FIVE", kept={"A": "FIVE"}, aside=("FIVE",))),
+         kept={"A": (5, "FIVE", X, "no checks")}, tool="other", answers=("yes",),   # (the copy with no list too: nothing says it is the same)
+         want=dict(started=True, live="FIVE", kept={"A": "FIVE"}, aside=("FIVE", "FIVE"))),
     case("tool: 'new' with a damaged copy", options=ON % 9, settings={"A": ON % 5}, kept={"A": (5, "HALF", X, "no b")},
          live=(9, "NINE", Y, ""), answers=("new",), tool="other", want=dict(started=True, live="MADE 9", aside=("NINE",))),
     case("tool: a stamp with a file missing is asked about", live=(5, "HALF", X, "no b"), tool="other",
