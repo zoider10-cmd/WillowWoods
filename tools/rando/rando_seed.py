@@ -11147,20 +11147,20 @@ def main():
         h in ruled or h in shelves or h in gifts and gifts[h].key not in reward_keys)
     needs = {h: own_rule(h, s[0], lambda s=s: rule(s[0], s[6])) for h, s in spots.items()}
     door_keys = {}   # (DOORS_FROM: a moved dungeon's door: the key of its stand-in rule, ("door", the door, the age))
-    for dungeon, door in moved_to.items():
-        age = who_does(dungeon, door)
-        door_keys[door] = key = ("door", door, age)
-        ins = dungeon_entries(door, PROGRESSION, placement >= WELL_FROM, placement >= BOTTLE_ENTRY_FROM)[0]
-        if door == SPIRIT:   # (the Colossus: each age's own way there, dungeon_age_entry)
+    for dungeon, at_door in moved_to.items():
+        age = who_does(dungeon, at_door)
+        door_keys[at_door] = key = ("door", at_door, age)
+        ins = dungeon_entries(at_door, PROGRESSION, placement >= WELL_FROM, placement >= BOTTLE_ENTRY_FROM)[0]
+        if at_door == SPIRIT:   # (the Colossus: each age's own way there, dungeon_age_entry)
             by_age = dungeon_age_entry(REQUIEM in PROGRESSION, a.open_door or (a.door_song and _TIME in PROGRESSION))
             ins = by_age["child"] if age == "child" else by_age["adult"] if age == "adult" else by_age["child"] + by_age["adult"]
         grown_way = grown_entry(a.open_door or (a.door_song and _TIME in PROGRESSION))   # (a child's door's place: no step takes ADULT off)
-        if age == "adult" and door in ENTRANCE_ADULT_PASS:   # (an adult through the Deku Tree's or the well's door: being one)
+        if age == "adult" and at_door in ENTRANCE_ADULT_PASS:   # (an adult through the Deku Tree's or the well's door: being one)
             ins = [grown_way]
         elif age == "either":   # (Dodongo's Cavern, both ages' ways in one: the child's way to the door, or being an adult)
-            ins = either_ways(door, ins, grown_way, placement)
+            ins = either_ways(at_door, ins, grown_way, placement)
         if own_kept:   # (Open forest exit on the way in alone, as dungeon_rule)
-            ins = [forest_open(base, door) for base in ins]
+            ins = [forest_open(base, at_door) for base in ins]
             opened.add(key)
         needs[key] = either(ins)
         ruled.add(key)
@@ -11415,10 +11415,10 @@ def main():
         holds.update((h, junk) for h in JUNK_ONLY if h in spots)
     door_of = {dungeon: door for door, dungeon in behind.items() if door != dungeon}   # (a moved dungeon: the door it is behind)
     child_done = {}   # (an adult's temple young Link does, or Dodongo's Cavern adult Link does: what reaching its boss asks
-    for d, door in moved_to.items() if placement >= CHILD_TEMPLES_FROM else ():   # (of him: CHILD_TEMPLES_FROM, ADULT_DODONGO_FROM)
+    for d, at_door in moved_to.items() if placement >= CHILD_TEMPLES_FROM else ():   # (of him: CHILD_TEMPLES_FROM, ADULT_DODONGO_FROM)
         boss = _CHILD_TEMPLES[0].get(d, {}).get("boss_heart") if d in ENTRANCE_ADULT else (
             _ADULT_DUNGEONS[0].get(d, {}).get("boss_heart") if placement >= ADULT_DODONGO_FROM else None)
-        if who_does(d, door) == ("child" if d in ENTRANCE_ADULT else "adult") and boss:
+        if who_does(d, at_door) == ("child" if d in ENTRANCE_ADULT else "adult") and boss:
             hh = int(boss)
             child_done[d] = skull_door(step((lambda n: each(song_need, n, d) if a.songs else n)(
                 (lambda n: each(quest_need, n, d, placement >= 12, deep) if a.quests else n)(own_rule(hh, d, lambda d=d: boss_need(d))))), hh, d)
