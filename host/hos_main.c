@@ -49,11 +49,9 @@ const char *hos_version(void) { return HOOKSHOT_VERSION; }   /* (discord_rpc.c's
 #ifndef _WIN32
 #include <dlfcn.h>
 /* (linux) MessageBoxA shows its words with the SDL that is loaded, and this early none is: the one beside the game, as
-   hos_crash_dialog.c finds it, else the system's. Not for a game without a window (HOS_HEADLESS) */
+   hos_crash_dialog.c finds it, else the system's */
 static void load_message_box(void) {
     static const char *const names[] = {"libSDL3.so.0", "libSDL2-2.0.so.0"};
-    const char *headless = getenv("HOS_HEADLESS");
-    if (headless && *headless && strcmp(headless, "0")) return;
     char path[8192 + 32];
     int replaced;
     char *end = hos_update_program(path, 8192, &replaced) ? strrchr(path, '/') : NULL;
@@ -66,14 +64,16 @@ static void load_message_box(void) {
 #endif
 
 /* (Willow Woods) the game doesn't start in a folder whose update was cut short (update_mark.h), and says so; not in a window
-   for the builder's --prepare-shaders, which nobody may be there to close */
+   for the builder's --prepare-shaders or a game without one (HOS_HEADLESS), which nobody may be there to close */
 static int update_unfinished(int argc, char **argv) {
     if (!hos_update_unfinished()) return 0;
-    for (int i = 1; i < argc; i++)
-        if (!strcmp(argv[i], "--prepare-shaders")) {
-            fprintf(stderr, "%s\n", HOS_UPDATE_UNFINISHED);
-            return 1;
-        }
+    const char *headless = getenv("HOS_HEADLESS");
+    int quiet = headless && *headless && strcmp(headless, "0");
+    for (int i = 1; i < argc; i++) quiet |= !strcmp(argv[i], "--prepare-shaders");
+    if (quiet) {
+        fprintf(stderr, "Willow Woods: %s\n", HOS_UPDATE_UNFINISHED);
+        return 1;
+    }
 #ifndef _WIN32
     load_message_box();
 #endif

@@ -2713,7 +2713,8 @@ UPDATE_MARK_TEXT = '{"willow_woods_update": 1}\n'
 
 # (what the finish writes after the swaps, beside the files it swaps: on the drive before the mark goes. Never all of the
 # folder: the player's saves and settings, and romfs, aren't the finish's)
-FINISH_FILES = ("language.txt", "hookshot_version.txt", "hookshot_shaders.bin", "hookshot_pipeline_states_shipped.bin",
+LAUNCHER = "Willow Woods Launcher.exe"
+FINISH_FILES = (LAUNCHER, "language.txt", "hookshot_version.txt", "hookshot_shaders.bin", "hookshot_pipeline_states_shipped.bin",
                 "hookshot.png", INSTALLED_NOTE, os.path.join("cache", "hookshot_pipelines.bin"))
 FINISH_FOLDERS = ("texts", "prompts", "wheel", "maps", "ngx", os.path.join("mods", "00-dump-repair"))
 _GAME_HELD = {}   # (hold_game's and close_to_games' open files, by their paths)
@@ -2895,6 +2896,28 @@ def mark_update(out, staged):
             drop_mark(out)
         fail("The update could not be started in %s: %s. No installed files were replaced." % (out, e.strerror or e))
     return made
+
+
+def place_launcher(out):
+    """(Mako: the launcher beside the game; the builder's shortcuts open it. Willow Woods: its own, Willow Woods Launcher.exe; the
+    Mako-named one of a folder built before, and the Hookshot-named one of the amd-fix 2.x folders, go)
+    Swapped in whole, after everything else: until then an older launcher offers the update again, as the version it looks at
+    is its own. From then on the new one finds UPDATE_MARK itself (Launcher.cs, UpdateState). Not worth stopping a build for"""
+    launcher, mine = os.path.join(ROOT, "launcher", LAUNCHER), os.path.join(out, LAUNCHER)
+    if not os.path.isfile(launcher):
+        return
+    try:
+        shutil.copy2(launcher, mine + ".new")
+        sync_path(mine + ".new")
+        patient(lambda: os.replace(mine + ".new", mine), 40)
+        for old in ("Hookshot Launcher.exe", "Mako Launcher.exe"):
+            old_launcher = os.path.join(out, old)
+            if os.path.isfile(old_launcher):
+                os.remove(old_launcher)
+    except OSError as e:
+        print("the launcher was not copied (%s): start hookshot.exe directly" % e, flush=True)
+        with contextlib.suppress(OSError):
+            os.remove(mine + ".new")
 
 
 def unmark_update(out, placed):
@@ -3537,19 +3560,6 @@ def main(a=None):
     if LINUX and not game_title.write_png(out, os.path.join(out, "hookshot.png")) and os.path.exists(icon):   # (the window's icon: host/posix/display_sdl.c; the game's own when its .nup had one)
         copy_writable(icon, os.path.join(out, "hookshot.png"))   # (a second build overwrites the first's)
     seed_pipelines(out)
-    # (Mako: the launcher, tools/launcher/Mako Launcher.exe, beside the game; the builder's shortcuts open it. The Hookshot-named
-    # launcher of the amd-fix 2.x folders goes: an update from one of them leaves only Mako's)
-    # (Willow Woods: its launcher, Willow Woods Launcher.exe; the Mako-named one of a folder built before goes)
-    launcher = os.path.join(ROOT, "launcher", "Willow Woods Launcher.exe")
-    if os.path.isfile(launcher):
-        try:
-            shutil.copy2(launcher, os.path.join(out, "Willow Woods Launcher.exe"))
-            for old in ("Hookshot Launcher.exe", "Mako Launcher.exe"):
-                old_launcher = os.path.join(out, old)
-                if os.path.isfile(old_launcher):
-                    os.remove(old_launcher)
-        except OSError as e:
-            print("the launcher was not copied (%s): start hookshot.exe directly" % e, flush=True)
     ship_state_list(out)
     # (Willow Woods, from ReLink 0.7.9.2) the item wheel's icons, names and sounds (gpu/vk/vk_wheel.cpp, host/oot_wheel.c,
     # host/nn_audio.c): the game's own, from the RomFS, at every build (nx2/wheel_assets.py). Without them the wheel shows the
@@ -3593,6 +3603,7 @@ def main(a=None):
             reports, issue = _addresses.address("crash_reports"), _addresses.address("crash_issue")
             if reports.startswith("https://") and issue.startswith("https://"):
                 f.write("crash_reports=%s\ncrash_issue=%s\n" % (reports, issue))
+    place_launcher(out)
     if guarded:
         unmark_update(out, placed)
     release_game()

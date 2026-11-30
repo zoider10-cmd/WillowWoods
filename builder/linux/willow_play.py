@@ -51,8 +51,8 @@ BAD_NAME_CHARS = frozenset('"<>|:*?\\/')   # (Windows' own: the names are shared
 # (in a folder while it isn't a whole game: nx2/make_game.py's UPDATE_MARK, willow_install.py's MARK)
 # (the way to finish has to stay true in later versions, which may have begun the update)
 CUT_SHORT = ((".willow-update", "update", "To finish it, run the update again with the version of Willow Woods that started it."),
-             (".willow-install", "install", "To finish it, open the Willow Woods app, choose \"Install Willow Woods\" and that "
-                                            "folder."))
+             (".willow-install", "install", "To finish it, open the Willow Woods app and choose to install, then that folder. If it "
+                                            "opens another game's menu, \"Choose another game or install\" is there."))
 
 
 # ---- the files ----

@@ -20,6 +20,7 @@ from types import SimpleNamespace as NS
 
 RUN_ALL_SKIP = {"windows": "each stop is a process of its own, made by fork"}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LAUNCHER = "Willow Woods Launcher.exe"
 PROGRAM, LIB, MARK = "hookshot", "hookshot_vk.so", ".willow-update"
 KILLED, OK, FAILED, CRASHED = 77, 0, 1, 2
 # (where the old game's files are: folders, "." the top; and whether the new build is the packaged one, with a starter and bin)
@@ -71,6 +72,8 @@ class Case:
         if self.packaged and "." not in self.folders:
             write(self.out + "/" + PROGRAM, "old starter")
         write(self.out + "/image.bin", "old image")
+        write(self.out + "/" + LAUNCHER, "old launcher")
+        write(self.tools + "/launcher/" + LAUNCHER, "new launcher")
         write(self.out + "/language.txt", "# words\n\nfr\n")
         write(self.out + "/hookshot_version.txt", "version=v1\n")
         for n, text in PLAYERS.items():
@@ -108,7 +111,7 @@ class Case:
 
     def child(self, fault, w):
         mg, out, count, held = self.mg, self.out, [0], []
-        mg.LINUX = self.linux
+        mg.LINUX, mg.ROOT = self.linux, self.tools
         mg.lock_file = lambda f: None
         mg.time = NS(sleep=lambda s: None, time=mg.time.time)
         mg.running_games = lambda folders: []
@@ -183,7 +186,7 @@ class Case:
         for folder, _, names in os.walk(self.out):
             for n in names:
                 rel, text = os.path.relpath(os.path.join(folder, n), self.out), read(os.path.join(folder, n))
-                if n in (PROGRAM, LIB, "image.bin") and text.split(" ")[0] not in ("old", "new"):
+                if n in (PROGRAM, LIB, "image.bin", LAUNCHER) and text.split(" ")[0] not in ("old", "new"):
                     return "NOT WHOLE: %s is %r" % (rel, text[:30])
         for n, text in PLAYERS.items():
             if read(self.out + "/" + n) != text:
@@ -191,6 +194,8 @@ class Case:
         if "\nfr\n" not in (read(self.out + "/language.txt") or ""):
             return "PLAYER'S LANGUAGE LOST: language.txt is %r" % read(self.out + "/language.txt")
         marked = os.path.lexists(self.out + "/" + MARK)
+        if read(self.out + "/" + LAUNCHER) == "new launcher" and "v2" not in (read(self.out + "/hookshot_version.txt") or ""):
+            return "LAUNCHER TOO EARLY: the new one is in before the last files"
         if ended == OK:
             return self.whole()
         if ended == FAILED and not self.marked and marked and not self.swapped():

@@ -100,7 +100,8 @@ def source(failed):
     check(ordered(button, "updateButton.Text != Finish", "if (GameRunning())", "patchDll != null && UpdateState.Unfinished(dir)", "InstallPatch("),
           "the button doesn't take Finish update, or puts a graphics update in a folder that got the mark since")
     start = block(src, "void StartRebuild() {")
-    check(ordered(start, '".hookshot_exefs"', "UpdateState.Ready(tag, builder, FetchedBuilder(tag))", "File.Exists(builder)", "builderZip == null"),
+    check(ordered(start, '".hookshot_exefs"', "UpdateState.Ready(tag, builder, FetchedBuilder(tag))",
+                  "if (ready != null) { RunBuilder(ready, tag); return; }", "File.Exists(builder)", "builderZip == null"),
           "a builder that is ready isn't used before anything is downloaded")
 
 

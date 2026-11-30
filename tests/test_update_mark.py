@@ -95,7 +95,7 @@ class UpdateMark(unittest.TestCase):
             os.environ.pop("HOOKSHOT_TOOLS", None)
             if getattr(self, "tools", None):
                 os.environ["HOOKSHOT_TOOLS"] = self.tools
-            with mock.patch("builtins.print"):
+            with mock.patch("builtins.print"), mock.patch.object(make_game, "ROOT", names["ROOT"]):
                 exec(FINISH, names)
 
     def contents(self):
@@ -185,6 +185,12 @@ class UpdateMark(unittest.TestCase):
         with mock.patch.object(make_game.shutil, "copy2", half):
             self.update()   # (the game is whole without it, as before)
         self.assertEqual((b"old launcher", True, False), (mine.read_bytes(), older.exists(), self.mark.exists()))
+        self.assertEqual([], [p.name for p in self.out.iterdir() if p.name.endswith(".new")], "no part of it is left")
+        synced, sync = [], make_game.sync_path
+
+        def syncing(path):
+            synced.append(Path(path).name)
+            return sync(path)
         for n in self.files:
             for path in self.out.rglob(n):
                 path.write_bytes(b"old " + n.encode())
@@ -194,11 +200,11 @@ class UpdateMark(unittest.TestCase):
         def swapping(src, dst, *a, **k):
             if Path(dst).name == new.name:
                 seen.append((self.mark.is_file(), (self.out / "language.txt").is_file(), (self.out / "hookshot_version.txt").is_file(),
-                             Path(src).read_bytes()))
+                             Path(src).read_bytes(), new.name + ".new" in synced))
             return replace(src, dst, *a, **k)
-        with mock.patch.object(make_game.os, "replace", swapping):
+        with mock.patch.object(make_game.os, "replace", swapping), mock.patch.object(make_game, "sync_path", syncing):
             self.update(ship_state_list=lambda out: self.assertEqual(b"old launcher", mine.read_bytes()))
-        self.assertEqual([(True, True, True, b"new launcher")], seen)
+        self.assertEqual([(True, True, True, b"new launcher", True)], seen)
         self.assertEqual((b"new launcher", False, False), (mine.read_bytes(), older.exists(), self.mark.exists()))
         self.assertEqual([], [p.name for p in self.out.iterdir() if p.name.endswith(".new")])
 

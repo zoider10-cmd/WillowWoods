@@ -2131,6 +2131,49 @@ static class Fork {
     public static string Shown(string v) { var m = Regex.Match(v ?? "", @"\d+(\.\d+)*"); return m.Success ? "v" + m.Value : v; }
 }
 
+// (Willow Woods) an update of the game folder that was cut short. nx2/make_game.py leaves Mark in a folder until its update is
+// whole, and the game doesn't start there (host/update_mark.h). This launcher is the last file swapped in, so it can be the new
+// one in such a folder: it looks for Mark, never only at versions. tests/test_launcher_finish.py
+public static class UpdateState {
+    public const string Mark = ".willow-update";
+
+    // (anything by that name, as the game looks for it)
+    public static bool Unfinished(string dir) {
+        try { File.GetAttributes(Path.Combine(dir, Mark)); return true; } catch { return false; }
+    }
+
+    // the first of these builders that is there and whose tools are that version (it downloads nothing), or null
+    public static string Ready(string version, params string[] builders) {
+        if (string.IsNullOrEmpty(version)) return null;
+        foreach (string exe in builders) {
+            try {
+                if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) continue;
+                string tools = Path.Combine(Path.GetDirectoryName(exe), "tools", "version.txt");   // (builder Runner.cs Version)
+                if (File.Exists(tools) && File.ReadAllText(tools).Trim() == version) return exe;
+            } catch { }
+        }
+        return null;
+    }
+
+    // the version that finishes it: the newest release, when it was found and isn't older than this launcher; else this launcher's
+    // own, when a builder of it is ready; else "": it can't be finished now
+    public static string Target(bool online, string newest, string have, bool ready) {
+        if (online && !string.IsNullOrEmpty(newest) && !Lower(newest, have)) return newest;
+        return ready ? have : "";
+    }
+
+    static bool Lower(string a, string b) {
+        var x = Regex.Match(a, @"\d+(\.\d+)*"); var y = Regex.Match(b, @"\d+(\.\d+)*");
+        if (!x.Success || !y.Success) return false;
+        string[] m = x.Value.Split('.'), n = y.Value.Split('.');
+        for (int i = 0; i < Math.Max(m.Length, n.Length); i++) {
+            int u = i < m.Length ? int.Parse(m[i]) : 0, v = i < n.Length ? int.Parse(n[i]) : 0;
+            if (u != v) return u < v;
+        }
+        return false;
+    }
+}
+
 // (Willow Woods) the Randomizer page's layout (asked 2026-11-21): sections by what a setting does, each row with a dot for
 // how far it has been tested (green tested in play, yellow should work, red not made yet), and related settings side by
 // side in one row (RandoDuo: two settings, each its own picker). The settings themselves, their order and values stay
@@ -4187,7 +4230,7 @@ class LauncherForm : Form {
         timer = new System.Windows.Forms.Timer { Interval = 16 };
         timer.Tick += (s, e) => Step();
         timer.Start();
-        if (UpdatesOn) CheckUpdate();
+        if (UpdatesOn || UpdateState.Unfinished(dir)) CheckUpdate();
         else SetUpdate(Theme.Faint, Fork.Shown(Fork.Version), "A test release: new ones are on the GitHub page", "Check again", false, false);
     }
 
@@ -5237,12 +5280,44 @@ class LauncherForm : Form {
         updateButton.Enabled = enabled;
     }
 
+    const string Finish = "Finish update";
+
+    // the builder named in hookshot_version.txt, which made this folder; "" when there is none
+    string MadeBy() {
+        try {
+            string vf = Path.Combine(dir, "hookshot_version.txt");
+            if (File.Exists(vf)) return ValueIn(File.ReadAllText(vf), "builder");
+        } catch { }
+        return "";
+    }
+
+    static string FetchedRoot() {
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Willow Woods", "builders");
+    }
+
+    // where FetchBuilder puts the builder of a release
+    static string FetchedBuilder(string tag) {
+        return Path.Combine(FetchedRoot(), Regex.Replace(tag, "[^A-Za-z0-9._-]", "_"), "HookshotBuilder", "HookshotBuilder.exe");
+    }
+
+    // said, and the way to finish it looked for: nothing is started or changed in a folder whose update was cut short
+    bool StopForUpdate() {
+        if (!UpdateState.Unfinished(dir)) return false;
+        MessageBox.Show(this, "An update of this game didn't finish, so some of its files may be old and some new.\n\nChoose \"" + Finish +
+                        "\" in this launcher. Your saves, settings and seeds are kept.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        if (updateButton.Text != Finish && updateButton.Enabled) CheckUpdate();
+        return true;
+    }
+
     void CheckUpdate() {
         patchDll = null; rebuildTag = null; updProgress = -1;
         SetUpdate(Theme.Faint, "Checking for updates…", "Asking GitHub for the latest release", "Check again", false, false);
-        string have = Installed();
+        bool unfinished = UpdateState.Unfinished(dir);
+        string have = unfinished ? Fork.Version : Installed();
+        string madeBy = MadeBy();
         var t = new Thread(() => {
             string tag = "", status = "offline", dll = null, zip = null; long size = 0, zipSize = 0;
+            string target = ""; bool online = false;
             try {
                 string json;
                 using (var c = Client()) json = c.DownloadString(Fork.Api_Url);
@@ -5254,7 +5329,8 @@ class LauncherForm : Form {
                 }
                 var m = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
                 tag = m.Success ? m.Groups[1].Value : "";
-                if (tag.Length == 0 || tag == have || Older(tag, have)) status = "current";
+                online = true;
+                if (!unfinished && (tag.Length == 0 || tag == have || Older(tag, have))) status = "current";
                 else {
                     string manifest = null;
                     foreach (Match a in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"")) {
@@ -5269,7 +5345,7 @@ class LauncherForm : Form {
                         if (zm.Success) long.TryParse(zm.Groups[1].Value, out zipSize);
                     }
                     status = "rebuild";
-                    if (manifest != null && dll != null) {
+                    if (!unfinished && manifest != null && dll != null) {
                         string mt;
                         using (var c = Client()) mt = c.DownloadString(manifest);
                         int api;
@@ -5280,9 +5356,21 @@ class LauncherForm : Form {
                     }
                 }
             } catch { status = "offline"; }
+            if (unfinished) {
+                bool ready = UpdateState.Ready(have, madeBy, FetchedBuilder(have)) != null;
+                target = UpdateState.Target(online, tag, have, ready);
+                status = target.Length > 0 ? "finish" : "unfinished";
+                if (target != tag) { zip = null; zipSize = 0; }   // (the release's download is another version's)
+            }
             try {
                 BeginInvoke((Action)(() => {
-                    if (status == "current") SetUpdate(Theme.Green, "Up to date", Fork.Shown(have) + " is the latest version", "Check again", false, true);
+                    if (status == "finish") {
+                        rebuildTag = target; builderZip = zip; builderZipSize = zipSize;
+                        SetUpdate(Theme.Amber, "The update didn't finish", "Finish it to play. Your saves are kept", Finish, true, true);
+                    } else if (status == "unfinished")
+                        SetUpdate(Theme.Red, "The update didn't finish", online ? "No download that can finish it was found" : "Go online to finish it, then check again",
+                                  "Check again", false, true);
+                    else if (status == "current") SetUpdate(Theme.Green, "Up to date", Fork.Shown(have) + " is the latest version", "Check again", false, true);
                     else if (status == "patch") {
                         patchDll = dll; patchTag = tag; patchSize = size;
                         SetUpdate(Theme.Amber, "Update available: " + Fork.Shown(tag), "Small download, a click to install", "Update", true, true);
@@ -5299,8 +5387,18 @@ class LauncherForm : Form {
     }
 
     void OnUpdateButton() {
-        if (updateButton.Text != "Update" || (patchDll == null && rebuildTag == null)) { CheckUpdate(); return; }
+        if ((updateButton.Text != "Update" && updateButton.Text != Finish) || (patchDll == null && rebuildTag == null)) { CheckUpdate(); return; }
         if (GameRunning()) { MessageBox.Show(this, "Close the game first.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (patchDll != null && UpdateState.Unfinished(dir)) { CheckUpdate(); return; }   // (cut short since the look: not a patch's to mend)
+        if (updateButton.Text == Finish) {
+            bool ready = UpdateState.Ready(rebuildTag, MadeBy(), FetchedBuilder(rebuildTag)) != null;
+            if (MessageBox.Show(this, "Finish the update, with " + Fork.Shown(rebuildTag) + "?\n\n" +
+                                (ready ? "Its builder is already on this PC. " : "The builder may have to be downloaded first. ") +
+                                "Your game folder is rebuilt with it. Your saves, settings and seeds are kept. The launcher closes while it works, " +
+                                "and the first start after takes longer.", Fork.Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
+                StartRebuild();
+            return;
+        }
         if (patchDll == null) {
             // (asked first: the whole builder is downloaded, about 300 MB, and the launcher closes while it rebuilds the folder)
             string mb = builderZipSize > 0 ? " (" + (builderZipSize >> 20) + " MB)" : "";
@@ -5337,12 +5435,7 @@ class LauncherForm : Form {
     // that made the folder is named in hookshot_version.txt; when it is gone, the release's HookshotBuilder.zip is fetched here.
     // The builder downloads its own newer version itself when it is not the release's (builder Updater.cs))
     void StartRebuild() {
-        string tag = rebuildTag;
-        string builder = "";
-        try {
-            string vf = Path.Combine(dir, "hookshot_version.txt");
-            if (File.Exists(vf)) builder = ValueIn(File.ReadAllText(vf), "builder");
-        } catch { }
+        string tag = rebuildTag, builder = MadeBy();
         if (!Directory.Exists(Path.Combine(dir, ".hookshot_exefs"))) {
             MessageBox.Show(this, "This game folder has no copy of the game files to update from (it was built before updates came in).\n\n" +
                             "Open the Willow Woods builder, choose your game files and build into this same folder once: your saves are kept.",
@@ -5350,6 +5443,8 @@ class LauncherForm : Form {
             OpenUrl(Fork.Page);
             return;
         }
+        string ready = UpdateState.Ready(tag, builder, FetchedBuilder(tag));   // (that version's: it downloads nothing)
+        if (ready != null) { RunBuilder(ready, tag); return; }
         if (builder.Length > 0 && File.Exists(builder)) { RunBuilder(builder, tag); return; }
         if (builderZip == null) { OpenUrl(Fork.Page); return; }
         SetUpdate(Theme.Blue, "Getting the Willow Woods builder…", "", "Update", true, false);
@@ -5371,10 +5466,10 @@ class LauncherForm : Form {
     }
 
     string FetchBuilder(string url, string tag, long size) {
-        string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Willow Woods", "builders");
+        string root = FetchedRoot();
         string safe = Regex.Replace(tag, "[^A-Za-z0-9._-]", "_");
         string target = Path.Combine(root, safe);
-        string exe = Path.Combine(target, "HookshotBuilder", "HookshotBuilder.exe");
+        string exe = FetchedBuilder(tag);
         if (File.Exists(exe)) return exe;
         Directory.CreateDirectory(root);
         string zip = Path.Combine(root, safe + ".zip");
@@ -5673,6 +5768,7 @@ class LauncherForm : Form {
 
     void OnBench() {
         if (benchBusy) return;
+        if (StopForUpdate()) return;
         string exe = Path.Combine(dir, Fork.GameExe);
         if (!File.Exists(exe)) { MessageBox.Show(this, "The game is not in this folder:\n" + dir, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         if (GameRunning()) { MessageBox.Show(this, "Close the game first: the test starts it itself.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
@@ -5685,6 +5781,7 @@ class LauncherForm : Form {
     }
 
     void StartBench() {
+        if (StopForUpdate()) return;
         string exe = Path.Combine(dir, Fork.GameExe);
         string user = Path.Combine(dir, "user"), save = Path.Combine(user, SaveFolder()), copy = Path.Combine(user, "save_bench"), input = Path.Combine(user, "bench_input.txt");
         bool hadSave;
@@ -6144,6 +6241,7 @@ class LauncherForm : Form {
 
     void OnPlay() { OnPlay(mqMode); }
     void OnPlay(bool masterQuest) {
+        if (StopForUpdate()) return;
         string exe = Path.Combine(dir, Fork.GameExe);
         if (!File.Exists(exe)) {
             MessageBox.Show(this, "The game is not in this folder:\n" + dir + "\n\nThe launcher must sit beside it.", Fork.Name,

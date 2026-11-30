@@ -96,7 +96,7 @@ def obtain(wanted, pick, installer):
     if not folder:
         return None
     if install.unfinished(folder):
-        play.tell("The install in %s didn't finish. Choose \"Install Willow Woods\" and that folder to continue it." % folder)
+        play.tell("The install in %s didn't finish. Choose to install, then that folder, to continue it." % folder)
         return None
     problem = play.cut_short(folder)
     if problem:
@@ -180,8 +180,7 @@ def main(argv, which=shutil.which):
     folder, code = argv[0] if argv else find(), 0
     while folder:
         if install.unfinished(folder):
-            play.tell("The install in %s didn't finish, so it can't be played yet. Open Willow Woods by itself, choose "
-                      "\"Install Willow Woods\" and that folder to continue it." % folder)
+            play.tell(play.cut_short(folder) or "The install in %s didn't finish." % folder)
             return 1
         problem = play.cut_short(folder)
         if problem:
