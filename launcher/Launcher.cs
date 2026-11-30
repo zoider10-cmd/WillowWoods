@@ -335,11 +335,26 @@ public static class SaveSlots {
             foreach (string d in Directory.GetDirectories(AsideRoot(dir))) if (Number(Path.GetFileName(d))) found.Add(Path.Combine(d, "seed"));
         return found;
     }
+    // It throws when a seed's list or stamp is there but can't be read: it may be whole (SeedWhole says not, then).
+    // builder/linux/willow_play.py must_read is the same
+    static void MustRead(string files) {
+        foreach (string name in new[] { "rando_manifest.txt", "rando_stamp.txt" }) {
+            string path = Path.Combine(files, name);
+            if (Directory.Exists(path)) continue;
+            try { File.ReadAllBytes(path); }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+        }
+    }
     // The seed in files copied aside, when it is whole (half: whatever is there) and no kept or set aside one is the very same.
     // The folder of such a copy, null when there is nothing to protect. It throws when it isn't safe: then it must stay.
     // builder/linux/willow_play.py protect is the same
     static string Protect(string dir, string files, string why, IEnumerable<string> lines, bool half) {
-        if (half ? !HasFiles(files) : SeedWhole(files).Length == 0) return null;
+        if (!half && SeedWhole(files).Length == 0) {
+            MustRead(files);
+            return null;
+        }
+        if (half && !HasFiles(files)) return null;
         foreach (string copy in KeptCopies(dir)) if (!Same(Path.GetFullPath(copy), Path.GetFullPath(files)) && SameTree(files, copy)) return copy;
         CheckClosed(dir);
         string root = AsideRoot(dir), part = Path.Combine(root, ".n");
