@@ -201,6 +201,45 @@ class Saves(unittest.TestCase):
         self.assertGreater(self.fail_each_step(lambda: menu.switch(self.game, menu.free_save(self.game), lines)), 6)
         self.assertIn("rando_on=1", self.read("hookshot_options.ini"))
 
+    def no_room(self, seen):
+        """a drive with no room for what the menu writes (it can still read, move and remove); seen gets each file tried"""
+        def opened(path, mode="r", *rest, **more):
+            if set(mode) & set("wxa"):
+                seen.append((os.path.basename(path), os.path.lexists(os.path.join(play.stage(self.game), "rando-seed.new"))))
+                raise OSError(28, "No space left on device")
+            return open(path, mode, *rest, **more)
+        return mock.patch.object(menu, "open", opened, create=True)
+
+    def test_a_full_drive_puts_everything_back_and_locks_nothing(self):
+        before, tried = self.tree(), []
+
+        def full(game, name):   # (its copy fills the drive: the settings aren't changed yet)
+            os.makedirs(os.path.join(play.stage(game), "rando-seed.new"), exist_ok=True)
+            raise OSError(28, "No space left on device")
+        with mock.patch.object(play, "seed_in", full), self.no_room(tried), self.assertRaises(OSError) as stopped:
+            menu.switch(self.game, "Owl")
+        self.assertNotIsInstance(stopped.exception, menu.SaveError)
+        self.assertEqual([], tried, "a file that is as it was isn't written again: it couldn't be")
+        self.assertEqual(before, {k: v for k, v in self.tree().items() if "willow_stage" not in k})
+        self.assertFalse(os.path.lexists(play.switching(self.game)))
+
+    def test_one_step_back_that_fails_doesnt_stop_the_others(self):
+        before, tried = self.tree(), []
+
+        def half(game, name):   # (the settings are changed, then the drive is full)
+            self.put("hookshot_options.ini", "changed")
+            os.makedirs(os.path.join(play.stage(game), "rando-seed.new"), exist_ok=True)
+            raise OSError(28, "No space left on device")
+        with mock.patch.object(play, "seed_in", half), self.no_room(tried), self.assertRaises(menu.SaveError) as stopped:
+            menu.switch(self.game, "Owl")
+        self.assertEqual([("hookshot_options.ini.part", False)], tried, "the unfinished copy goes first, for its room")
+        after = {k: v for k, v in self.tree().items() if "willow_" not in k}
+        self.assertEqual(b"changed", after.pop("hookshot_options.ini"))
+        before.pop("hookshot_options.ini")
+        self.assertEqual(before, after, "the saves, their list and the seed are back all the same")
+        self.assertTrue(os.path.isfile(play.switching(self.game)), "not all is back: it stays locked")
+        self.assertIn("github.com/zoider10-cmd/WillowWoods/issues", str(stopped.exception))
+
     def test_an_undo_that_fails_stops_everything_after(self):
         real, n = os.rename, [0]
 

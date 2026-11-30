@@ -343,6 +343,40 @@ class ChecksFirst(Case):
         for path in ("relative.nup", "/a\nb.nup", "/a\0b.nup", ""):
             self.assertIn("a .nup or .nx file", w.source_problem(path))
 
+    def test_never_inside_another_game(self):
+        # (one in another's folder goes with it, saves and all, when that one is deleted)
+        for name, what in (("finished", ("hookshot_version.txt",)), ("older", ("image.bin", "romfs/x")), ("unfinished", (w.MARK,))):
+            games = self.dir / name
+            first = games / "Willow Woods"
+            with self.subTest(what=name):
+                for n in what:
+                    (first / n).parent.mkdir(parents=True, exist_ok=True)
+                    (first / n).write_text(w.MARK_TEXT if n == w.MARK else "x")
+                (first / "user" / "deep").mkdir(parents=True)
+                beside = str(games / "Willow Woods 2")
+                for chosen in (first / "user" / "deep", first / "new", first / "user"):
+                    self.assertEqual(beside, w.target(str(chosen)), chosen)
+                    self.assertIn("inside another game", w.folder_problem(str(chosen)) or "", chosen)
+                if name == "unfinished":   # (its own folder: to go on with)
+                    self.assertEqual(str(first), w.target(str(first)))
+                    self.assertIsNone(w.folder_problem(str(first)))
+                else:
+                    self.assertEqual(beside, w.target(str(first)))
+                    self.assertEqual(beside, w.target(str(games)), "its usual name is taken")
+                (games / "Willow Woods 2").mkdir()
+                (games / "Willow Woods 2" / "x").write_text("x")
+                self.assertEqual(str(games / "Willow Woods 3"), w.target(str(first / "user")))
+        (self.dir / "image.bin").write_text("a picture of the player's, no game")
+        self.assertEqual(str(self.dir / "new"), w.target(str(self.dir / "new")))
+
+    def test_a_full_drive_is_not_called_a_damaged_file(self):
+        for why in ("[Errno 28] No space left on device", "[Errno 122] Disk quota exceeded"):
+            said = w.words("nup.py stopped (exit code 1): OSError: %s" % why)
+            self.assertIn("full", said)
+            self.assertNotIn("damaged", said)
+            self.assertNotIn("copying it again", said)
+        self.assertIn("damaged", w.words("nup.py stopped (exit code 1): ValueError: bad header"))
+
     def test_where_it_goes(self):
         home = self.dir / "home"
         home.mkdir()

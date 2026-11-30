@@ -282,6 +282,23 @@ class WillowPlay(unittest.TestCase):
             self.wp.replace_tree(str(kept), str(mod))
         self.assertEqual("seed five", self.read("mods/rando-seed/romfs/a.bin"))
 
+    def test_zenitys_list_shows_every_letter_of_the_question(self):
+        # (it reads its text as Pango markup whatever --no-markup says, after C's escapes: one "&" or "<" made all of it blank)
+        ran = []
+
+        def run(command, **how):
+            ran.append(command)
+            return SimpleNamespace(stdout="-hard mode\n", returncode=0)
+        text = 'Zelda & Link <module>\\new "C:\\x" 5 > 3'
+        rows = [("-hard mode", "-hard mode & <more>"), ("b", "B")]
+        self.assertEqual("-hard mode", self.wp.choose("T & <t>", text, rows, lambda name: name == "zenity", run))
+        command = ran[0]
+        shown = next(a for a in command if a.startswith("--text="))[7:]
+        self.assertEqual(text, shown.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace("\\\\", "\\"))
+        self.assertNotRegex(shown, r"&(?!lt;|gt;|amp;)|[<>]")
+        self.assertNotIn("--no-markup", command)
+        self.assertEqual(["--", "-hard mode", "-hard mode & <more>", "b", "B"], command[command.index("--"):], "names that look like options")
+
     def test_an_answer_is_what_the_dialog_prints(self):
         choices = [("own", "Own"), ("new", "New")]
         for has in ("kdialog", "zenity"):
