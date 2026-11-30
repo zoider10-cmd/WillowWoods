@@ -550,9 +550,8 @@ class Linux(Base):
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can read all")
     def test_a_whole_kept_seed_that_cannot_be_read_is_never_replaced(self):
-        # (really unreadable: "whole" also says no when it can't be read, so it can't be what decides. Known, and left: with only its
-        #  manifest, or only its stamp, unreadable, it is still replaced)
-        for names in (("checks.txt",), ("rando_manifest.txt", "checks.txt"), ("rando_manifest.txt", "rando_stamp.txt", "checks.txt", "romfs/a.bin", "romfs/b.bin")):
+        # (really unreadable: "whole" also says no when it can't be read, so it can't be what decides)
+        for names in (("checks.txt",), ("rando_manifest.txt",), ("rando_stamp.txt",), ("rando_manifest.txt", "checks.txt"), ("rando_manifest.txt", "rando_stamp.txt", "checks.txt", "romfs/a.bin", "romfs/b.bin")):
             with self.subTest(names=names):
                 self.make(next(c for c in seed_cases.CASES if c["name"].startswith("keep: an empty save's")))
                 files = [self.dir / "user/save_slots/seeds/A" / name for name in names]
@@ -566,6 +565,66 @@ class Linux(Base):
                             path.chmod(0o644)
                 self.assertEqual("FIVE", self.body("user/save_slots/seeds/A"))
                 self.assertIn("FIVE", self.whole())
+
+    # (what takes a whole seed's only copy away: the case, where that copy is, and the step. Its answers let it go on)
+    def steps_that_take_a_seed_away(self):
+        X, Y, ON, case = seed_cases.X, seed_cases.Y, seed_cases.ON, seed_cases.case
+        kept, live = "user/save_slots/seeds/A", "mods/rando-seed"
+        off = "rando_seed=5\nrando_chests=0\n"
+
+        def played(tool, *answers):
+            return lambda: play.prepare(self.game, self.ask(*answers), self.tool(tool))
+        return (
+            ("another seed", case("u", progress=False, options=ON % 9, settings={"A": ON % 5}, kept={"A": (5, "FIVE", X, "")}), kept, played("other", "no")),
+            ("Chests off", case("u", progress=False, options=off, settings={"A": ON % 5}, kept={"A": (5, "FIVE", X, "")}), kept, played("none", "no")),
+            ("Chests off, chosen", case("u", options=off, settings={"A": ON % 5}, kept={"A": (5, "FIVE", X, "")}), kept, played("none", "new", "no")),
+            ("the tool", case("u", live=(5, "FIVE", Y, ""), settings={"A": ON % 5}, kept={"A": (5, "KEPT", X, "")}), live, played("again", "no")),
+            ("own", case("u", live=(5, "FIVE", Y, ""), settings={"A": ON % 9}, kept={"A": (9, "KEPT", X, "")}), live, played("nothing", "own", "no")),
+            ("a change of save", case("u", live=(5, "FIVE", Y, ""), settings={"A": ON % 5, "B": ON % 7},
+                                      kept={"A": (5, "KEPT", X, ""), "B": (7, "SEVEN", X, "")}), live, lambda: menu.switch(self.game, "B")),
+            ("a new save taken away", case("u", live=(9, "NINE", Y, ""), settings={"New": ON % 5}, kept={"New": (5, "FIVE", X, "")}),
+             "user/save_slots/seeds/New", lambda: menu.drop_new(self.game, "New")))
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can read all")
+    def test_a_seed_that_cannot_be_read_is_never_taken_away_by_any_step(self):
+        for name in ("rando_manifest.txt", "rando_stamp.txt"):
+            for what, case, at, act in self.steps_that_take_a_seed_away():
+                with self.subTest(name=name, what=what):
+                    self.make(case)
+                    path = self.dir / at / name
+                    path.chmod(0)
+                    try:
+                        went = act()
+                    except (OSError, menu.SaveError):
+                        went = False
+                    self.assertFalse(went)
+                    for there in self.dir.rglob(name):   # (wherever it is now)
+                        there.chmod(0o644)
+                    self.assertEqual("FIVE", self.body(at))
+                    self.assertIn("FIVE", self.whole())
+                    self.assertFalse(os.path.lexists(play.switching(self.game)))
+                    # (once it can be read, the same step goes on, and the seed is safe)
+                    if what == "another seed":
+                        self.assertTrue(play.prepare(self.game, self.ask(), self.tool("other")))
+                    elif what == "the tool":
+                        self.assertTrue(play.prepare(self.game, self.ask("yes", "yes"), self.tool("again")))
+                    elif what in ("a change of save", "a new save taken away"):
+                        act()
+                    self.assertIn("FIVE", self.whole())
+
+    def test_a_seed_that_is_damaged_but_can_be_read_stops_no_step(self):
+        for wrong in ("no list", "no stamp", "no b"):
+            for what, case, at, act in self.steps_that_take_a_seed_away():
+                if what in ("the tool", "own"):   # (those ask, or put back, by what is wrong: seed_cases.py)
+                    continue
+                with self.subTest(wrong=wrong, what=what):
+                    self.make(case)
+                    self.seed(at, (5, "HALF", seed_cases.X, wrong))
+                    act()   # (no error)
+                    self.assertFalse(os.path.lexists(play.switching(self.game)))
+        self.make(seed_cases.CASES[0])
+        for path in ("nowhere", "user/save_slots/save_rando.txt"):   # (nor one that isn't there, or a file in its place)
+            self.assertIsNone(play.protect(self.game, str(self.dir / path), "why"))
 
     def test_a_kept_seed_is_set_aside_with_its_own_settings(self):
         self.make(next(c for c in seed_cases.CASES if c["name"].startswith("keep: an empty save's")))
