@@ -141,7 +141,7 @@ static void text_key(const HosSdlEvent *e) {
 
 /* ---- the window ---- */
 static volatile int renderer;   /* the renderer presents into the window */
-static HANDLE renderer_up;   /* (set once rx_start has returned, ready or not: hos_renderer_wait) */
+static HANDLE renderer_up;   /* (set once rx_start has started it: hos_renderer_wait) */
 static int fullscreen;
 static MkwVkMonitor window_monitors[HOS_MONITOR_MAX];
 static uint32_t window_monitor_tokens[HOS_MONITOR_MAX];
@@ -199,10 +199,22 @@ static void set_fullscreen(int on) {
     hos_log("display: %s", fullscreen ? "fullscreen (F11 for a window)" : "windowed");
 }
 
+/* why the game can't start, in a window where SDL can show one (the main thread only; printed too). A test's run
+   (HOS_WINDOW_NOACTIVATE, as on Windows) has nobody to read it */
+static void say_cannot_start(const char *text) {
+    if (!env_on("HOS_WINDOW_NOACTIVATE")) MessageBoxA(NULL, text, "Willow Woods", MB_OK | MB_ICONERROR);
+}
+
+static volatile int renderer_failed;   /* (set on the renderer's thread; the main one ends the game: hos_display_loop) */
+
 static DWORD WINAPI renderer_main(void *p) {
     (void)p;
     const int ok = rx_start(&vk_window);
-    if (!ok) hos_log("display: the renderer did not start: the window stays black");
+    if (!ok) {   /* (renderer_up stays unset: the game's work for the GPU waits until the game ends, as on Windows) */
+        hos_log("display: the renderer did not start: the game ends");
+        __atomic_store_n(&renderer_failed, 1, __ATOMIC_RELEASE);
+        return 0;
+    }
     renderer = ok;
     if (ok) {   /* (a size change while it started) */
         int w = 0, h = 0;
@@ -211,6 +223,19 @@ static DWORD WINAPI renderer_main(void *p) {
     }
     SetEvent(renderer_up);
     return 0;
+}
+
+/* host/display.c's: behind a black window the game played on, and nothing on the screen said what was wrong. Here, as SDL's
+   windows belong to the main thread */
+static void renderer_failed_end(void) {
+    hos_log_flush();
+    say_cannot_start("The game could not start its renderer, so it cannot show a picture and ends here.\n\n"
+                     "It needs a graphics card with Vulkan 1.3 and a current driver: update your system (its Mesa or NVIDIA "
+                     "driver) and start the game again. If bin/hookshot_vk.so is missing from the game folder, install the "
+                     "game again.\n\nThe log in the game folder's logs folder says what was found.");
+    void hos_crash_clean_end(void);   /* (said already: no unclean-end record, and no second window after it) */
+    hos_crash_clean_end();
+    ExitProcess(1);
 }
 
 /* (hookshot) host/display.c's: the game's first work for the GPU waits for the renderer (nvn_native.c), so nothing it submits while
@@ -270,6 +295,8 @@ int hos_display_init(void) {
     if (!hos_sdl_load()) {
         hos_log("display: no SDL: no window");
         fprintf(stderr, "display: no SDL: no window\n");
+        say_cannot_start("The game can't open a window, because it can't load SDL. Install the game again.\n\n"
+                         "The log in the game folder's logs folder says what was found.");   /* (printed: no SDL to show it) */
         return -1;
     }
     const char *env_class = getenv("HOS_WM_CLASS");
@@ -293,6 +320,8 @@ int hos_display_init(void) {
     if (!hos_sdl_init(HOS_SDL_VIDEO | HOS_SDL_EVENTS)) {
         hos_log("display: SDL_Init: %s: no window", hos_sdl_error());
         fprintf(stderr, "display: SDL_Init: %s: no window\n", hos_sdl_error());
+        say_cannot_start("The game can't use this screen. Start it from your desktop, and update your system and its "
+                         "graphics driver.\n\nThe log in the game folder's logs folder says what was found.");
         return -1;
     }
     int w, h;
@@ -333,6 +362,8 @@ void hos_display_loop(void) {
         hos_log("display: SDL_CreateWindow: %s: no window", hos_sdl_error());
         fprintf(stderr, "display: SDL_CreateWindow: %s: no window\n", hos_sdl_error());
         hos_log_flush();
+        say_cannot_start("The game can't open its window. Update your system and its graphics driver, and start it again."
+                         "\n\nThe log in the game folder's logs folder says what was found.");
         void hos_crash_clean_end(void);
         hos_crash_clean_end();
         ExitProcess(1);
@@ -363,6 +394,7 @@ void hos_display_loop(void) {
     hos_sdl_text_input(window, 0);   /* (SDL2 starts with it on: off until a text field of the menu has the keyboard) */
     for (;;) {
         hos_sdl_pads_pump();
+        if (__atomic_load_n(&renderer_failed, __ATOMIC_ACQUIRE)) renderer_failed_end();
         if (GetTickCount() - refresh_asked >= 1000) {   /* (the window may have moved to another display) */
             refresh_asked = GetTickCount();
             fullscreen=hos_sdl_is_fullscreen(window); hos_posix_window[3]=fullscreen;
