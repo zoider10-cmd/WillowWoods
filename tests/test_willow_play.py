@@ -300,6 +300,16 @@ class WillowPlay(unittest.TestCase):
         self.assertNotIn("--no-markup", command)
         self.assertEqual(["--", "-hard mode", "-hard mode & <more>", "b", "B"], command[command.index("--"):], "names that look like options")
 
+    def test_kdialog_takes_names_that_look_like_options(self):
+        ran = []
+
+        def run(command, **how):
+            ran.append(command)
+            return SimpleNamespace(stdout="2\n", returncode=0)
+        self.assertEqual("2", self.wp.choose("T", "-which?", [("1", "Owl"), ("2", "-hard mode")], lambda name: name == "kdialog", run))
+        command = ran[0]
+        self.assertEqual(["--menu", "-which?", "--", "1", "Owl", "2", "-hard mode"], command[command.index("--menu"):])
+
     def test_an_answer_is_what_the_dialog_prints(self):
         choices = [("own", "Own"), ("new", "New")]
         for has in ("kdialog", "zenity"):

@@ -357,7 +357,9 @@ class ChecksFirst(Case):
                 for chosen in (first / "user" / "deep", first / "new", first / "user"):
                     self.assertEqual(beside, w.target(str(chosen)), chosen)
                     self.assertIn("inside another game", w.folder_problem(str(chosen)) or "", chosen)
-                if name == "unfinished":   # (its own folder: to go on with)
+                if name == "unfinished":   # (its own folder, or the one it was offered in: to go on with)
+                    (games / "other.txt").write_text("x")
+                    self.assertEqual(str(first), w.target(str(games)))
                     self.assertEqual(str(first), w.target(str(first)))
                     self.assertIsNone(w.folder_problem(str(first)))
                 else:

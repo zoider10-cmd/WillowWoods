@@ -5,6 +5,7 @@ import importlib
 import os
 import random
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -240,7 +241,69 @@ class Saves(unittest.TestCase):
         self.assertTrue(os.path.isfile(play.switching(self.game)), "not all is back: it stays locked")
         self.assertIn("github.com/zoider10-cmd/WillowWoods/issues", str(stopped.exception))
 
-    def test_an_undo_that_fails_stops_everything_after(self):
+    def contents(self):
+        """every file's contents, wherever it is (the stage too), without the list, the settings and the marker"""
+        found = []
+        for p in self.dir.rglob("*"):
+            if p.is_file() and not p.is_symlink() and p.name not in ("save_rando.txt", "hookshot_options.ini", "willow_switching.txt"):
+                found.append(p.read_bytes())
+        return found
+
+    def test_one_move_back_that_fails_never_costs_the_only_copy_of_a_file(self):
+        self.put("user/save_slots/save_rando/Owl.collected.txt", "owl's only record")
+        self.put("user/save_slots/save_rando/Save 3.collected.txt", "an old record of three's")
+        self.put("rando/collected.txt", "three's only record")
+        had, real, tried = self.contents(), os.rename, 0
+        for fail in range(1, 12):
+            copy = self.dir.parent / ("%s-before-%d" % (self.dir.name, fail))
+            shutil.copytree(self.dir, copy, symlinks=True)
+            undoing, count = [False], [0]
+
+            def seed_in(game, name):
+                undoing[0] = True
+                raise OSError(5, "Input/output error")
+
+            def rename(*args):
+                if undoing[0]:
+                    count[0] += 1
+                    if count[0] == fail:
+                        raise OSError(28, "No space left on device")
+                return real(*args)
+            try:
+                with mock.patch.object(play, "seed_in", seed_in), mock.patch.object(os, "rename", rename), \
+                        self.assertRaises((OSError, menu.SaveError)):
+                    menu.switch(self.game, "Owl")
+                now = self.contents()
+                for data in had:
+                    self.assertIn(data, now, "lost when move %d back failed" % fail)
+                if count[0] >= fail:
+                    tried += 1
+                    self.assertTrue(os.path.isfile(play.switching(self.game)), "not all is back: it stays locked")
+            finally:
+                shutil.rmtree(self.dir)
+                real(copy, self.dir)
+        self.assertGreater(tried, 4)
+
+    def test_on_a_full_drive_the_seeds_copy_goes_before_the_settings_need_its_room(self):
+        before, real = self.tree(), play.write_lines
+
+        def opened(path, mode="r", *rest, **more):   # (room only once the chosen seed's copy is gone)
+            if set(mode) & set("wxa") and os.path.isdir(play.seed_mod(self.game)):
+                raise OSError(28, "No space left on device")
+            return open(path, mode, *rest, **more)
+
+        def write_lines(path, lines):
+            if path == menu.list_file(self.game):
+                raise OSError(28, "No space left on device")
+            return real(path, lines)
+        with mock.patch.object(menu, "open", opened, create=True), mock.patch.object(play, "write_lines", write_lines), \
+                self.assertRaises(OSError) as stopped:
+            menu.switch(self.game, "Owl")
+        self.assertNotIsInstance(stopped.exception, menu.SaveError)
+        self.assertEqual(before, {k: v for k, v in self.tree().items() if "willow_stage" not in k})
+        self.assertFalse(os.path.lexists(play.switching(self.game)))
+
+    def test_undoes_that_all_fail_stop_everything_after(self):
         real, n = os.rename, [0]
 
         def rename(*args):
