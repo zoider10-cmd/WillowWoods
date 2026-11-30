@@ -77,7 +77,7 @@ cp -a third_party/stb "$T/third_party/"
 mkdir -p "$T/third_party/zbic" "$T/third_party/a64-kit"
 # (zbic's single-file zstd too: the player's Vulkan back end builds zstd.c and includes zstd.h; v2.2.0-rc.1
 # carried only zbic.so, and every Linux build with DLSS stopped at FileNotFoundError: zstd.h)
-cp -a third_party/zbic/zbic.so third_party/zbic/zstd.c third_party/zbic/zstd.h third_party/zbic/zstd_errors.h \
+cp -a third_party/zbic/zbic.so third_party/zbic/zbic_api.c third_party/zbic/zstd.c third_party/zbic/zstd.h third_party/zbic/zstd_errors.h \
       third_party/zbic/LICENSE third_party/zbic/PROVENANCE.md "$T/third_party/zbic/"
 cp -a third_party/a64-kit/* "$T/third_party/a64-kit/"
 rm -f "$T/third_party/a64-kit/tools/lld-link.exe"

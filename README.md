@@ -59,8 +59,9 @@ Join the **[Willow Woods Discord](https://discord.gg/NvrtcfgACm)** for help (#in
 ## Credits
 
 Willow Woods is built on [Mako](https://github.com/Shakoquo/Mako) by sharkiix, itself a fork of Hookshot, the static
-recompilation of Ocarina of Time; engine fixes come from Longshot, ProjectReLink, HeyListen, Triforce and Reborn. The
-randomizer's Tracker directions come from Ocarina-Atlas (MIT). License: GPL-3.0 (see LICENSE).
+recompilation of Ocarina of Time; engine fixes come from Longshot, ProjectReLink, HeyListen, Triforce and Reborn.
+Contains code from HeyListen by Sacrappy (https://github.com/Sacrappy/HeyListen), licensed under the GNU GPL version 3 or
+later. The randomizer's Tracker directions come from Ocarina-Atlas (MIT). License: GPL-3.0 (see LICENSE).
 
 ---
 
