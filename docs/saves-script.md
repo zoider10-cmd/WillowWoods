@@ -25,7 +25,7 @@ Only the folder they are in differs.
 
 | | Where |
 |---|---|
-| Linux and Steam Deck | `~/.local/share/hookshot/save/<user id>/` (`$XDG_DATA_HOME/hookshot` when it is set). Every build uses it, so a rebuilt game folder keeps its saves |
+| Linux and Steam Deck | Willow Woods: `<game folder>/user/save/<user id>/`. This script looks only where Hookshot's own builds keep theirs, so **it doesn't find Willow Woods' saves**: `~/.local/share/hookshot/save/<user id>/` (`$XDG_DATA_HOME/hookshot` when it is set) |
 | Windows | `<game folder>\user\save\<user id>\`. The builder's game folder is `%USERPROFILE%\Games\Hookshot` unless you chose another; each game folder has its own saves |
 
 `<user id>` is `5a3c9e1f0b7d24680000000000000001`, the same in every Hookshot and Hookshot build. Started with

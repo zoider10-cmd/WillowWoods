@@ -94,7 +94,7 @@ The emulator's save is backed up before it's replaced. The launcher doesn't expo
   each one first; read the launcher's notice to see which save it kept.
 - **Launcher v1.0.0-rc.3 on Windows:** each build keeps its own saves. On the destination build's **Saves** page, choose
   **From another version…**. A new build can take the default build's saves through **Move my saves** in the wizard.
-- **Linux and Steam Deck:** saves are shared in both versions.
+- **Linux and Steam Deck (Willow Woods):** each game folder keeps its own saves.
 
 ## Where Hookshot keeps them
 
@@ -103,7 +103,7 @@ The emulator's save is backed up before it's replaced. The launcher doesn't expo
 | Windows, pictured nightly Launcher, installed | `%APPDATA%\Hookshot\save\` (normally `%USERPROFILE%\AppData\Roaming\Hookshot\save\`) | `%LOCALAPPDATA%\Hookshot\oot-save-backups` |
 | Windows, pictured nightly Launcher, portable | `HookshotLauncher-data\user\save\` beside the launcher | `HookshotLauncher-data\save-backups\` beside the launcher |
 | Windows, Launcher v1.0.0-rc.3 or game started directly without `--user` | `<game folder>\user\save\` (the game folder is `%USERPROFILE%\Games\Hookshot` unless you chose another) | `%LOCALAPPDATA%\Hookshot\oot-save-backups`; a portable launcher's backups are in `HookshotLauncher-data\save-backups\` beside it |
-| Linux and Steam Deck | `~/.local/share/hookshot/save/` | `~/.local/share/hookshot/save-backup/` (a launcher from before [HookshotLauncher#80](https://git.magicbean.dev/MagicBeanDev/HookshotLauncher/pulls/80), and `scripts/hookshot_saves.py`: `~/.local/share/oot-save-backups`) |
+| Linux and Steam Deck (Willow Woods) | `<game folder>/user/save/`; the randomizer's: `<game folder>/user/save_rando/` | None of its own. Hookshot's launcher, for its builds: `~/.local/share/hookshot/save-backup/` (a launcher from before [HookshotLauncher#80](https://git.magicbean.dev/MagicBeanDev/HookshotLauncher/pulls/80), and `scripts/hookshot_saves.py`: `~/.local/share/oot-save-backups`) |
 
 On Windows with the installed nightly Launcher, paste `%APPDATA%\Hookshot\save\` into File Explorer's address bar
 and press **Enter**. `%APPDATA%` is your **Roaming** folder; `%LOCALAPPDATA%` is **Local**, where the launcher keeps backups.

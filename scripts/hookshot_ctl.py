@@ -1350,6 +1350,8 @@ def start_session(game_dir, *, run=None, root=None, exe=None, image=None, romfs=
         copy_save(save, data, slot, user=user)
     elif repo_save:
         copy_repo_save(repo_save, data, user=user, repo=repo)
+    if data and not user and not WINDOWS:   # (told by --user: the game keeps its saves in its own folder, whatever XDG_DATA_HOME says)
+        user = os.path.join(data, "hookshot")
     if user:
         Path(user).mkdir(parents=True, exist_ok=True)
     if data:

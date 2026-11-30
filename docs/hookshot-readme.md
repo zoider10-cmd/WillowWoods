@@ -162,12 +162,11 @@ folder, compiling only what changed. Your saves and settings are kept. What chan
 <details>
 <summary>What an update keeps and replaces, and updating from the command line</summary>
 
-To be safe, copy your saves somewhere first: the `user` folder in the game folder on Windows, or
-`~/.local/share/hookshot` on Linux.
+To be safe, copy your saves somewhere first: the `user` folder in the game folder.
 
 | Kept | Replaced |
 |---|---|
-| Your saves (`user`, or `~/.local/share/hookshot` on Linux) | The game in `bin` and its files |
+| Your saves (`user`) | The game in `bin` and its files |
 | `hookshot_options.ini`, the in-game menu's choices and your controls | `image.bin` and the shader list |
 | `hookshot_env.txt` | `language.txt`, written again with the game's language |
 | `mods` | |
@@ -187,10 +186,10 @@ with `--update <game folder>`.
 - The builder keeps its build files (about 4 GB) so that updates are quick. None of them are needed to play: on
   Windows, **Free up space** on the "Your game is ready" page deletes them, and the build files folder can be moved
   before a build (**Change**, **Default**).
-- Saves: the `user` folder in the game folder on Windows, `~/.local/share/hookshot` on Linux (a `user` folder from an
-  earlier Linux build is moved there once). `--user <folder>` puts them somewhere else ([command line
+- Saves: the `user` folder in the game folder, on Linux too. `--user <folder>` puts them somewhere else ([command line
   arguments](#running-the-game-from-the-command-line)).
-- To uninstall, delete the game folder, the builder's folder and the shortcuts.
+- To uninstall: **your saves are in the game folder, so copy its `user` folder somewhere else first.** Then delete the game
+  folder, the builder's folder and the shortcuts.
 
 ### If something goes wrong
 
@@ -401,7 +400,7 @@ use them.
 |---|---|
 | `image.bin` | The game image to run. Without it the game uses the `image.bin`, `romfs` and `user` in its folder |
 | `--romfs <folder>` | The extracted RomFS folder |
-| `--user <folder>` | Where the game keeps per-user data: saves, caches, temp files and `mouse_sens.txt`. Default: `user` in the game folder on Windows, `~/.local/share/hookshot` on Linux; with an explicit image path, `user` in the current folder |
+| `--user <folder>` | Where the game keeps per-user data: saves, caches, temp files and `mouse_sens.txt`. Default: `user` in the game folder; with an explicit image path, `user` in the current folder |
 | `--trace` | Log every Horizon OS call (the same as `HOS_TRACE=1`) |
 | `--prepare-shaders` | Prepare the shaders and exit without starting the game (the build's last step) |
 
