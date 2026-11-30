@@ -178,12 +178,37 @@ class UpdateMark(unittest.TestCase):
         self.assertEqual((self.root / "elsewhere").read_bytes(), b"the player's")
         self.assertTrue(self.mark.is_symlink())
 
-    def test_only_an_update_makes_one(self):
-        for update, linux in ((False, True), (True, True)):
-            with self.subTest(update=update, linux=linux):
+    def test_a_rebuild_over_a_game_makes_one_and_a_first_build_does_not(self):
+        for there in (True, False):
+            with self.subTest(a_game_is_there=there):
+                if not there:
+                    for path in [p for p in self.out.rglob("*") if p.is_file()]:
+                        path.unlink()
                 seen = []
-                self.update(update, linux, ship_state_list=lambda out, seen=seen: seen.append(os.path.lexists(self.mark)))
-                self.assertEqual(seen, [update])
+                self.update(False, ship_state_list=lambda out, seen=seen: seen.append(os.path.lexists(self.mark)))
+                self.assertEqual(([there], False), (seen, os.path.lexists(self.mark)))
+
+    def test_a_build_that_changes_no_game_file_makes_none(self):
+        self.update()
+        for before in (False, True):   # (one cut short after its last swap: this one finishes it)
+            with self.subTest(mark_before=before):
+                if before:
+                    self.mark.write_text(make_game.UPDATE_MARK_TEXT, encoding="utf-8")
+                seen = []
+                self.update(ship_state_list=lambda out, seen=seen: seen.append(os.path.lexists(self.mark)))
+                self.assertEqual(([before], False), (seen, os.path.lexists(self.mark)))
+
+    def test_a_new_file_that_is_gone_before_the_first_swap_changes_nothing(self):
+        for gone in ("hookshot", "hookshot_vk.so"):
+            with self.subTest(gone=gone):
+                real = make_game.mark_update
+
+                def lose(out, staged, gone=gone):
+                    next(Path(dst + ".new") for _, dst in staged if dst.endswith("/" + gone)).unlink()
+                    return real(out, staged)
+                with self.assertRaises(SystemExit):
+                    self.update(mark_update=lose)
+                self.assertEqual(([b"old"] * 3, False), (self.contents(), os.path.lexists(self.mark)))
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "an update on Linux: its folders' fsync, flock and /proc")
@@ -234,7 +259,7 @@ class HardCases(UpdateMark):
                     return replace(src, dst, *rest, **more)
                 with mock.patch.object(make_game.os, "replace", note):
                     self.update()
-                self.assertEqual(["hookshot", "bin/hookshot"] if flat else ["bin/hookshot", "bin/hookshot_vk.so"], order[:2])
+                self.assertEqual(["hookshot", "bin/hookshot"] if flat else ["bin/hookshot", "hookshot"], order[:2])
                 self.assertEqual({"bin/hookshot", "bin/hookshot_vk.so", "image.bin", "hookshot"}, set(order))
                 self.assertEqual(len(order), len(set(order)))
                 for n in ("bin/hookshot", "bin/hookshot_vk.so"):
@@ -385,6 +410,45 @@ class HardCases(UpdateMark):
         self.update(ship_state_list=lambda out: seen.append(free()), unmark_update=last)
         self.assertEqual(([False, False], True), (seen, free()))
 
+    def test_a_game_opened_while_the_files_are_copied_stops_it_before_the_first_swap(self):
+        import fcntl
+        real, fds = make_game.mark_update, []
+
+        def play_opens(out, staged):   # (a folder never played in: it had no user/ for the first look)
+            made = real(out, staged)
+            (self.out / "user").mkdir(exist_ok=True)
+            fds.append(os.open(self.out / "user" / "willow_play.lock", os.O_RDWR | os.O_CREAT, 0o644))
+            fcntl.flock(fds[-1], fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return made
+        for what, patches in (("Play", dict(mark_update=play_opens)), ("the program", {})):
+            for before in (False, True):
+                with self.subTest(what=what, mark_before=before):
+                    shutil.rmtree(self.out / "user", ignore_errors=True)
+                    self.mark.unlink(missing_ok=True)
+                    if before:
+                        self.mark.write_text(make_game.UPDATE_MARK_TEXT, encoding="utf-8")
+                    seen = [0]
+
+                    def look(folders, seen=seen):
+                        seen[0] += 1
+                        return [4242] if what == "the program" and seen[0] == 2 else []
+                    with mock.patch.object(make_game, "running_games", look), self.assertRaises(SystemExit):
+                        self.update(**patches)
+                    self.assertEqual(([b"old"] * 3, before), (self.contents(), os.path.lexists(self.mark)))
+                    while fds:
+                        os.close(fds.pop())
+        self.mark.unlink()
+        self.update()
+        self.assertEqual([b"new"] * 3, self.contents())
+
+    def test_a_game_in_the_other_layout_is_seen_too(self):
+        asked = []
+        with mock.patch.object(make_game, "running_games", lambda folders: asked.append(set(folders)) or []):
+            self.update()
+        self.assertGreater(len(asked), 1)
+        for folders in asked:
+            self.assertEqual({str(self.out), str(self.out / "bin")}, folders)
+
     def test_a_game_or_menu_that_is_open_stops_an_update_before_anything_changes(self):
         import fcntl
         (self.out / "user").mkdir()
@@ -442,11 +506,17 @@ class Windows(UpdateMark):
     def update(self, update=True, linux=False, **more):
         super().update(update, linux, **more)
 
-    def test_only_an_update_makes_one(self):
-        for update in (False, True):
-            seen = []
-            self.update(update, ship_state_list=lambda out, seen=seen: seen.append(os.path.lexists(self.mark)))
-            self.assertEqual(seen, [update])
+    def test_a_read_only_file_stops_before_anything_is_swapped(self):
+        # (Windows doesn't replace one: the update would stop there every time, after the program)
+        (self.out / "image.bin").chmod(0o444)
+        real = os.access
+
+        def access(path, mode, **k):   # (also where the test runs as root)
+            return real(path, mode, **k) and not (mode == os.W_OK and not os.stat(path).st_mode & stat.S_IWUSR)
+        with mock.patch.object(make_game.os, "access", access), self.assertRaises(SystemExit):
+            self.update()
+        self.assertEqual(([b"old"] * 3, False), (self.contents(), os.path.lexists(self.mark)))
+        self.assertEqual(0o444, stat.S_IMODE((self.out / "image.bin").stat().st_mode), "and it is never unlocked")
 
     def test_folders_are_never_opened_to_sync_and_files_can_be_written(self):
         real, opened = os.open, []
