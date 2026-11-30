@@ -3325,7 +3325,10 @@ def main(a=None):
             staged.append((src, os.path.join(game_dir, n)))
     staged.append((os.path.join(work, "sa", "image", "image.bin"), os.path.join(out, "image.bin")))
     if launcher:
-        staged.append((launcher, os.path.join(out, BESIDE[0])))
+        # (the first file swapped is always the program there was, which looks for UPDATE_MARK from then on (host/update_mark.h).
+        # In a folder from before bin\, that is the one at its top, which the launcher replaces: first then, else last)
+        first = not os.path.isfile(os.path.join(game_dir, BESIDE[0]))
+        staged.insert(0 if first else len(staged), (launcher, os.path.join(out, BESIDE[0])))
     staged += staged_randomizer(out)
     # (a file the last finish put in the folder, still as it was and with the same bytes as the new one, is not copied again:
     # an update with nothing changed links the same 460 MB exe again, and its copy and swap were 4-8 s of the finish on the
