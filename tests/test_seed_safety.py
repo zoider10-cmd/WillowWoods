@@ -612,6 +612,58 @@ class Linux(Base):
                         act()
                     self.assertIn("FIVE", self.whole())
 
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can read all")
+    def test_a_seed_that_can_be_read_again_a_moment_later_is_never_taken_for_a_damaged_one(self):
+        # (another program lets go of the file between the two looks)
+        real = play.seed_whole
+        for name in ("rando_manifest.txt", "rando_stamp.txt"):
+            for what, case, at, act in self.steps_that_take_a_seed_away():
+                with self.subTest(name=name, what=what):
+                    self.make(case)
+                    top, seen = str(self.dir / at), []
+
+                    def held(files):
+                        if sys._getframe(1).f_code.co_name != "protect" or str(files) != top or seen:
+                            return real(files)
+                        seen.append(1)   # (that one look only)
+                        os.chmod(os.path.join(files, name), 0)
+                        try:
+                            return real(files)
+                        finally:
+                            os.chmod(os.path.join(files, name), 0o644)
+                    with mock.patch.object(play, "seed_whole", held):
+                        try:
+                            act()
+                        except (OSError, menu.SaveError):
+                            pass
+                    self.assertTrue(seen, "it was never looked at")
+                    self.assertIn("FIVE", self.whole())
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can open all")
+    def test_a_seed_whose_folder_cannot_be_opened_is_never_taken_for_an_empty_one(self):
+        what, case, at, act = next(s for s in self.steps_that_take_a_seed_away() if s[0] == "the tool")
+        self.make(case)
+        ran = []
+
+        def tool(game, script, *rest):
+            ran.append(script)
+            return "it can't list the folder"   # (as the real one would end)
+        top = self.dir / at
+        top.chmod(0)
+        try:
+            started = play.prepare(self.game, self.ask("no"), tool)
+        finally:
+            if top.exists():
+                top.chmod(0o755)
+        self.assertEqual((False, [], ["The seed could not be kept"]), (started, ran, [title for title, _ in self.asked]))
+        self.assertEqual("FIVE", self.body(at))
+        menu.switch(self.game, "B")
+        self.assertIn("FIVE", self.whole())
+        # (one that isn't there, or holds nothing, is still nothing to protect)
+        (self.dir / "empty/romfs").mkdir(parents=True)
+        for path in ("nowhere", "empty", "hookshot_options.ini"):
+            self.assertIsNone(play.protect(self.game, str(self.dir / path), "why", half=True))
+
     def test_a_seed_that_is_damaged_but_can_be_read_stops_no_step(self):
         for wrong in ("no list", "no stamp", "no b"):
             for what, case, at, act in self.steps_that_take_a_seed_away():
