@@ -240,6 +240,66 @@ class WillowPlay(unittest.TestCase):
         shutil.rmtree(self.game / "mods/rando-seed")
         self.assertTrue(self.wp.prepare(str(self.game), self.ask("yes"), self.tool("no memory")))
 
+    def test_an_unfinished_seed_is_never_kept_or_played_though_the_tool_says_all_is_well(self):
+        self.another_seed()
+        kept = self.read("user/save_slots/seeds/Save 3.txt")
+        (self.game / "mods/rando-seed/rando_stamp.txt").unlink()
+        told = []
+        with mock.patch.object(self.wp, "tell", told.append):
+            self.assertFalse(self.prepare(self.ask("new", "yes"), lambda *a: None))
+        self.assertIn("not finished", told[0])
+        self.wp.seed_keep(str(self.game), "Save 3")
+        self.assertEqual(kept, self.read("user/save_slots/seeds/Save 3.txt"))
+
+    def test_a_kept_seed_never_has_anothers_settings_wherever_keeping_it_stops(self):
+        import shutil
+
+        class Killed(Exception):
+            pass
+        names, root = ("rename", "replace", "remove"), self.game / "user/save_slots/seeds"
+        real = {n: getattr(os, n) for n in names}
+        for error in (Killed(), OSError(28, "No space left on device")):
+            for fail in range(1, 30):
+                shutil.rmtree(root, ignore_errors=True)
+                for number in ("5", "9"):   # (5 is kept; 9 is the seed there is when it is kept in its place)
+                    self.put("hookshot_options.ini", "rando_on=1\nrando_seed=%s\nrando_chests=3\n" % number)
+                    for name, text in (("romfs/a.bin", "seed " + number), ("rando_stamp.txt", "finished"),
+                                       ("checks.txt", "a%s|Nut|Chest\n" % number)):
+                        self.put("mods/rando-seed/" + name, text)
+                    if number == "5":
+                        self.wp.seed_keep(str(self.game), "Save 3")
+                count = [0]
+
+                def step(name):
+                    def run(*args, **kwargs):
+                        count[0] += 1
+                        if count[0] == fail or (count[0] > fail and isinstance(error, Killed)):   # (a kill: nothing after it)
+                            raise error
+                        return real[name](*args, **kwargs)
+                    return run
+                with mock.patch.multiple(os, **{n: step(n) for n in names}), self.subTest(fail=fail, error=repr(error)):
+                    try:
+                        self.wp.seed_keep(str(self.game), "Save 3")
+                    except (OSError, Killed):
+                        pass
+                text, files = root / "Save 3.txt", root / "Save 3" / "romfs" / "a.bin"
+                with self.subTest(after=fail, error=repr(error)):
+                    if text.is_file():
+                        number = "9" if "rando_seed=9" in text.read_text() else "5"
+                        there = files if files.is_file() else root / "Save 3.old" / "romfs" / "a.bin"
+                        self.assertEqual("seed " + number, there.read_text())
+                    if not isinstance(error, Killed):
+                        self.assertTrue(text.is_file() and files.is_file(), "an error, not a kill: a whole seed is kept")
+                    # (the next Play goes on with the seed there is, or asks; it never mixes the two)
+                    self.asked.clear()
+                    self.assertTrue(self.prepare(self.ask("new"), lambda *a: None))
+                    self.assertIn("rando_seed=9", self.read("hookshot_options.ini"))
+                    self.assertEqual("seed 9", self.read("mods/rando-seed/romfs/a.bin"))
+                    self.assertEqual(["seed 9", True], [files.read_text(), "rando_seed=9" in text.read_text()])
+                if count[0] < fail:
+                    break
+            self.assertGreater(fail, 3)
+
     def test_a_seed_that_failed_is_never_kept(self):
         for answer, started in (("yes", True), ("no", False), (None, False)):
             with self.subTest(answer=answer):
