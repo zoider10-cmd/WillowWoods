@@ -229,12 +229,14 @@ class WillowPlay(unittest.TestCase):
         self.assertEqual([], self.asked)
 
     def test_a_seed_that_is_not_finished_is_never_played(self):
+        import shutil
         # (played on, the next Play would make it again, with its items elsewhere, under the save)
         for stamped in (True, False):
             with self.subTest(stamped=stamped):
                 self.asked.clear()
                 told = []
-                self.put("mods/rando-seed/rando_stamp.txt", "finished")
+                shutil.rmtree(self.game / "user/save_slots/seeds", ignore_errors=True)   # (no copy of it: the first one kept it)
+                self.put("mods/rando-seed/rando_stamp.txt", "placement 50 seed 5 chests 3\n")   # (its settings' own: else it is asked about)
                 if not stamped:
                     (self.game / "mods/rando-seed/rando_stamp.txt").unlink()
                 with mock.patch.object(self.wp, "tell", told.append):
@@ -245,7 +247,6 @@ class WillowPlay(unittest.TestCase):
                     self.assertIn("no memory", told[0])
                     self.assertIn("not finished", told[0])
         # (no seed at all: the game's own items, once both questions are answered)
-        import shutil
         shutil.rmtree(self.game / "mods/rando-seed")
         self.assertTrue(self.wp.prepare(str(self.game), self.ask("yes", "yes"), self.tool("no memory")))
 

@@ -425,6 +425,13 @@ def seed_state(game, name):
     return "damaged"
 
 
+def seed_changes_unasked(game):
+    """whether the seed there is, is whole but not the settings' own: made again, its items move. It can be what the save was
+    played on ("Start the game anyway", once the tool had failed)"""
+    lines = seed_lines(game)
+    return bool(seed_whole(live_find(game))) and not (seed_ok(live_find(game), lines) and chests_on(lines))
+
+
 def seed_bad(game):
     """whether the seed there is, isn't whole: a file is missing or empty, or its tool didn't finish it. False with none"""
     return os.path.isdir(live_find(game)) and not seed_whole(live_find(game))
@@ -452,10 +459,12 @@ def stamp_settings(stamp):
 
 
 def seed_ok(files, lines):
-    """whether a seed is whole, and is the one of these settings. An older launcher's copies could stop part way, or have another
-    seed's settings"""
+    """whether a seed is whole, and is the one of these settings: its number and its Chests (with those off, there is none). An
+    older launcher's copies could stop part way, or have another seed's settings"""
+    stamp, was = seed_whole(files), values(lines)
     try:
-        return stamp_says(seed_whole(files), "seed") == int(values(lines).get("rando_seed", "0"))
+        chests = int(was.get("rando_chests", "0"))
+        return stamp_says(stamp, "seed") == int(was.get("rando_seed", "0")) and stamp_says(stamp, "chests", chests) == chests
     except ValueError:
         return False
 
@@ -651,10 +660,13 @@ def update_seed(game, name, tool, before):
     if not os.path.isfile(text):
         return problem, False
     if seed_ok(files, read_lines(text)):
-        if not bad and (items_of(files) is None or (problem is None and not items_moved(files, seed_mod(game)))):
+        listed = items_of(files) is not None
+        if bad or (listed and (problem or items_moved(files, seed_mod(game)))):
+            seed_in(game, name)
+            return problem, True
+        # (a copy with no list can't say whether its items moved: the seed there was before the tool can, and comes back)
+        if listed or not (mine and before and items_of(before) is not None and (problem or items_moved(before, seed_mod(game)))):
             return problem, False
-        seed_in(game, name)
-        return problem, True
     # (half a seed, or another's, never replaces the one there is. But the one there was before the tool can come back)
     if mine and before and (bad or problem or items_moved(before, seed_mod(game))):
         if not bad and problem is None and stamp_settings(stamp) != stamp_settings(seed_whole(seed_mod(game))):
@@ -827,6 +839,13 @@ def prepare(game, ask=choose, tool=run_tool):
                    "aside first." % name,
                    [("no", "Don't change it or start the game"), ("yes", "Make the seed again")]) != "yes":
                 return False
+        elif own and seed_changes_unasked(game) and seed_state(game, name) not in ("whole", "none"):
+            if ask("This save's seed will change",
+                   "The randomizer seed there is now wasn't made with the settings there are now, and \"%s\" has no whole copy of its own. "
+                   "Making the seed for these settings can move its items: places you already checked may hold something "
+                   "else. The seed there is now is set aside first." % name,
+                   [("no", "Don't change it or start the game"), ("yes", "Make the seed for these settings")]) != "yes":
+                return False
         safe, before = keeping(name, lambda: guard_seed(game, name, own), ask)
         if not safe:
             return False
@@ -851,9 +870,12 @@ def prepare(game, ask=choose, tool=run_tool):
             if not keeping(name, lambda: seed_keep(game, name), ask)[0]:
                 return False
         elif put_back is None:
+            if not anyway("Your items have moved", problem, ask):
+                if before and seed_whole(before):   # (what there was before: else the next Play takes the one that moved for its own)
+                    replace_tree(game, before, seed_mod(game))
+                return False
             # (kept, as it is what it is played on from now: else this is asked each time, and another save's takes its place)
-            if not anyway("Your items have moved", problem, ask) or \
-                    not keeping(name, lambda: seed_keep(game, name), ask)[0]:
+            if not keeping(name, lambda: seed_keep(game, name), ask)[0]:
                 return False
         elif not anyway("The randomizer seed could not be made", problem, ask):
             return False

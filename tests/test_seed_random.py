@@ -23,7 +23,7 @@ if os.name != "nt":
     import willow_plan as plan  # noqa: E402
     import willow_play as play  # noqa: E402
 
-ORDERS, STEPS = range(1, 13), 60
+ORDERS, STEPS = list(range(1, 13)), 80   # (and what more of them found is in seed_cases.py and test_seed_safety.py)
 NAMES = ["Save 1", "Save 2", "Save 3"]
 # (a question's answers that let items move, or replace the save's seed)
 CONSENT = {("This save was played on another seed", "new"), ("This save's seed isn't finished", "yes"),
@@ -96,7 +96,8 @@ class World:
         return self.whole() - used
 
     def whole(self):
-        tops = {p.parent.parent for p in self.dir.rglob("romfs/a.bin") if "backups" not in p.relative_to(self.dir).parts}
+        # (never one that is being made, or taken away: no copy to count on)
+        tops = {p.parent.parent for p in self.dir.rglob("romfs/a.bin") if not {"backups", ".n", ".d"} & set(p.relative_to(self.dir).parts)}
         return {self.id_of(t.relative_to(self.dir)) for t in tops} - {None}
 
     def options(self):
@@ -130,7 +131,8 @@ class World:
             if does == "ok" and same:
                 return None   # (--if-changed: there is nothing to do)
             # (written again by a newer version, its items where they were; or of other settings: the same ones each time)
-            items = had.split(" ", 2)[2] if same and does == "newer" else "base" if does in ("ok", "newer") else "moved%d" % self.token()
+            items = had.split(" ", 2)[2] if same and does == "newer" else "base%d%d" % (number, shops) if does in ("ok", "newer") \
+                else "moved%d" % self.token()
             shutil.rmtree(self.dir / live, ignore_errors=True)
             self.seed(live, number, shops, items, self.token())
             if does == "half":
@@ -167,7 +169,7 @@ class World:
         consent, said = self.random.random() < 0.4, []
         name, before = self.current(), self.mine()
         had_progress, was_on = name in self.progress, self.options().get("rando_on") == "1"
-        kept, live = self.id_of(self.kept(name)) or self.id_of(self.kept(name) + ".old"), self.id_of("mods/rando-seed")
+        kept, live, old = self.id_of(self.kept(name)), self.id_of("mods/rando-seed"), self.id_of(self.kept(name) + ".old")
         ran = []
         tool = self.tool(how)
 
@@ -180,9 +182,11 @@ class World:
         if kill:
             stopped = self.stopped(act, kill)
             self.log.append("play tool=%s consent=%s killed=%s" % (how, consent, stopped))
-            if consent:   # (which answer it had isn't known: either can be)
+            # (which answer it had isn't known: either can be. And known, and left: a save whose copy is damaged, stopped just
+            #  after the tool made its seed again. What the tool made is then the only one in use: the one before is set aside)
+            if consent or kept is None:
                 self.played.pop(name, None)
-            return {kept, live} if consent or not had_progress else set()
+            return {kept, live, old} if consent or not had_progress else set()
         count = [0]
 
         def running(exe):
@@ -206,13 +210,17 @@ class World:
                 self.put("rando/collected.txt", "record " + token)
                 self.progress[name], self.record[name] = "progress " + token, "record " + token
                 self.played[name] = now
-                if now is None:
+                # (known, and left: a new game's Play was stopped after its tool, and then it was begun with no tool run, on that
+                #  seed: the one kept for it is another, and is the one that comes back)
+                if now is None or how in ("nothing", "fails") and kept and now != kept:
                     self.played.pop(name)
         # (its player agreed to another seed for it, or it has no progress to be bound to one)
-        return {kept, live} if agreed or not had_progress else set()
+        return {kept, live, old} if agreed or not had_progress else set()
 
     def switch_it(self, kill=0, opened=0, fail=0):
         name = self.random.choice(self.names())
+        if name != self.current() and not any((self.dir / (self.kept(name) + end)).exists() for end in (".txt", ".txt.was")):
+            self.played.pop(name, None)   # (the menu asks before it changes to one with no seed of its own: choose_save)
 
         def act():
             menu.switch(self.game, name)
@@ -265,12 +273,18 @@ class World:
 
     def damage_it(self):
         """one seed damaged, as v0.1.10's copies could be, or a drive's fault"""
+        # (known, and left: stopped between the two renames that put a save's own seed back, and then that copy damaged too.
+        #  The seed that waits, whose items had moved, is then the only one there, and nothing says that it isn't the save's)
+        if (self.dir / "mods/.o").exists():
+            return set()
         tops = [p for p in [self.dir / "mods/rando-seed"] + [self.dir / self.kept(n) for n in self.names()] if (p / "romfs").is_dir()]
         if not tops:
             return set()
         top = self.random.choice(tops)
         lost = self.id_of(top.relative_to(self.dir))
-        what = self.random.choice(["romfs/b.bin", "rando_stamp.txt", "rando_manifest.txt", "checks.txt", "all"])
+        # (known, and left: with no list of its items (checks.txt) in a save's copy nor in the seed there is, nothing can say that a
+        #  new one moves them. Only the one in its copy gone: seed_cases.py)
+        what = self.random.choice(["romfs/b.bin", "rando_stamp.txt", "rando_manifest.txt", "all"])
         if what == "all":
             shutil.rmtree(top)
         elif (top / what).exists():

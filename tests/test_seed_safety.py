@@ -127,6 +127,8 @@ class Base(unittest.TestCase):
                 return "no zstandard"
             number = int(play.values(play.seed_lines(game))["rando_seed"])
             shutil.rmtree(self.dir / "mods/rando-seed", ignore_errors=True)
+            if does == "none":
+                return None
             self.seed("mods/rando-seed", (number, "MADE %d" % number, seed_cases.X if does == "again" else ("Other",) * 4, ""))
             return None
         return ran
@@ -231,6 +233,19 @@ class Linux(Base):
         self.assertEqual("no zstandard", menu.new_save(self.game, menu.free_save(self.game), ["rando_seed=8", "rando_chests=3"],
                                                        self.tool("fails")))
         self.assertIn("FIVE", self.whole())
+
+    def test_a_new_seed_waits_when_going_back_would_lose_what_the_save_is_played_on(self):
+        # (found by test_seed_random.py: played after "Start anyway" on a seed that isn't the settings' own, so none is kept. When
+        #  the new one failed, the save came back with no seed, and its items moved at its next Play with nobody asked)
+        self.make(seed_cases.case("new", options=seed_cases.ON % 9, live=(5, "FIVE", seed_cases.X, ""), settings={"B": seed_cases.ON % 7},
+                                  kept={"B": (7, "SEVEN", seed_cases.X, "")}))
+        before = self.tree()
+        ran = []
+        said = menu.new_save(self.game, menu.free_save(self.game), ["rando_seed=8", "rando_chests=3"], lambda *a: ran.append(a))
+        self.assertIn("Choose Play first", said)
+        self.assertEqual((before, []), (self.tree(), ran))
+        menu.switch(self.game, "B")   # (it's no dead end: another save can be chosen, and what there was is set aside)
+        self.assertEqual(["FIVE"], self.aside())
 
     def test_the_game_opened_during_a_question_stops_every_change(self):
         for c in seed_cases.CASES:

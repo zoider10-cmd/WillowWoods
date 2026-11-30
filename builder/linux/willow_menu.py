@@ -332,6 +332,11 @@ def new_save(game, name, lines, tool=play.run_tool):
     played again, on its own seed, and the new one is gone"""
     before = saves(game)[0]
     was_on = play.rando_on(game)
+    # (with no seed kept for it, and none that can be now, this save could not come back to the one it is played on)
+    if has_files(live(game)) and not kept(game, before) and play.seed_changes_unasked(game):
+        return "\"%s\" has no seed of its own kept, and the randomizer seed there is now wasn't made with the settings there are now. " \
+               "So if the new seed couldn't be made, that save's items could move. Choose Play first, or Choose save to change to " \
+               "another save, then make the new seed." % before
     switch(game, name, lines)
     problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
     if problem is None and play.seed_bad(game):

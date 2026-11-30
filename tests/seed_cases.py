@@ -9,7 +9,7 @@ is how the checks know it, without asking the code whether a seed is whole.
   want: started, live and kept (bodies; None: none), aside (the bodies set aside, whole or not), same (no file changed)
 In every case, each whole seed there was at the start must still be whole somewhere. may_go: the ones the player chose to replace.
 tool: "nothing"; "fails"; "other": the seed of the settings now made over the one there is, its items elsewhere; "again": the
-same, its items where they were."""
+same, its items where they were; "none": the one there is, taken away (Chests off)."""
 
 ON = "rando_seed=%d\nrando_chests=3\n"
 X, Y = ("Bow", "Nut", "Bomb", "Key"), ("Nut", "Bow", "Key", "Bomb")
@@ -75,6 +75,8 @@ CASES = [
          tool="other", want=dict(started=False, same=True)),   # (found by test_seed_random.py: "Start anyway", then the tool works again)
     case("tool: and so is one that Chests off would take away", options="rando_seed=5\nrando_chests=0\n", live=(5, "FIVE", X, ""),
          tool="other", want=dict(started=False, same=True)),
+    case("tool: agreed to, it is taken away, never kept with Chests off", options="rando_seed=5\nrando_chests=0\n", live=(5, "FIVE", X, ""),
+         answers=("yes",), tool="none", want=dict(started=True, live=None, kept={"A": None}, aside=("FIVE",))),
     case("tool: and then it is copied aside", options=ON % 9, live=(5, "FIVE", X, ""), answers=("yes",),
          tool="other", want=dict(started=True, live="MADE 9", aside=("FIVE",))),
     case("tool: a new game isn't asked about it", options=ON % 9, live=(5, "FIVE", X, ""), progress=False,
@@ -93,7 +95,12 @@ CASES = [
     case("tool: with no files kept, what it moves is put back, then kept", live=(5, "FIVE", X, ""), settings={"A": ON % 5},
          tool="other", answers=("yes",), want=dict(started=True, live="FIVE", kept={"A": "FIVE"}, aside=("FIVE",))),
     case("tool: made with other settings, it is only kept after asking", live=(5, "FIVE", X, "stamp shops 1"),
-         settings={"A": ON % 5}, tool="other", want=dict(started=False, kept={"A": None}, aside=("FIVE",))),
+         settings={"A": ON % 5}, tool="other", want=dict(started=False, live="FIVE", kept={"A": None}, aside=("FIVE",))),
+    # (found by test_seed_random.py: after a No, the one that moved stayed, and the next Play took it for the save's own, unasked)
+    case("tool: and after a No, what there was is back", live=(5, "FIVE", X, "stamp shops 1"), settings={"A": ON % 5}, tool="other",
+         answers=("no",), want=dict(started=False, live="FIVE", kept={"A": None}, aside=("FIVE",))),
+    case("tool: after a Yes, it is the save's", live=(5, "FIVE", X, "stamp shops 1"), settings={"A": ON % 5}, tool="other",
+         answers=("yes",), want=dict(started=True, live="MADE 5", kept={"A": "MADE 5"}, aside=("FIVE",))),
     # ---- keeping (rules 1 and 2) ----
     case("keep: never half a seed over a whole one", settings={"A": ON % 5}, kept={"A": (5, "FIVE", X, "")},
          live=(5, "HALF", X, "no b"), answers=("yes", "yes"), want=dict(started=True, live="FIVE", kept={"A": "FIVE"})),
