@@ -162,6 +162,44 @@ static class Backups {
         Say("with room for the saves alone, the seeds are left out and listed", "goes on", went, "never whole", SaveBackup.Found(dir) == "incomplete", "the seed is named", text.Contains("\nmissing user/save_slots/seeds/A/romfs/big.bin|there was no room for it\n"),
             "the save is there", File.Exists(P("backups/01/o/user/save_rando/a/progress.sav")), "no seed is", !Directory.Exists(P("backups/01/m")));
 
+        Make(); Go(null, null);
+        string lacks = "";
+        foreach (string l in File.ReadAllLines(P("backups/01/backup.txt"))) if (l.StartsWith("dir ")) {
+            string rel = l.Substring(4), at = "o/" + rel;   // (by the areas' own table, as how to restore.txt says)
+            foreach (string h in File.ReadAllLines(P("backups/01/how to restore.txt"))) {
+                int arrow = h.IndexOf("  ->  ");
+                if (arrow < 0 || h.Trim().StartsWith("o ")) continue;
+                string name = h.Substring(0, arrow).Trim(), to = h.Substring(arrow + 6).Trim().Replace('\\', '/');
+                if (rel == to || rel.StartsWith(to + "/")) at = name + rel.Substring(to.Length);
+            }
+            if (!Directory.Exists(P("backups/01/" + at))) lacks = rel;
+        }
+        Say("a whole one has each folder, the empty ones too", "it has no " + lacks, lacks == "");
+
+        Make(); other = Path.Combine(Path.GetDirectoryName(dir), "another drive"); Directory.CreateDirectory(other);
+        Put("backups/elsewhere.txt.part/x", "in the way");   // (so that where it is can't be written, and the game's own drive is full)
+        SaveBackup.Free = delegate(string at) { return at.StartsWith(dir) ? 0 : 1L << 40; };
+        went = Go(other, null, "folder", "again", "again", "close");
+        Say("none is left uncounted when where it is can't be written", "it went on", !went, "some are left", Directory.GetFiles(other, "*", SearchOption.AllDirectories).Length == 0);
+        Directory.Delete(P("backups/elsewhere.txt.part"), true);
+        said.Clear();
+        went = Go(other, null, "folder");
+        Say("then it is made once", "made", went && SaveBackup.Found(dir) == "whole", "one", Directory.GetDirectories(Path.Combine(other, "Willow Woods backups")).Length == 1, "nothing said of an older one", said.Count == 0);
+
+        Make(); other = Path.Combine(Path.GetDirectoryName(dir), "another drive"); Directory.CreateDirectory(other);
+        SaveBackup.Free = delegate(string at) { return at.StartsWith(dir) ? 0 : 1L << 40; };
+        SaveBackup.At = delegate(string what) { if (what.StartsWith("name ")) throw new IOException("it failed"); };
+        went = Go(other, null, "folder", "close");
+        Say("one whose last step fails is not said to have been there", "it went on", !went, "its place is still written down", File.ReadAllText(P("backups/elsewhere.txt")).Trim() == "",
+            "it is said", !asked[asked.Count - 1].Contains("The one made before"));
+
+        Make();
+        File.WriteAllText(P("backups"), "a player's own file");
+        went = Go(null, null, "again", "close");
+        Say("a file where the backups go is told", "it went on", !went, "said", asked.Count == 2 && asked[0].Contains("Move or rename it"), "it stays", File.ReadAllText(P("backups")) == "a player's own file");
+        File.Move(P("backups"), P("my own file"));
+        Say("and once it is moved, there is a way on", "made", Go(null, null));
+
         foreach (string mark in new[] { "none", "other", "ours", "begun" }) {
             Make();
             Put("backups/n/theirs.txt", "theirs");

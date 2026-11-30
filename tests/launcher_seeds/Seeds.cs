@@ -164,7 +164,7 @@ static class Seeds {
         {   // the live seed under its waiting name
             foreach (var c in Cases.All) {
                 SeedAt live = Array.Find(c.Seeds, s => s.At == "mods/rando-seed");
-                if (live == null || live.Wrong != "") continue;
+                if (live == null || live.Wrong != "" || Array.Exists(c.Seeds, s => s.At == "mods/.o")) continue;
                 var bad = new List<string>();
                 Make(c);
                 Directory.Move(P("mods/rando-seed"), P("mods/.o"));
@@ -209,7 +209,7 @@ static class Seeds {
         }
         {   // it can't be set aside (a file is in the folder's place)
             foreach (var c in Cases.All) {
-                if (c.Aside == null || c.Aside.Length == 0 || c.Name.Contains("left by")) continue;
+                if (c.Aside == null || c.Aside.Length == 0 || c.Name.Contains("left by") || c.Name.StartsWith("keep:")) continue;
                 var bad = new List<string>();
                 Make(c);
                 Put("user/willow_seeds_set_aside", "a file");
@@ -231,6 +231,77 @@ static class Seeds {
             if (no != null) bad.Add(no);
             Lost(whole, new string[0], bad);
             Say("New seed for a save with progress costs no seed", bad);
+        }
+        {   // an old seed in mods\.o is set aside and taken away before the tool runs
+            var bad = new List<string>();
+            var c = Array.Find(Cases.All, x => x.Name.StartsWith("an old seed that waits in mods never"));
+            Make(c);
+            bool waits = true;
+            var tool = Tool(c.Tool);
+            SaveSlots.PlaySeed(dir, Ask(c.Answers, false), delegate { }, delegate { waits = Directory.Exists(P("mods/.o")); return tool(); });
+            if (waits || Directory.Exists(P("mods/.o"))) bad.Add("it is still there" + (waits ? " as the tool runs" : ""));
+            if (!Bodies(true, true).Contains("STALE")) bad.Add("it is lost");
+            Say("an old seed in mods is gone before the tool runs", bad);
+        }
+        // a save named as a copy of another's once waited: never taken, replaced or deleted with it
+        foreach (string end in new[] { ".old", ".new", ".gone" })
+            foreach (string what in new[] { "delete", "new seed", "start over", "copy", "rename", "look" }) {
+                var bad = new List<string>();
+                string n = "Run" + end;
+                Make(Named("a healthy Play"));
+                Put("user/save_slots/save_rando.txt", "A\n1|A\n2|B\nRun\n" + n + "\n");
+                Put("user/save_slots/seeds/" + n + ".txt", "rando_seed=7\nrando_chests=3\n");
+                Seed(new SeedAt { At = "user/save_slots/seeds/" + n, Number = 7, Body = "SEVEN", Items = new[] { "Bow" }, Wrong = "" });
+                string no = null;
+                if (what == "delete") no = SaveSlots.Delete(dir, "save_rando", "Run");
+                if (what == "new seed") no = SaveSlots.SeedSet(dir, "Run", new List<string> { "rando_chests=3", "rando_seed=8" });
+                if (what == "start over") no = SaveSlots.StartOver(dir, "save_rando", "Run");
+                if (what == "copy") { SaveSlots.Delete(dir, "save_rando", "Run"); no = SaveSlots.Copy(dir, "save_rando", "A", "Run"); }
+                if (what == "rename") { SaveSlots.Delete(dir, "save_rando", "Run"); no = SaveSlots.Rename(dir, "save_rando", "B", "Run"); }
+                if (what == "look") { SaveSlots.SeedIn(dir, "Run"); if (SaveSlots.SeedKept(dir, "Run") || SaveSlots.SeedState(dir, "Run") == "whole") bad.Add("Run has its seed"); }
+                if (no != null) bad.Add(no);
+                if (Body("user/save_slots/seeds/" + n) != "SEVEN" || SaveSlots.SeedState(dir, n) != "whole") bad.Add(n + "'s seed is " + Body("user/save_slots/seeds/" + n));
+                Say(what + ": Run beside " + n, bad);
+            }
+        foreach (string what in new[] { "left", "its settings", "its other settings", "the list", "other letters", "the first line", "its saves" }) {
+            var bad = new List<string>();
+            Make(Named("a healthy Play"));
+            Directory.Move(P("user/save_slots/seeds/A"), P("user/save_slots/seeds/A.old"));
+            if (what == "its settings") Put("user/save_slots/seeds/A.old.txt", "rando_seed=5\n");
+            if (what == "its other settings") Put("user/save_slots/seeds/A.old.txt.was", "rando_seed=5\n");
+            if (what == "the list") Put("user/save_slots/save_rando.txt", "A\n1|A\n2|B\nA.old\n");
+            if (what == "other letters") Put("user/save_slots/save_rando.txt", "A\n1|A\n2|B\na.OLD\n");
+            if (what == "the first line") Put("user/save_slots/save_rando.txt", "A.old\n1|A\n2|B\n");
+            if (what == "its saves") Put("user/save_slots/save_rando/A.old/x/progress.sav", "A.old's");
+            if ((SaveSlots.SeedState(dir, "A") == "whole") != (what == "left")) bad.Add("A's seed is " + SaveSlots.SeedState(dir, "A"));
+            Say("told from what a stop left: " + what, bad);
+        }
+        {   // New seed for an empty save: its whole seed is set aside
+            var bad = new List<string>();
+            var c = Named("keep: an empty save's whole seed is set aside before another's takes its place");
+            Make(c);
+            string no = SaveSlots.SeedSet(dir, "A", new List<string> { "rando_chests=3", "rando_seed=8" });
+            if (no != null) bad.Add(no);
+            if (S(Bodies(false, true)) != "[FIVE]") bad.Add("aside " + S(Bodies(false, true)));
+            Say("New seed for an empty save costs no seed", bad);
+        }
+        // the game opened while the question was asked: nothing is changed
+        foreach (string what in new[] { "start over", "start over, not played", "delete", "copies: restore", "copies: restore, kept first", "copies: update" }) {
+            var bad = new List<string>();
+            Make(Named("a healthy change of save"));
+            Put("user/save_copies/save_rando/one/x/progress.sav", "an older one");
+            var before = Tree();
+            open = true;
+            string no = "";
+            try {
+                no = what == "start over" ? SaveSlots.StartOver(dir, "save_rando", "A") : what.StartsWith("start") ? SaveSlots.StartOver(dir, "save_rando", "B") :
+                     what == "delete" ? SaveSlots.Delete(dir, "save_rando", "B") : what == "copies: update" ? SaveCopies.Update(dir, "save_rando", "one") :
+                     SaveCopies.Restore(dir, "save_rando", "one", DateTime.Now, what.EndsWith("first"));
+            } catch (Exception ex) { bad.Add("threw " + ex.GetType().Name); }
+            if (no == null || !no.Contains("is open")) bad.Add("it said " + no);
+            if (!SameTree(before, Tree())) bad.Add("files changed");
+            open = false;
+            Say("the game is open: " + what, bad);
         }
         {   // a read-only file in the seed
             var bad = new List<string>();
