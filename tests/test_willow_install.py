@@ -355,7 +355,8 @@ class ChecksFirst(Case):
                 (first / "user" / "deep").mkdir(parents=True)
                 beside = str(games / "Willow Woods 2")
                 for chosen in (first / "user" / "deep", first / "new", first / "user"):
-                    self.assertEqual(beside, w.target(str(chosen)), chosen)
+                    # (in an unfinished one: that one, to go on with)
+                    self.assertEqual(str(first) if name == "unfinished" else beside, w.target(str(chosen)), chosen)
                     self.assertIn("inside another game", w.folder_problem(str(chosen)) or "", chosen)
                 if name == "unfinished":   # (its own folder, or the one it was offered in: to go on with)
                     (games / "other.txt").write_text("x")
@@ -367,7 +368,8 @@ class ChecksFirst(Case):
                     self.assertEqual(beside, w.target(str(games)), "its usual name is taken")
                 (games / "Willow Woods 2").mkdir()
                 (games / "Willow Woods 2" / "x").write_text("x")
-                self.assertEqual(str(games / "Willow Woods 3"), w.target(str(first / "user")))
+                if name != "unfinished":
+                    self.assertEqual(str(games / "Willow Woods 3"), w.target(str(first / "user")))
         outer, inner = self.dir / "two" / "Outer", self.dir / "two" / "Outer" / "Inner"
         inner.mkdir(parents=True)
         for game in (outer, inner):   # (one made inside another by an older version)

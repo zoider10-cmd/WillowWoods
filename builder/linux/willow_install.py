@@ -110,7 +110,7 @@ def target(chosen):
             return chosen
         around = game_around(chosen)
         place, name, number = os.path.join(os.path.dirname(around) if around else chosen, NAME), NAME, 1
-        while folder_state(place) not in ("new", "empty") or is_game(place):
+        while folder_state(place) not in ("new", "empty", "unfinished"):   # (an unfinished one: to go on with)
             number += 1
             place = os.path.join(os.path.dirname(place), "%s %d" % (name, number))
         return place

@@ -301,7 +301,7 @@ def choose(title, text, choices, which=shutil.which, run=subprocess.run):
     """the tag of the choice made, of [(tag, words)], the first marked; None: closed, cancelled, or no way to ask. The answer
     is what the dialog prints, never its exit code alone: one that fails to open can exit as a button does"""
     if which("kdialog"):
-        command = ["kdialog", "--title", title, "--default", choices[0][1], "--menu", text]
+        command = ["kdialog", "--title", title, "--default", choices[0][1], "--menu", text, "--"]
         for tag, words in choices:
             command += [tag, words]
     elif which("zenity"):

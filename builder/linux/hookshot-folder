@@ -26,7 +26,7 @@ if [ -n "$run" ]; then
 fi
 # (in a window when there is one to be had: a file manager shows nothing of what is printed)
 say() {
-    printf 'Willow Woods: %s\n' "$1" >&2
+    printf 'Willow Woods: %s\n' "$1" >&2 || true
     if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then return; fi   # (no screen: kdialog crashes)
     if command -v kdialog >/dev/null 2>&1 && kdialog --title "Willow Woods" --error "$1" 2>/dev/null; then return; fi
     if command -v zenity >/dev/null 2>&1 && zenity --error --no-markup --title "Willow Woods" --text "$1" 2>/dev/null; then return; fi

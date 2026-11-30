@@ -197,9 +197,14 @@ def switch(game, name, new_seed=None):
         play.seed_keep(game, current)   # (as Windows: one never played from here keeps the seed there is now)
     marker, undo = play.switching(game), []
 
+    def back(target, source):   # (never over a file: rename replaces it, and it can be the only copy when its own move back failed)
+        if os.path.lexists(source) and not os.path.isdir(source):
+            raise FileExistsError("%s is there" % source)
+        os.rename(target, source)   # (over a folder only when it is empty)
+
     def move(source, target):
         os.rename(source, target)
-        undo.append(lambda: os.rename(target, source))
+        undo.append(lambda: back(target, source))
 
     def write(path, lines):
         before = _bytes(path)
@@ -228,10 +233,11 @@ def switch(game, name, new_seed=None):
             mod = play.seed_mod(game)
             if os.path.isdir(mod):
                 move(mod, os.path.join(stage, "rando-seed"))
-            undo.append(lambda: shutil.rmtree(mod) if os.path.isdir(mod) else None)
             options = play.options_file(game)
             before = _bytes(options)
             undo.append(lambda: _put_back(options, before))
+            # (undone before the settings: on a full drive, they need the copy's room)
+            undo.append(lambda: shutil.rmtree(mod) if os.path.isdir(mod) else None)
             play.seed_in(game, name)
             if new_seed is not None and not play.rando_on(game):
                 lines = [line for line in play.read_lines(options) if line.partition("=")[0].strip() != "rando_on"]
