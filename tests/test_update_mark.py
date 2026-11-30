@@ -216,6 +216,30 @@ class HardCases(UpdateMark):
         self.update()
         self.assertEqual(([b"new"] * 3, False), (self.contents(), self.mark.exists()))
 
+    def test_the_program_there_was_is_always_the_first_replaced(self):
+        # (a folder from before bin/: the old program at its top, which looks for no mark, would stay until the starter's turn)
+        replace = os.replace
+        for flat in (False, True):
+            with self.subTest(flat=flat):
+                if flat:
+                    for n in self.files:
+                        (self.out / "bin" / n).replace(self.out / n)
+                    (self.out / "bin").rmdir()
+                    (self.out / make_game.INSTALLED_NOTE).unlink(missing_ok=True)
+                order = []
+
+                def note(src, dst, *rest, order=order, **more):
+                    if str(src).endswith(".new") and Path(dst).name != make_game.INSTALLED_NOTE:
+                        order.append(str(Path(dst).relative_to(self.out)))
+                    return replace(src, dst, *rest, **more)
+                with mock.patch.object(make_game.os, "replace", note):
+                    self.update()
+                self.assertEqual(["hookshot", "bin/hookshot"] if flat else ["bin/hookshot", "bin/hookshot_vk.so"], order[:2])
+                self.assertEqual({"bin/hookshot", "bin/hookshot_vk.so", "image.bin", "hookshot"}, set(order))
+                self.assertEqual(len(order), len(set(order)))
+                for n in ("bin/hookshot", "bin/hookshot_vk.so"):
+                    self.assertTrue((self.out / n).is_file())
+
     def test_the_mark_stays_when_a_new_file_is_gone_at_the_end(self):
         with self.assertRaises(SystemExit):
             self.update(ship_state_list=lambda out: (self.out / "bin" / "hookshot_vk.so").unlink())
