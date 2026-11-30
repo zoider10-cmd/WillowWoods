@@ -18,8 +18,10 @@ In order, as the launcher does (StartGame, RunRandomizer, RunCosmetics, SaveSlot
      seed tool reads, so a change in the game's menu reaches the next seed. (With --user alone, the game
      keeps its settings in user/, which the seed tool does not read. Started with neither, it uses the same two as here.)
 """
+import contextlib
 import fcntl
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -99,6 +101,14 @@ def switching(game):
     return os.path.join(game, "user", "willow_switching.txt")
 
 
+def remove_tree(path):
+    """a folder taken away; a link to one, the link alone"""
+    if os.path.islink(path):
+        os.remove(path)
+    else:
+        shutil.rmtree(path)
+
+
 def replace_tree(source, target, beside=None):
     """target made a copy of source (None: taken away). The copy is whole before the old one goes; the old one comes back
     if the new one cannot take its place. beside: the folder both wait in meanwhile (target's own when not given)"""
@@ -109,23 +119,28 @@ def replace_tree(source, target, beside=None):
     if not os.path.lexists(target) and os.path.isdir(old):   # (a run stopped between the two renames below)
         os.rename(old, target)
     for left in (new, old):
-        if os.path.isdir(left):
-            shutil.rmtree(left)
-    if source is not None:
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.copytree(source, new)
-    had = os.path.isdir(target)
-    if had:
-        os.rename(target, old)
+        if os.path.isdir(left) or os.path.islink(left):
+            remove_tree(left)
     try:
         if source is not None:
-            os.rename(new, target)
-    except OSError:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copytree(source, new)
+        had = os.path.isdir(target)
         if had:
-            os.rename(old, target)
+            os.rename(target, old)
+        try:
+            if source is not None:
+                os.rename(new, target)
+        except OSError:
+            if had:
+                os.rename(old, target)
+            raise
+    except Exception:   # (what was copied takes room, on a drive that may be full)
+        shutil.rmtree(new, ignore_errors=True)
         raise
     if had:
-        shutil.rmtree(old, ignore_errors=True)
+        with contextlib.suppress(OSError):
+            remove_tree(old)
 
 
 # ---- the settings ----
@@ -177,7 +192,8 @@ def save_is_empty(game):
 
 def seed_kept(game, name):
     """the save's kept seed: its settings' file and its files' folder, <name>.txt and <name>. A file of the same name in
-    other letters' cases is that one, as on Windows"""
+    other letters' cases is that one, as on Windows. What a stopped change left under another name comes back first: the
+    files (replace_tree), and the settings beside files that are still theirs (seed_keep)"""
     root = os.path.join(game, "user", SLOTS, "seeds")
     try:
         for there in sorted(os.listdir(root)):
@@ -186,7 +202,26 @@ def seed_kept(game, name):
                 break
     except FileNotFoundError:
         pass
-    return os.path.join(root, name + ".txt"), os.path.join(root, name)
+    text, files = os.path.join(root, name + ".txt"), os.path.join(root, name)
+    with contextlib.suppress(OSError):
+        if not os.path.lexists(files) and os.path.isdir(files + ".old"):
+            os.rename(files + ".old", files)
+        if not os.path.lexists(text) and os.path.isfile(text + ".was") and seed_ok(files, read_lines(text + ".was")):
+            os.replace(text + ".was", text)
+    return text, files
+
+
+def seed_ok(files, lines):
+    """whether a seed's files are all there (its stamp, its list, and each file on that), and are the seed of these settings. An
+    older launcher's copies could stop part way, or have another seed's settings"""
+    try:
+        listed = [line for line in read_lines(os.path.join(files, "rando_manifest.txt")) if line.strip()]
+        if not listed or not all(os.path.getsize(os.path.join(files, rel.strip())) for rel in listed):
+            return False
+        stamp = re.search(r"\bseed (-?\d+)\b", "\n".join(read_lines(os.path.join(files, "rando_stamp.txt"))[:1]))
+        return bool(stamp) and int(stamp.group(1)) == int(values(lines).get("rando_seed", "0"))
+    except (OSError, ValueError):
+        return False
 
 
 def seed_mod(game):
@@ -303,10 +338,16 @@ def update_seed(game, name, tool):
     tool, kept only with everything where it was. The tool keeps it so itself since 2026-11-28 (rando_seed.py make, bug
     166); this is for what it does not know of. launcher/Launcher.cs ItemsMoved is the same"""
     text, files = seed_kept(game, name)
+    # (with no whole copy of it, the save's seed is kept before the tool changes it: what is there, when it is that one)
+    if not seed_ok(files, read_lines(text)) and seed_ok(seed_mod(game), seed_lines(game)) and not items_moved(files, seed_mod(game)):
+        seed_keep(game, name)
     problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
     # (no settings: keeping it was cut short, and the seed there is, is the save's: seed_keep)
     if not os.path.isfile(text) or items_of(files) is None or (problem is None and not items_moved(files, seed_mod(game))):
         return problem, False
+    if not seed_ok(files, read_lines(text)):   # (half a seed, or another's, never replaces the one there is)
+        return problem or "Making the seed of \"%s\" again moved its items. The copy kept for this save isn't whole, so it can't be " \
+                          "put back." % name, False
     seed_in(game, name)
     return problem, True
 
@@ -407,6 +448,14 @@ def prepare(game, ask=choose, tool=run_tool):
             elif answer != "new":
                 return False
             own = answer == "own"
+        if own and unfinished_seed(game):
+            text, files = seed_kept(game, name)
+            if not seed_ok(files, read_lines(text)) and \
+                    ask("This save's seed isn't finished",
+                        "The randomizer seed of \"%s\" was cut short, and there is no whole copy of it. It has to be made again. "
+                        "Its items can move: places you already checked may hold something else." % name,
+                        [("no", "Don't change it or start the game"), ("yes", "Make the seed again")]) != "yes":
+                return False
         if own:
             problem, put_back = update_seed(game, name, tool)
         else:
@@ -418,7 +467,7 @@ def prepare(game, ask=choose, tool=run_tool):
                    "undone." % name,
                    [("yes", "Play with the save's own seed and settings"), ("no", "Don't start the game")]) != "yes":
                 return False
-        elif not put_back and unfinished_seed(game):   # (also when the tool says all is well. One put back is what the save was played on)
+        elif unfinished_seed(game):   # (also when the tool says all is well)
             tell("The randomizer seed could not be made, and the one there is not finished, so the game was not started: your "
                  "items would be moved when it is made again. Choose Play to try again.\n\n" + (problem or ""))
             return False

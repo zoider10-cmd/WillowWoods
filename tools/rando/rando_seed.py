@@ -48,6 +48,7 @@ Needs the zstandard package.
 """
 import argparse
 import collections
+import errno
 import itertools
 import json
 import math
@@ -10099,11 +10100,14 @@ def too_long_words(mod, long):
 
 
 def sync_folder(folder):
-    """its names on the drive (Windows has no such call)"""
+    """its names on the drive (Windows has no such call, nor have some drives)"""
     if os.name != "nt":
         fd = os.open(folder, os.O_RDONLY)
         try:
             os.fsync(fd)
+        except OSError as e:
+            if e.errno not in (errno.EINVAL, errno.ENOTSUP, errno.EBADF):
+                raise
         finally:
             os.close(fd)
 
@@ -10112,7 +10116,8 @@ def seed_whole(mod):
     """whether every file its list names is there (an older launcher's copy that stopped part way has its stamp too)"""
     try:
         with open(os.path.join(mod, "rando_manifest.txt"), encoding="utf-8") as f:
-            return all(os.path.isfile(os.path.join(mod, line.strip())) for line in f if line.strip())
+            rels = [line.strip() for line in f if line.strip()]
+        return bool(rels) and all(os.path.getsize(os.path.join(mod, rel)) for rel in rels)
     except (OSError, ValueError):
         return False
 
@@ -10131,7 +10136,11 @@ def finish_seed(mod, stamp, spoiler, again):
             f.write(text)
     for folder, _, names in os.walk(mod, topdown=False):   # (all of it on the drive first, or a power cut could leave the stamp alone)
         for name in names:
-            with open(os.path.join(folder, name), "rb+") as f:
+            try:
+                f = open(os.path.join(folder, name), "rb+")
+            except (PermissionError, FileNotFoundError):   # (a player's own: read-only, or a link to nothing. Ours were just written)
+                continue
+            with f:
                 os.fsync(f.fileno())
         sync_folder(folder)
     for path in parts:
@@ -10146,9 +10155,10 @@ def remove_old(mod):
     if not os.path.isdir(mod):
         return 0
     listing = os.path.join(mod, "rando_manifest.txt")
-    finished = os.path.isfile(listing) and os.path.isfile(os.path.join(mod, "rando_stamp.txt"))
+    # (the first of two goes is whole too, for the second: by its list, a file of the player's stays)
+    finished = os.path.isfile(listing) and any(os.path.isfile(os.path.join(mod, name)) for name in ("rando_stamp.txt", FIRST_STAMP))
     n = 0
-    for name in ("spoiler.txt", "rando_stamp.txt"):   # (never a spoiler without its stamp)
+    for name in ("spoiler.txt", "rando_stamp.txt", FIRST_STAMP):   # (never a spoiler without its stamp)
         if os.path.isfile(os.path.join(mod, name)):
             os.remove(os.path.join(mod, name))
             n += 1
@@ -10646,7 +10656,7 @@ def main():
             flags.update(OPEN[name])
     # (the open ways are only named when one is open: the seeds made before them keep their stamp)
     try:   # (a seed made with Shuffle Dampe's Hookshot keeps it, whether or not the options file still names it)
-        if " dampe hookshot 1" in open(stamp_path, encoding="utf-8").read().split("\n")[0]:
+        if " dampe hookshot 1" in open(was_path, encoding="utf-8").read().split("\n")[0]:
             a.dampe_hookshot = True
     except OSError:
         pass

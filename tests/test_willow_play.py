@@ -223,7 +223,7 @@ class WillowPlay(unittest.TestCase):
 
     def test_a_seed_that_is_not_finished_is_never_played(self):
         # (played on, the next Play would make it again, with its items elsewhere, under the save)
-        for stamped, asked in ((True, True), (False, False)):
+        for stamped in (True, False):
             with self.subTest(stamped=stamped):
                 self.asked.clear()
                 told = []
@@ -232,7 +232,8 @@ class WillowPlay(unittest.TestCase):
                     (self.game / "mods/rando-seed/rando_stamp.txt").unlink()
                 with mock.patch.object(self.wp, "tell", told.append):
                     started = self.wp.prepare(str(self.game), self.ask("yes"), self.tool("no memory"))
-                self.assertEqual((asked, asked, not asked), (started, bool(self.asked), bool(told)))
+                # (unfinished, with no copy: asked before it is made again, and then not played)
+                self.assertEqual((stamped, True, not stamped), (started, bool(self.asked), bool(told)))
                 if told:
                     self.assertIn("no memory", told[0])
                     self.assertIn("not finished", told[0])
@@ -331,6 +332,14 @@ class WillowPlay(unittest.TestCase):
         before = self.live()
         self.prepare(self.ask("no"), self.tool("no zstandard"))
         self.assertEqual(before, self.live())
+
+    def test_a_seed_with_other_items_is_not_kept_over_half_of_the_saves_own(self):
+        self.run_on_a_seed()   # (the same number, but made by other rules: its items are elsewhere)
+        (self.game / self.KEPT / "romfs/a.bin").unlink()
+        self.seed_files(self.other_seeds()[0])
+        before = {k: v for k, v in self.tree().items() if k.startswith(self.KEPT)}
+        self.assertFalse(self.prepare(self.ask("no"), self.tool()))
+        self.assertEqual(before, {k: v for k, v in self.tree().items() if k.startswith(self.KEPT)})
 
     def test_moved_items_with_no_whole_copy_are_asked_about_and_never_kept(self):
         self.run_on_a_seed()

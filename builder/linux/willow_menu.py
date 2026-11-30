@@ -189,7 +189,8 @@ def switch(game, name, new_seed=None):
             raise SaveError("%s is a link, so nothing was changed." % path)
     if has_files(here) and os.path.lexists(out):
         raise SaveError("\"%s\" has saves waiting already, so nothing was changed. Look in:\n%s" % (current, out))
-    if has_files(here) and not kept(game, current) and play.unfinished_seed(game):   # (with none kept, it would take another's later)
+    # (with none kept, it would take another's later. With the randomizer off, Play can't make it: then it isn't asked for)
+    if play.rando_on(game) and has_files(here) and not kept(game, current) and play.unfinished_seed(game):
         raise SaveError("The randomizer seed of \"%s\" isn't finished, so nothing was changed. Choose Play first, to make it again."
                         % current)
     if os.path.isdir(stage):   # (an old switch's leavings: that one ended well, or SWITCHING would still be there)
