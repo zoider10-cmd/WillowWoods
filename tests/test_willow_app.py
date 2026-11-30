@@ -101,6 +101,51 @@ class App(unittest.TestCase):
             self.assertEqual(2, len([t for t in self.told if "didn't finish" in t]))
         self.assertEqual([], self.played)
 
+    def test_a_game_whose_update_did_not_finish_is_said_and_another_can_be_opened(self):
+        first, second = self.game("first"), self.game("second")
+        app.keep(first)
+        mark = Path(first, ".willow-update")
+        mark.write_text("{}")
+        for args in ([], [first], ["--launch", first]):
+            for answers, picks, opens in ((["close"], [], None), ([None], [], None), (["pick", "close"], [first], None),
+                                          (["pick"], [second], second)):
+                with self.subTest(args=args, answers=answers, picks=picks):
+                    app.keep(first)
+                    self.told.clear()
+                    self.played.clear()
+                    left, choices, offered = list(answers), list(picks), []
+
+                    def ask(title, text, options, left=left, offered=offered):
+                        offered.append((text, [tag for tag, _ in options]))
+                        return left.pop(0)
+                    with mock.patch.object(app.play, "choose", ask), mock.patch.object(app, "pick_folder", lambda: choices.pop(0)):
+                        code = app.main(args, lambda name: True)
+                    self.assertEqual(([], []), (left, choices))
+                    self.assertIn("didn't finish", self.told[0])
+                    self.assertIn(first, self.told[0])
+                    self.assertEqual(1 + (first in picks), len(self.told), "a marked one that is picked is refused too")
+                    self.assertEqual({"close", "pick", "install"}, set(offered[0][1]))
+                    self.assertNotIn("open now", offered[0][0])
+                    self.assertEqual([[opens]] if opens else [], [argv for argv, _ in self.played])
+                    self.assertEqual((7, second) if opens else (1, first), (code, app.chosen()), "nothing else is remembered")
+                    self.assertTrue(mark.is_file())
+
+    def test_the_way_to_finish_that_is_said_is_there(self):
+        # (no version's menu finishes an update yet; a later version that can may have started it)
+        game = self.game()
+        for name, words in ((".willow-update", "the version of Willow Woods that started it"), (".willow-install", "Install Willow Woods")):
+            with self.subTest(mark=name):
+                mark = Path(game, name)
+                mark.write_text("{}")
+                said = app.play.cut_short(game)
+                mark.unlink()
+                self.assertIn(words, said)
+                self.assertNotIn("menu", said)
+        starter = (ROOT / "builder/linux/hookshot-folder").read_text(encoding="utf-8")
+        self.assertIn("the version of Willow Woods that started it", starter)
+        self.assertIn("Install Willow Woods", starter)
+        self.assertNotIn("Open Willow Woods to finish it", starter)
+
     def test_without_a_way_to_ask_it_says_so(self):
         said = []
         with mock.patch.object(app, "explain", said.append):

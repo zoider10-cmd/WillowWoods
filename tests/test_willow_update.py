@@ -124,6 +124,10 @@ class Checks(unittest.TestCase):
         self.assertEqual("play", next(iter(self.asked[0][2])), "Play is still the one marked")
         self.assertIn("This game is v0.1.10", self.asked[1][1])
         self.assertIn("nothing is downloaded or installed", self.asked[1][1])
+        # (the first Linux version says this about the second: a later release can have a Linux download)
+        self.assertNotIn("Windows", self.asked[1][1])
+        self.assertNotIn("no Linux", self.asked[1][1])
+        self.assertIn("Linux download", self.asked[1][1])
         self.assertEqual(["v0.1.11"], self.opened)
         self.assertEqual([], self.told)
 
