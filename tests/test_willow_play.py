@@ -205,7 +205,7 @@ class WillowPlay(unittest.TestCase):
         play = source[source.index("void OnPlay(bool masterQuest) {"):source.index("string RunRandomizer()")]
         steps = [play.index(s) for s in ("own = answer == 0;", "string problem = RunRandomizer();",
                                          "back = own && SaveSlots.SeedPutBack(dir, played, problem != null);",
-                                         "if (rando && !back && SaveSlots.SeedUnfinished(dir)) {", "if (problem != null) {", "if (!Anyway(",
+                                         "if (rando && SaveSlots.SeedUnfinished(dir)) {", "if (problem != null) {", "if (!Anyway(",
                                          "try { SaveSlots.SeedKeep(dir, played); }")]
         self.assertEqual(sorted(steps), steps, "put back before anything is asked, and kept as the save's only when it was made")
 

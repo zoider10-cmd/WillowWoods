@@ -133,7 +133,8 @@ function Seed($n, $text) {
     Set-Content -Path (Join-Path $dir "hookshot_options.ini") -Value ("vsync=1`r`nrando_on=1`r`nrando_seed=" + $n + "`r`nrando_chests=3`r`noptions_version=2")
     New-Item -ItemType Directory -Force (Join-Path $dir "mods\rando-seed\romfs") | Out-Null
     Set-Content -Path (Join-Path $dir "mods\rando-seed\romfs\map.txt") -Value $text -NoNewline
-    Set-Content -Path (Join-Path $dir "mods\rando-seed\rando_stamp.txt") -Value "finished" -NoNewline
+    Set-Content -Path (Join-Path $dir "mods\rando-seed\rando_manifest.txt") -Value "romfs/map.txt"
+    Set-Content -Path (Join-Path $dir "mods\rando-seed\rando_stamp.txt") -Value ("placement 51 seed " + $n + " chests 3") -NoNewline
 }
 function SeedNow() { ((Get-Content (Join-Path $dir "hookshot_options.ini")) -join ";") + "|" + (Get-Content -Raw (Join-Path $dir "mods\rando-seed\romfs\map.txt")) }
 Seed 111 "first seed"
@@ -160,6 +161,17 @@ Say "seedhome" ([SaveSlots]::Select($dir, "save_rando", "Main"))
 $held = [IO.File]::Open((Join-Path $dir "user\save_slots\seeds\Save 5\romfs\map.txt"), "Open", "Read", "None")
 Say "heldselect" (([SaveSlots]::Select($dir, "save_rando", "Save 5")).Length -gt 0)
 $held.Close()
+Say "heldmark" ([string]($null -eq [SaveSlots]::Stopped($dir)))
+# (nor when the list of saves can't be written, at the very end; a marker left there stops every change)
+$list = Join-Path $dir "user\save_slots\save_rando.txt"
+$held = [IO.File]::Open($list, "Open", "Read", "Read")
+Say "heldlist" (([SaveSlots]::Select($dir, "save_rando", "Save 5")).Length -gt 0)
+$held.Close()
+Say "heldlistnow" ([SaveSlots]::Current($dir, "save_rando") + "|" + (SeedNow) + "|" + ($null -eq [SaveSlots]::Stopped($dir)))
+$mark = Join-Path $dir "user\willow_switching.txt"
+[IO.File]::WriteAllText($mark, "from=Main")
+Say "marked" (([SaveSlots]::Select($dir, "save_rando", "Save 5")) -eq [SaveSlots]::Stopped($dir))
+Remove-Item $mark
 Say "heldnow" ([SaveSlots]::Current($dir, "save_rando") + "|" + (SeedNow))
 # (nor is the kept one lost when the seed there can't be copied)
 Seed 333 "third seed"
@@ -230,6 +242,7 @@ Moved "m_bossesnow" $c $d $b
 # (bug 167: the seed tool's end. Failed, or moved something: the kept seed and its settings are back, whole; else nothing is done)
 function Ended($what, $failed, $checks) {
     Put $kept "checks.txt" $c; Put $kept "entrances.txt" $d; Put $kept "boss_doors.txt" $b
+    Put $kept "rando_manifest.txt" "checks.txt`nentrances.txt`n"; Put $kept "rando_stamp.txt" "placement 51 seed 5 chests 3`n"
     [IO.File]::WriteAllText($kept + ".txt", "rando_seed=5`r`nrando_fast_push=1`r`n")
     [IO.File]::WriteAllText((Join-Path $dir "hookshot_options.ini"), "vsync=1`r`nrando_on=1`r`nrando_seed=5`r`nrando_fast_push=0`r`n")
     Put $mod "checks.txt" $checks; Put $mod "entrances.txt" $d; Put $mod "boss_doors.txt" $b; Put $mod "extra.txt" "left"
@@ -244,6 +257,19 @@ Ended "e_moved" $false $c.Replace("aa|Bow", "aa|Nut")
 Ended "e_failedwhole" $true $c
 Ended "e_failedhalf" $true "# the checks`nForest|Pot|F|CA|5 2 3|-|00000000000000bb|Nut`n"
 Ended "e_failednone" $true $null
+# (a copy that isn't whole, or is another number's, never replaces the seed there is; nor is one kept over it)
+foreach ($bad in "half", "empty", "number") {
+    Ended "e_again" $true $null
+    Put $mod "checks.txt" "the seed there is"
+    if ($bad -eq "half") { Remove-Item (Join-Path $kept "entrances.txt") }
+    if ($bad -eq "empty") { Put $kept "entrances.txt" "" }
+    if ($bad -eq "number") { Put $kept "rando_stamp.txt" "placement 51 seed 9 chests 3`n" }
+    Say ("e_" + $bad) ("" + [SaveSlots]::SeedPutBack($dir, "Run", $true) + "|" + [IO.File]::ReadAllText((Join-Path $mod "checks.txt")))
+}
+# (the files a stopped change left under their old name come back)
+Ended "e_again" $true $null
+Move-Item $kept ($kept + ".old")
+Say "e_old" ("" + [SaveSlots]::SeedPutBack($dir, "Run", $true) + "|" + (Test-Path ($kept + ".old")))
 Remove-Item (Join-Path $kept "checks.txt")
 Say "e_nolist" ([SaveSlots]::SeedPutBack($dir, "Run", $true))
 # (bug 165: what of Either age's counts as another seed, with each of the door settings on one side or both)
@@ -311,9 +337,10 @@ def main():
     select = src.replace("\r\n", "\n")
     select = select[select.index("public static string Select("):]
     select = select[:select.index("\n    }\n")]
-    order = [select.find(s) for s in ("has saves waiting already", "return NotFinished(current);", "SeedKeep(dir, current);", "SeedIn(dir, names[at]);",
-                                      "Directory.Move(game, outTo);", "Write(dir, saveFolder, names[at], names);")]
-    check(-1 not in order and order == sorted(order) and "catch { }" not in select[order[1]:order[4]],
+    order = [select.find(s) for s in ("has saves waiting already", "return NotFinished(current);", "SeedKeep(dir, current);", "File.WriteAllLines(Switching(dir),",
+                                      "MoveFolder(game, outTo, undo);", "undo.Add(delegate {   // (settings", "undo.Add(delegate { RemoveTree(mod); });",
+                                      "SeedIn(dir, names[at]);", "Write(dir, saveFolder, names[at], names);", "File.Delete(Switching(dir));", "UndoAll(undo)")]
+    check(-1 not in order and order == sorted(order) and "catch { }" not in select[:order[9]],
           "a save moves before its seed is kept and the other's is there, or an error on the way isn't told: %r" % order)
     check(-1 not in at and at == sorted(at) and play.count("SaveSlots.SeedKeep(") == 1,
           "Play asks about a failed seed tool before it puts the save's kept seed back, or keeps a seed the tool failed on (bug 167): %r" % at)
@@ -400,7 +427,11 @@ def main():
     check(got["tagmain"] != "" and got["tagfive"] != "" and got["tagmain"] != got["tagfive"] and got["tagmain"].count(" + ") == 2 and got["tagnone"] == "",
           "two seeds do not have two tags of three words, or a save without a seed has one: %r %r" % (got["tagmain"], got["tagfive"]))
     main = "rando_seed=111;rando_chests=3|first seed"
+    check(all(got["e_" + bad] == "False|the seed there is" for bad in ("half", "empty", "number")) and got["e_old"] == "True|False",
+          "a kept copy that isn't whole replaces the seed there is, or one under its old name is lost: %r" % [got["e_" + n] for n in ("half", "empty", "number", "old")])
     check(got["heldselect"] == "True" and got["heldnow"] == "Main|" + first, "a seed that can't be copied moves a save or a seed: %r" % got["heldnow"])
+    check(got["heldmark"] == "True" and got["heldlist"] == "True" and got["heldlistnow"] == "Main|" + first + "|True" and got["marked"] == "True",
+          "a change of save that fails isn't all undone, or one cut short stops nothing: %r" % got["heldlistnow"])
     check(got["heldkeep"] == "threw|" + main, "a seed that can't be kept costs the one kept before, or isn't told: %r" % got["heldkeep"])
     check(got["halfkeep"] == main and got["heldhome"] == first and got["heldleft"] == "0",
           "an unfinished seed is kept, or something is left over: %r %r %r" % (got["halfkeep"], got["heldhome"], got["heldleft"]))

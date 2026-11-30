@@ -146,7 +146,7 @@ def source(failed):
           "a builder that was only partly unpacked is taken for a whole one, every time")
     check("if (v.Contains(\"-\") && !have.Contains(\"-\")) continue;" in block(state, "public static string ReadyVersion(string have, params string[] builders) {"),
           "a test's builder on the PC can be taken for a release's")
-    unfinished = "if (rando && !back && SaveSlots.SeedUnfinished(dir)) {"
+    unfinished = "if (rando && SaveSlots.SeedUnfinished(dir)) {"
     check(ordered(play, unfinished, "if (problem != null) {", "Anyway(", "SaveSlots.SeedKeep") and
           "return;" in play[play.find(unfinished):play.find("if (problem != null) {")] and
           play.count("catch { }") == play[play.index("if (StopForUpdate()) return;   // (and once more"):].count("catch { }") and
