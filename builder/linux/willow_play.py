@@ -221,6 +221,12 @@ def is_save(game, name):
     return name.lower() in [n.lower() for n in names]
 
 
+def new_seeds_old(game, files):
+    """where the launcher's New seed lets a save's old kept files wait while it writes the new settings. A stop or a held file
+    can leave them there beside settings that aren't theirs, so they are the save's only when they fit those (seed_find)"""
+    return os.path.join(game, "user", SLOTS, ".g", os.path.basename(files))
+
+
 def old_left(game, target):
     """where an old one that a stop left can be: where it waits now, and for a kept one, X.old, when that is no save's"""
     old = swap_names(game, target)[1]
@@ -396,6 +402,9 @@ def seed_find(game, name):
     text, files = seed_kept(game, name)
     if not os.path.lexists(files):
         files = next((left for left in old_left(game, files) if os.path.isdir(left)), files)
+    waits = new_seeds_old(game, files)
+    if not os.path.lexists(files) and os.path.isfile(text) and seed_ok(waits, read_lines(text)):
+        files = waits
     if not os.path.lexists(text) and os.path.isfile(text + ".was") and seed_ok(files, read_lines(text + ".was")):
         text += ".was"
     return text, files
@@ -576,7 +585,7 @@ def seed_keep(game, name, chosen=False):
         return
     if none:   # (nothing takes its place, so a whole one is safe first)
         protect(game, files, "Chests were turned off for \"%s\"." % name, read_lines(text))
-    elif not chosen and (items_of(files) is None or items_moved(files, mod)):
+    elif not chosen and seed_whole(files) and (items_of(files) is None or items_moved(files, mod)):
         protect(game, files, "Another seed was made for \"%s\"." % name, read_lines(text))
     if os.path.isfile(text) and read_lines(text) != lines:
         os.replace(text, aside)

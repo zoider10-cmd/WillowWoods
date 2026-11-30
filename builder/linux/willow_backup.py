@@ -31,7 +31,8 @@ LIST, MARK, UNFINISHED = "backup.txt", "unfinished.txt", "A Willow Woods backup 
 FIRST = "willow-backup 1"
 AREAS = (("s", "user/save_slots"), ("c", "user/save_copies"), ("m", "mods/rando-seed"), ("a", "user/willow_seeds_set_aside"))
 # (what is made from a seed, or is one: left out of an incomplete backup when there is no room for it)
-BIG = ("user/save_slots/seeds/", "user/save_slots/.n/", "user/save_slots/.d/", "user/willow_seeds_set_aside/", "user/willow_stage", "mods/")
+BIG = ("user/save_slots/seeds/", "user/save_slots/.n/", "user/save_slots/.o/", "user/save_slots/.g/", "user/save_slots/.d/",
+       "user/willow_seeds_set_aside/", "user/willow_stage", "mods/")
 TREES = ["user/" + name + end for name in ("save", "save_rando", "save_mq") for end in ("", ".old")] + \
     ["user/save_slots", "user/save_copies", "user/willow_seeds_set_aside", "mods/rando-seed", "mods/.n", "mods/.o", "mods/.d", "mods/.s"]
 WRITTEN = ["hookshot_options.ini", "hookshot_cosmetics.ini", "hookshot_env.txt", "language.txt", "rando_last_settings.txt", "item_slots.txt",
