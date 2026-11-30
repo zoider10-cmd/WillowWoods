@@ -19,7 +19,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from srccut import between  # noqa: E402
+from srccut import between, block  # noqa: E402
 
 RUN_ALL_ARGS = ["--cc", "{cc}"]
 RUN_ALL_SKIP = {"windows": "the Linux half (/proc, flock): Windows' is tried with a real update"}
@@ -88,6 +88,60 @@ int main(int argc, char **argv) {
     return 0;
 }
 '''
+
+
+# (the real update_unfinished() and Linux's real MessageBoxA; FAKE_SDL stands in for the SDL beside the game, and only writes
+# down what it is asked to show: no window can open)
+SAY = r'''
+#define _GNU_SOURCE
+#include "update_mark.h"
+#include <dlfcn.h>
+#include <stdint.h>
+#include <stdlib.h>
+typedef void *HWND;
+typedef const char *LPCSTR;
+typedef unsigned UINT;
+#define MB_OK 0
+#define MB_ICONERROR 0
+@MESSAGE@
+@UNFINISHED@
+int main(int argc, char **argv) { return update_unfinished(argc, argv) ? 1 : 0; }
+'''
+FAKE_SDL = r'''
+#include <stdint.h>
+#include <stdio.h>
+int SDL_ShowSimpleMessageBox(uint32_t flags, const char *title, const char *text, void *window) {
+    (void)flags, (void)window;
+    printf("shown: %s: %.60s\n", title, text);
+    return 0;
+}
+'''
+
+
+def check_said(tmp, cc, failed):
+    main_c = (ROOT / "host" / "hos_main.c").read_text(encoding="utf-8")
+    posix = (ROOT / "host" / "posix" / "win32_posix.c").read_text(encoding="utf-8")
+    loads = "static void load_message_box(void) {"
+    code = SAY.replace("@MESSAGE@", block(posix, "int MessageBoxA(HWND w, LPCSTR text, LPCSTR caption, UINT type) {"))
+    code = code.replace("@UNFINISHED@", (block(main_c, loads) if loads in main_c else "") + "\n" +
+                        block(main_c, "static int update_unfinished(int argc, char **argv) {"))
+    program = build(cc, tmp, "say", code)
+    for marked, args, env, shown in ((True, [], {}, True), (True, ["--prepare-shaders"], {}, False),
+                                     (True, [], {"HOS_HEADLESS": "1"}, False), (True, [], {"HOS_HEADLESS": "0"}, True),
+                                     (False, [], {}, False)):
+        with tempfile.TemporaryDirectory(dir=tmp) as d:
+            game = Path(d)
+            exe = place(game, "bin", program)
+            fake = game / "fake.c"
+            fake.write_text(FAKE_SDL, encoding="utf-8")
+            for name in ("libSDL3.so.0", "libSDL2-2.0.so.0"):   # (both, so that neither of this PC's own is ever loaded)
+                subprocess.run([cc, "-shared", "-fPIC", "-Wl,-soname," + name, str(fake), "-o", str(game / "bin" / name)], check=True)
+            if marked:
+                (game / MARK).write_text("")
+            clean = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "HOS_HEADLESS")}
+            r = subprocess.run([str(exe)] + args, env=dict(clean, **env), capture_output=True, text=True, timeout=30)
+            if (r.returncode, r.stdout.startswith("shown: Willow Woods: An update"), "didn't finish" in r.stderr) != (marked, shown, marked):
+                failed.append("mark %s, %s, %s: exit %d, %r, %r" % (marked, args, env, r.returncode, r.stdout, r.stderr[:60]))
 
 
 def build(cc, folder, name, code):
@@ -173,6 +227,7 @@ def main():
         tmp = Path(tmp)
         check_restart(tmp, build(a.cc, tmp, "restart", RESTART.replace("@RELAUNCH@", relaunch)), failed)
         check_look(tmp, build(a.cc, tmp, "look", LOOK), failed)
+        check_said(tmp, a.cc, failed)
     for line in failed:
         print("FAIL: " + line)
     if failed:

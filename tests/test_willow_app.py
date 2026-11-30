@@ -130,6 +130,17 @@ class App(unittest.TestCase):
                     self.assertEqual((7, second) if opens else (1, first), (code, app.chosen()), "nothing else is remembered")
                     self.assertTrue(mark.is_file())
 
+    def test_another_game_whose_update_did_not_finish_is_not_remembered(self):
+        first, second = self.game("first"), self.game("second")
+        Path(second, ".willow-update").write_text("{}")
+        self.assertIsNone(self.find(["pick", "close"], [second]))
+        self.assertIsNone(app.chosen())
+        app.keep(first)
+        answers = ["pick", "close"]
+        self.assertIsNone(app.another(first, lambda *a: answers.pop(0), lambda: second))
+        self.assertEqual(first, app.chosen())
+        self.assertEqual(2, len([t for t in self.told if "didn't finish" in t and second in t]))
+
     def test_the_way_to_finish_that_is_said_is_there(self):
         # (no version's menu finishes an update yet; a later version that can may have started it)
         game = self.game()
