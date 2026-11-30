@@ -140,15 +140,35 @@ class Over(D.Calc):
         return out
 
 
+def own_ways(rules, since):
+    """{the actor's hash in decimal: [way, ...]} of OWN_FILE's rules first used from placement since (None: OWN_FROM's)"""
+    own = own_rules()
+    return {str(int(k[len(OWN_PREFIX):], 16)): v for k, v in rules.items()
+            if k.startswith(OWN_PREFIX) and own[k[len(OWN_PREFIX):]].get("from") == since}
+
+
+def add_from(since, key):
+    """one variant's ways of the rules first used from placement since, worked out alone"""
+    forest, gate, door = key.split(",")[:3]
+    calc = Over(forest, gate, door == "1", key.endswith(",ms"))
+    calc.locations["overworld"] = {OWN_PREFIX + h for h, e in own_rules().items() if e.get("from") == since}
+    return own_ways(calc.rules(), since)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--variant", action="append", help="forest,gate,door[,ms] (e.g. open,open,1); all of them without it")
     p.add_argument("--master-sword", action="store_true", help="the variants with the Master Sword shuffled (door 1, ',ms') in place of the others")
     p.add_argument("--area")
     p.add_argument("--write")
+    p.add_argument("--add-from", type=int, help="work out only the rules first used from that placement, and print them as JSON "
+                   "({a variant: its \"own_from\" of that placement}): the table's other parts stay as they are")
     a = p.parse_args()
     wanted = a.variant or ([variant_key(f, g, True, True) for f in FORESTS for g in GATES] if a.master_sword else
                            [variant_key(f, g, d) for f in FORESTS for g in GATES for d in DOORS])
+    if a.add_from:
+        print(json.dumps({key: add_from(a.add_from, key) for key in wanted}, sort_keys=True))
+        return
     out = {}
     for key in wanted:
         forest, gate, door = key.split(",")[:3]
@@ -156,7 +176,10 @@ def main():
         rules = calc.rules()
         out[key] = {"by_actor": D.by_actor({"overworld": {k: v for k, v in rules.items() if not k.startswith(OWN_PREFIX)}}, calc.pins),
                     "named": {n: rules[n] for n in NAMED if n in rules},
-                    "own": {str(int(k[len(OWN_PREFIX):], 16)): v for k, v in rules.items() if k.startswith(OWN_PREFIX)}}
+                    "own": own_ways(rules, None)}
+        later = sorted({e["from"] for e in own_rules().values() if "from" in e})
+        if later:   # (each read from its own placement on: rando_seed.py overworld_own)
+            out[key]["own_from"] = {str(n): own_ways(rules, n) for n in later}
         missing = [n for n in NAMED if n not in rules]
         if missing:
             print("not in the logic: %s" % ", ".join(missing))

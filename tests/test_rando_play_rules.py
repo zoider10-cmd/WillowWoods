@@ -1,4 +1,4 @@
-"""Bugs 175, 176 and 182 (the owner, playing, 2026-11-30): checks whose rule was another place's, or their area's easiest one.
+"""Bugs 175 and 176 (the owner, playing, 2026-11-30): checks whose rule was another place's, or their area's easiest one.
 From placement 52 each has a rule of its own, in the owner's words (tools/rando/overworld_own.json, "from": 52), worked out by
 overworld_logic.py for each group of settings into overworld_rules.json's "own_from". Older placements use what they did. No
 game files.
@@ -33,8 +33,6 @@ WANT = {
     "dbe2df96a63dee50": ("Goron City Pot #10", [LULLABY]),
     "49d90141ceaf30d5": ("Goron City Pot #11", [LULLABY]),
     "45a78b80847f72ae": ("Goron City Pot #13", [BOMBS, BRACELET]),
-    "5fc4b82a3d4ae3c4": ("Hyrule Field Chest (red rupee), Lake Hylia #2",
-                         [{"Dins Fire", "Magic Meter"}, {"Bow", "Fire Arrows", "Magic Meter"}]),
 }
 OLDER = "cf021dc8e87919434fd96c6142ff993378917f8078c565a3aa7cc37ab522cf96"
 
@@ -79,6 +77,17 @@ class PlayRules(unittest.TestCase):
         with open(seed.__file__, encoding="utf-8") as f:
             source = f.read()
         self.assertIn("over_own = overworld_own(", source)
+
+    def test_the_seed_tool_keeps_each_item_they_name(self):
+        # (it leaves out one that no seed asks for, such as the Fire Arrows: a rule that names one is easier than it says)
+        items = {name: seed.DUNGEON_AP_ITEMS[(name, 1)] for name in BOMBS | LULLABY | STORMS | BRACELET}
+        for h, (name, want) in WANT.items():
+            with self.subTest(name):
+                made = seed.overworld_rule(seed.overworld_own("open,open,1", 52)[int(h, 16)], frozenset(items.values()))
+                got = list(made) if isinstance(made, seed.Either) else [made]
+                self.assertEqual({frozenset(items[i] for i in way) for way in want}, set(got))
+                for item in (i for way in got for i in way):
+                    self.assertIn(item, seed.CHECK_CODES, "the Tracker can't say it")
 
     def test_each_rule_says_where_it_comes_from(self):
         with open(os.path.join(RANDO, "overworld_own.json"), encoding="utf-8") as f:

@@ -16,6 +16,15 @@
    "sure": true,
    "why": "Atlas (child plants by the Bolero platform, adult rides the leaf in the Goron Tunic) = ootrr 'DMC Volcano Freestanding PoH'; at() on the warp since a child can't enter DMC Central in this engine"
   },
+  "0dedcb2381194e4c": {
+   "area": "Hyrule Field",
+   "from": 52,
+   "name": "Pot #11",
+   "region": "Hyrule Field",
+   "rule": "is_child and has_explosives",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 175): explosives (in the child's map alone)"
+  },
   "10266fe15a73cb29": {
    "area": "Hyrule Field",
    "name": "Chest (red rupee) #1",
@@ -56,6 +65,15 @@
    "sure": true,
    "why": "owner 2026-11-23: adult Hookshot, child Boomerang (actor CA, Nocturnal, beside the tunnel-ledge chest; the Atlas crate text likely belongs to 7d8ec14bdd1f6341)"
   },
+  "3402f3c6ed4ed974": {
+   "area": "Hyrule Field",
+   "from": 52,
+   "name": "Pot #9",
+   "region": "Hyrule Field",
+   "rule": "is_child and has_explosives",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 175): explosives (in the child's map alone)"
+  },
   "35b54149ba5a641a": {
    "area": "Goron City",
    "name": "Chest (purple rupee) #2",
@@ -88,6 +106,42 @@
    "sure": true,
    "why": "Mido's house chests (review: sure); ootrr's four 'KF Midos ... Chest' are all True"
   },
+  "454abd719a4419d6": {
+   "area": "Hyrule Castle",
+   "from": 52,
+   "name": "Pot #6",
+   "region": "HC Storms Grotto",
+   "rule": "has_explosives",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 175): explosives, ocarina and Song of Storms; the grotto's way in asks for the song"
+  },
+  "45a78b80847f72ae": {
+   "area": "Goron City",
+   "from": 52,
+   "name": "Pot #13",
+   "region": "Goron City",
+   "rule": "is_child and (has_explosives or Progressive_Strength_Upgrade)",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 176): explosives or the Goron's Bracelet, and access (the child's map alone) = ootrr 'GC Medigoron Pot'"
+  },
+  "48ac6ea5f7ecb229": {
+   "area": "Hyrule Field",
+   "from": 52,
+   "name": "Pot #10",
+   "region": "Hyrule Field",
+   "rule": "is_child and has_explosives",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 175): explosives (in the child's map alone)"
+  },
+  "49d90141ceaf30d5": {
+   "area": "Goron City",
+   "from": 52,
+   "name": "Pot #11",
+   "region": "Goron City",
+   "rule": "is_child and can_play(Zeldas_Lullaby)",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 176): Zelda's Lullaby and access (the child's map alone) = ootrr's way into GC Darunias Chamber"
+  },
   "4fdf975f9a02007c": {
    "area": "Hyrule Field",
    "name": "Chest (purple rupee)",
@@ -95,6 +149,24 @@
    "rule": "can_play(Song_of_Storms) and (has_adult_sword or can_use(Sticks) or can_use(Kokiri_Sword) or can_use(Dins_Fire))",
    "sure": true,
    "why": "the owner, 2026-11-23 (after their run): the Song of Storms too, and a way to kill the two ReDeads (the N64 Kak Redead Grotto's)"
+  },
+  "53f785f5fb342fa0": {
+   "area": "Hyrule Castle",
+   "from": 52,
+   "name": "Pot #5",
+   "region": "HC Storms Grotto",
+   "rule": "has_explosives",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 175): explosives, ocarina and Song of Storms; the grotto's way in asks for the song"
+  },
+  "5721af9bb3c4fabb": {
+   "area": "Goron City",
+   "from": 52,
+   "name": "Pot #4",
+   "region": "Goron City",
+   "rule": "is_child",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 176): only access to Goron City (the child's map alone)"
   },
   "58c75badf059ca54": {
    "area": "Death Mountain Crater",
@@ -111,6 +183,24 @@
    "rule": "is_adult and can_use(Silver_Gauntlets) and can_use(Iron_Boots) and can_use(Zora_Tunic)",
    "sure": true,
    "why": "the owner, 2026-11-23: needs the Silver Gauntlets, the Iron Boots and the Zora Tunic (the grotto under the silver rock, the chest under water)"
+  },
+  "64624a06ede811cd": {
+   "area": "Goron City",
+   "from": 52,
+   "name": "Pot #7",
+   "region": "Goron City",
+   "rule": "is_child",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 176): only access to Goron City (the child's map alone)"
+  },
+  "69e1cb97319bdc36": {
+   "area": "Hyrule Field",
+   "from": 52,
+   "name": "Pot #8",
+   "region": "Hyrule Field",
+   "rule": "is_child and has_explosives",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 175): explosives (in the child's map alone)"
   },
   "6a8d9b2373d08fcb": {
    "area": "Kakariko Village",
@@ -160,6 +250,15 @@
    "sure": true,
    "why": "Atlas (soil in the bridge area) = ootrr 'LW GS Bean Patch Near Bridge' (pin pool-swapped)"
   },
+  "81f54651e44c00b4": {
+   "area": "Goron City",
+   "from": 52,
+   "name": "Pot #2",
+   "region": "Goron City",
+   "rule": "is_child",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 176): only access to Goron City (the child's map alone)"
+  },
   "8325fea55edfbe97": {
    "area": "Zora's River",
    "name": "Gold Skulltula, night #2",
@@ -183,6 +282,15 @@
    "rule": "is_adult",
    "sure": true,
    "why": "the owner, 2026-11-23 (screenshots): in the open by the bridge over the river, north-east of the field, by the Zora's River side; an adult's, nothing else"
+  },
+  "8f48717b5bdcac43": {
+   "area": "Goron City",
+   "from": 52,
+   "name": "Pot #5",
+   "region": "Goron City",
+   "rule": "is_child and can_play(Zeldas_Lullaby)",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 176): Zelda's Lullaby and access (the child's map alone) = ootrr's way into GC Darunias Chamber"
   },
   "9652edaf3158c9b6": {
    "area": "Kokiri Forest",
@@ -312,6 +420,15 @@
    "sure": true,
    "why": "Atlas (House of Skulltula's front, sword) = ootrr 'Kak GS Skulltula House'"
   },
+  "dbe2df96a63dee50": {
+   "area": "Goron City",
+   "from": 52,
+   "name": "Pot #10",
+   "region": "Goron City",
+   "rule": "is_child and can_play(Zeldas_Lullaby)",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 176): Zelda's Lullaby and access (the child's map alone) = ootrr's way into GC Darunias Chamber"
+  },
   "dc8113831c56b194": {
    "area": "Hyrule Field",
    "name": "Gold Skulltula, night",
@@ -327,6 +444,15 @@
    "rule": "is_adult",
    "sure": true,
    "why": "the owner, 2026-11-23: nothing but reaching it as an adult in the fortress"
+  },
+  "eb4b316000a26034": {
+   "area": "Goron City",
+   "from": 52,
+   "name": "Pot #8",
+   "region": "Goron City",
+   "rule": "is_child",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 176): only access to Goron City (the child's map alone)"
   },
   "ec3f782c547551a1": {
    "area": "Hyrule Field",

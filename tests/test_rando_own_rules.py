@@ -38,7 +38,9 @@ def main():
     table = json.load(open(os.path.join(RANDO, "overworld_rules.json"), encoding="utf-8"))["variants"]
     for key, v in table.items():
         got = v.get("own", {})
-        missing = [h for h in own if str(int(h, 16)) not in got]
+        later = v.get("own_from", {})   # (each in its own placement's part: OWN_FROM's, or its "from")
+        missing = [h for h, e in own.items() if str(int(h, 16)) not in (later.get(str(e["from"]), {}) if "from" in e else got)]
+        check(not [h for h, e in own.items() if "from" in e and str(int(h, 16)) in got], "variant %s changes an older seed's rules" % key)
         check(not missing, "variant %s has no ways for %d of our rules (overworld_logic.py --write not run?)" % (key, len(missing)))
         check(all(not k.startswith("OWN ") for k in v.get("named", {})), "variant %s names an OWN location" % key)
     check(seed.PLACEMENT >= seed.OWN_FROM == 26, "new seeds are not made from OWN_FROM")
