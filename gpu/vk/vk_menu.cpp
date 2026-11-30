@@ -3371,6 +3371,10 @@ constexpr LogicItem kLogicItems[] = {
     {"SO", "Song of Storms", {"Song of Storms"}},
     {"RQ", "Requiem of Spirit", {"Requiem of Spirit"}},
     {"NC", "Nocturne of Shadow", {"Nocturne of Shadow"}},
+    // (and from placement 51, SONG_MORE)
+    {"SU", "Sun's Song", {"Sun's Song"}},
+    {"MI", "Minuet of Forest", {"Minuet of Forest"}},
+    {"BF", "Bolero of Fire", {"Bolero of Fire"}},
     // (The tunics, placement 12: tools/rando/rando_seed.py TUNICS)
     {"GT", "Goron Tunic", {"Goron Tunic"}},
     {"ZT", "Zora Tunic", {"Zora Tunic"}},

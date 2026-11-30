@@ -7738,6 +7738,7 @@ CHECK_CODES = collections.OrderedDict((
     ("Item_Gauntlet_Goron", "GB"), ("Item_Scale_Silver", "SS"), ("Item_Wallet_Medium", "AW"), ("Item_Wallet_Large", "GW"),
     ("Item_Melody_ZeldaLullaby", "ZL"), ("Item_Melody_EponaSong", "EP"), ("Item_Melody_SariaSong", "SR"), ("Item_Melody_TimeSong", "ST"),
     ("Item_Melody_StormSong", "SO"), ("Item_Melody_SpiritRequiem", "RQ"), ("Item_Melody_ShadowNocturne", "NC"),
+    ("Item_Melody_SunSong", "SU"), ("Item_Melody_ForestMinuet", "MI"), ("Item_Melody_FireBolero", "BF"),
     ("Obj_Armor_Goron", "GT"), ("Obj_Armor_Zora", "ZT"), (BOTTLE, "BO"), ("Item_ZeldaLetter", "LE"), ("Item_Ocarina_Fairy", "FO"),
     ("Item_FairyBless_MPDouble", "MG"), ("Weapon_Sword_Master", "MW"), (HOOK, "HS"), ("Item_DinFire", "DF"), ("Item_Scale_Gold", "GS")))   # (the tunics, placement 12: TUNICS; MW: Shuffle the Master Sword, MASTER; HS: Shuffle Dampe's Hookshot, HOOK)
 
@@ -11199,7 +11200,9 @@ def main():
                               gift_place(gifts[h].key, ("CA",))[0] == "A" if h in gifts else grown(h, where(h)), a.open_forest, where(h),
                          a.door_song, sword_asked=not no_sword(h))
                  for h, n in needs.items()}
-    bolero = LETTER_BOLERO in PROGRESSION and a.songs != 0
+    # (always False until placement 51, as the Bolero didn't gate. It does since, but its warp is an adult's in the tables, and nothing
+    #  shows that young Link can leave the crater's platform for Goron City: ask the owner before this is ever True)
+    bolero = False
     letter_gate = (lambda need, area: letter_need(need, area, bolero)) if a.letter else (lambda need, area: need)
     gate = (lambda need, area: ocarina_need(letter_gate(need, area))) if a.ocarina else letter_gate
     needs = {h: gate(n, where(h)) for h, n in needs.items()}

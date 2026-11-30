@@ -260,8 +260,8 @@ def main():
     menu = (ROOT / "gpu" / "vk" / "vk_menu.cpp").read_text(encoding="utf-8")
     items = (ROOT / "gpu" / "vk" / "oot_cheat_items.h").read_text(encoding="utf-8")
     rows = {"ZL": "Zelda's Lullaby", "EP": "Epona's Song", "SR": "Saria's Song", "ST": "Song of Time", "SO": "Song of Storms", "RQ": "Requiem of Spirit",
-            "NC": "Nocturne of Shadow"}
-    check({S.CHECK_CODES[s] for s in S.SONG_GATES} == set(rows) and
+            "NC": "Nocturne of Shadow", "SU": "Sun's Song", "MI": "Minuet of Forest", "BF": "Bolero of Fire"}
+    check({S.CHECK_CODES[s] for s in S.SONG_GATES | S.SONG_MORE} == set(rows) and
           all('{"%s", "%s", {"%s"}},' % (code, name, name) in menu and 'OOT_ITEM("%s", ' % name in items for code, name in rows.items()),
           "the menu does not know a gating song's letters, or names a row the Inventory page has not")
     longest = len(",".join(S.CHECK_CODES.values()))
