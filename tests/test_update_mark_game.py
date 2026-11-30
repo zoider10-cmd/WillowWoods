@@ -111,7 +111,7 @@ def check_look(tmp, program, failed):
             ("bin", ".", True, 1), ("bin", ".", False, 1),    # (image.bin may be gone too: it must not be needed)
             (".", ".", True, 1), (".", ".", False, 1),        # (a folder with the game at its top)
             ("bin", None, True, 0), (".", None, True, 0),
-            ("other", ".", True, 0)):                         # (only a "bin" is looked out of)
+            ("other", ".", True, 0), ("abc", ".", True, 0), ("xbin", ".", True, 0)):   # (only a "bin" is looked out of)
         for kind in ("file", "link", "folder"):
             with tempfile.TemporaryDirectory(dir=tmp) as d:
                 game = Path(d) / "a game é"

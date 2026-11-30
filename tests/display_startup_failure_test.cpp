@@ -108,8 +108,10 @@ static void WaitForSingleObject(HANDLE h, unsigned timeout) {
     require(h == &game_token && timeout == INFINITE, "changed game-thread wait");
     ++waited;
 }
-static void load_hookshot_env() {}
-static void hos_game_layout() {}   // (host/game_layout.c: the game folder's cache/ and logs/)
+static unsigned changed;   // (what the game's start does before its window: none of it in an unfinished update's folder)
+static int update_unfinished(int, char**) { return mode == "update_unfinished"; }   // (host/update_mark.h)
+static void load_hookshot_env() { ++changed; }
+static void hos_game_layout() { ++changed; }   // (host/game_layout.c: the game folder's cache/ and logs/)
 static void hos_options_choose(int, char**) {}   // (host/options_path.c: the settings file, in the user folder)
 static void driver_cache_room() {}   // (host/hos_main.c: the drivers' shader caches' size, #2033)
 static void driver_cache_folder() {}   // (host/hos_main.c: the folder __GL_SHADER_DISK_CACHE_PATH names, made)
@@ -144,6 +146,13 @@ int main(int argc, char** argv) {
         int status;
         try { status = app_main(app_argc, app_argv); }
         catch (const ProcessExit& exit) { status = exit.code; }
+        if (mode == "update_unfinished") {
+            require(status == 1 && !changed && !threads && !loads && !inits && !windows && !offscreen && !game_argv,
+                    "the game went on in a folder whose update was cut short");
+            std::printf("PASS %s\n", mode.c_str());
+            return 0;
+        }
+        require(changed == 2, "the start's own steps were left out");
         require(game_argc == app_argc && game_argv == app_argv, "changed argument handoff");
         if (mode == "load_failure" || mode == "init_failure" || mode == "window_failure") {
             require(status == 1, "unexpected display failure did not exit nonzero");

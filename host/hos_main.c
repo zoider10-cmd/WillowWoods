@@ -43,7 +43,22 @@ const char *hos_version(void) { return HOOKSHOT_VERSION; }   /* (discord_rpc.c's
 #include <unistd.h>
 #include <sys/syscall.h>
 #endif
+#include "update_mark.h"
 #include "hos_atomic_file.h"   /* (the files the saves' move copies, saves-moved.txt and the stand-ins' clean-up: whole or not at all) */
+
+/* (Willow Woods) the game doesn't start in a folder whose update was cut short (update_mark.h), and says so; not in a window
+   for the builder's --prepare-shaders, which nobody may be there to close */
+static int update_unfinished(int argc, char **argv) {
+    if (!hos_update_unfinished()) return 0;
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "--prepare-shaders")) {
+            fprintf(stderr, "%s\n", HOS_UPDATE_UNFINISHED);
+            return 1;
+        }
+    MessageBoxA(NULL, HOS_UPDATE_UNFINISHED, "Willow Woods", MB_OK | MB_ICONERROR);
+    return 1;
+}
+
 /* (linux) the separator of the paths the executable's folder is joined with */
 #ifdef _WIN32
 #define SEP 92
@@ -7023,6 +7038,7 @@ static int game_main(int argc, char **argv) {
         const int helper = hos_crash_helper_main(argc, argv);
         if (helper >= 0) return helper;
     }
+    if (update_unfinished(argc, argv)) return 1;   /* (before anything of the game is read, moved or written) */
     if (!narrow_paths_ok(argc, argv)) return 1;
     hos_game_layout();   /* (the game folder's cache/ and logs/, before anything writes there: host/game_layout.c) */
     {
@@ -7436,6 +7452,7 @@ int main(int argc, char **argv) {
         const int helper = hos_crash_helper_main(argc, argv);
         if (helper >= 0) return helper;
     }
+    if (update_unfinished(argc, argv)) return 1;   /* (before anything of the game is read, moved or written) */
     int hos_display_init(void);
     void hos_display_loop(void);
     hos_game_layout();   /* (the game folder's cache/ and logs/, before anything writes there, --prepare-shaders too: host/game_layout.c) */

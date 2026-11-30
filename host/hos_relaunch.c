@@ -17,6 +17,7 @@
 #include <string.h>
 #include <windows.h>
 #include "hos_relaunch.h"
+#include "update_mark.h"
 
 static volatile LONG relaunch_asked;
 
@@ -137,8 +138,28 @@ static void relaunch(void) {
 
 extern char **environ;
 
+/* (Willow Woods) the lock willow_play.py gave this process, which says the game is open: kept through a restart, or an
+   update could begin while the game started again is open */
+static int play_lock(int fd) {
+    static const char name[] = "/user/willow_play.lock";
+    char link[64], to[8192];
+    snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+    const ssize_t n = readlink(link, to, sizeof to - 1);
+    const size_t tail = sizeof name - 1;
+    return n > 0 && (size_t)n >= tail && !memcmp(to + (size_t)n - tail, name, tail);
+}
+
 static void relaunch(void) {
     HosRelaunch r;
+    /* (updated while it was open: /proc/self/exe would be the old program, with the new files) */
+    const int unfinished = hos_update_unfinished();
+    if (unfinished || hos_update_replaced()) {
+        hos_log("restart: the game was updated while it was open: it only exits");
+        hos_log_flush();
+        MessageBoxA(NULL, unfinished ? HOS_UPDATE_UNFINISHED : "The game was updated while it was open. Open it again.",
+                    "Willow Woods", MB_OK | MB_ICONERROR);
+        return;
+    }
     if (!hos_relaunch_command("/proc/self/cmdline", "/proc/self/environ", &r)) {
         hos_log("restart: this process's command was not found: the game only exits");
         hos_log_flush();
@@ -150,7 +171,7 @@ static void relaunch(void) {
         const int skip = dirfd(d);
         for (struct dirent *e; (e = readdir(d));) {
             const int fd = atoi(e->d_name);
-            if (fd > 2 && fd != skip) fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | FD_CLOEXEC);
+            if (fd > 2 && fd != skip && !play_lock(fd)) fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | FD_CLOEXEC);
         }
         closedir(d);
     }
