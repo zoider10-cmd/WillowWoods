@@ -93,12 +93,15 @@ class Saves(unittest.TestCase):
         self.put("user/save_rando/acc/progress.sav", "three")
         self.put("rando/collected.txt", "three's record")
         self.put("mods/rando-seed/romfs/a.bin", "seed five")
-        self.put("mods/rando-seed/rando_stamp.txt", "finished")   # (what the seed tool writes last)
+        self.put("mods/rando-seed/rando_manifest.txt", "romfs/a.bin\n")
+        self.put("mods/rando-seed/rando_stamp.txt", "placement 50 seed 5 chests 3\n")   # (what the seed tool writes last)
         self.put("mods/rando-seed/only_five.txt", "five")
         self.put("user/save_slots/save_rando/Owl/acc/progress.sav", "owl")
         self.put("user/save_slots/save_rando/Owl.collected.txt", "owl's record")
         self.put("user/save_slots/seeds/Owl.txt", "rando_seed=7\nrando_chests=1\n")
         self.put("user/save_slots/seeds/Owl/romfs/a.bin", "seed seven")
+        self.put("user/save_slots/seeds/Owl/rando_manifest.txt", "romfs/a.bin\n")
+        self.put("user/save_slots/seeds/Owl/rando_stamp.txt", "placement 50 seed 7 chests 1\n")
         self.put("user/save_slots/save_rando/Extra/acc/progress.sav", "extra")
         play.seed_keep(self.game, "Save 3")
         told = mock.patch.object(play, "tell", lambda text: self.told.append(text))
@@ -130,8 +133,10 @@ class Saves(unittest.TestCase):
         return ask
 
     def made(self, game, script, mod, on, log):
+        now = play.values(play.seed_lines(game))
         self.put("mods/rando-seed/romfs/a.bin", "a new seed")
-        self.put("mods/rando-seed/rando_stamp.txt", "finished")
+        self.put("mods/rando-seed/rando_manifest.txt", "romfs/a.bin\n")
+        self.put("mods/rando-seed/rando_stamp.txt", "placement 50 seed %s chests %s\n" % (now["rando_seed"], now.get("rando_chests", "0")))
         return None
 
     def test_the_list_is_read_as_windows_writes_it(self):
@@ -208,7 +213,7 @@ class Saves(unittest.TestCase):
         """a drive with no room for what the menu writes (it can still read, move and remove); seen gets each file tried"""
         def opened(path, mode="r", *rest, **more):
             if set(mode) & set("wxa"):
-                seen.append((os.path.basename(path), os.path.lexists(os.path.join(play.stage(self.game), "rando-seed.new"))))
+                seen.append((os.path.basename(path), os.path.lexists(play.swap_names(self.game, play.seed_mod(self.game))[0])))
                 raise OSError(28, "No space left on device")
             return open(path, mode, *rest, **more)
         return mock.patch.object(menu, "open", opened, create=True)
@@ -217,7 +222,7 @@ class Saves(unittest.TestCase):
         before, tried = self.tree(), []
 
         def full(game, name):   # (its copy fills the drive: the settings aren't changed yet)
-            os.makedirs(os.path.join(play.stage(game), "rando-seed.new"), exist_ok=True)
+            os.makedirs(play.swap_names(game, play.seed_mod(game))[0], exist_ok=True)
             raise OSError(28, "No space left on device")
         with mock.patch.object(play, "seed_in", full), self.no_room(tried), self.assertRaises(OSError) as stopped:
             menu.switch(self.game, "Owl")
@@ -231,7 +236,7 @@ class Saves(unittest.TestCase):
 
         def half(game, name):   # (the settings are changed, then the drive is full)
             self.put("hookshot_options.ini", "changed")
-            os.makedirs(os.path.join(play.stage(game), "rando-seed.new"), exist_ok=True)
+            os.makedirs(play.swap_names(game, play.seed_mod(game))[0], exist_ok=True)
             raise OSError(28, "No space left on device")
         with mock.patch.object(play, "seed_in", half), self.no_room(tried), self.assertRaises(menu.SaveError) as stopped:
             menu.switch(self.game, "Owl")
@@ -333,20 +338,25 @@ class Saves(unittest.TestCase):
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "rando_manifest.txt").write_text("romfs/a.bin\n")
             (folder / "rando_stamp.txt").write_text("placement 50 seed %s chests %s\n" % (number, chests))
+            (folder / "checks.txt").write_text("Forest|Chest|F|CA|1 2 3|-|00000000000000aa|Bow\n")   # (how it is told to be the same)
         (kept / "romfs/a.bin").unlink()   # (an older launcher's copy that stopped part way)
         whole = (mod / "romfs/a.bin").read_bytes()
         menu.switch(self.game, "Owl")
         self.assertEqual([whole, text], [(kept / "romfs/a.bin").read_bytes(), self.read("user/save_slots/seeds/Save 3.txt")])
         menu.switch(self.game, "Save 3")
         self.assertEqual(whole, (mod / "romfs/a.bin").read_bytes())
-        # (not surely the same seed: nothing moves, and both stay)
+        # (not surely the same seed: it is set aside, so that a damaged copy never stops a change of save, and both stay)
         (kept / "romfs/a.bin").unlink()
         (mod / "rando_stamp.txt").write_text("placement 50 seed %s chests %s\n" % (number + "9", chests))
-        before = self.tree()
-        with self.assertRaises(menu.SaveError) as stopped:
-            menu.switch(self.game, "Owl")
-        self.assertIn("Choose Play first", str(stopped.exception))
-        self.assertEqual(before, self.tree())
+        before = {str(p.relative_to(mod)): p.read_bytes() for p in mod.rglob("*") if p.is_file()}
+        half = {str(p.relative_to(kept)): p.read_bytes() for p in kept.rglob("*") if p.is_file()}
+        menu.switch(self.game, "Owl")
+        self.assertEqual("seed seven", self.read("mods/rando-seed/romfs/a.bin"))
+        aside = self.dir / "user/willow_seeds_set_aside/0001"
+        self.assertEqual(before, {str(p.relative_to(aside / "seed")): p.read_bytes() for p in (aside / "seed").rglob("*") if p.is_file()})
+        self.assertEqual(half, {str(p.relative_to(kept)): p.read_bytes() for p in kept.rglob("*") if p.is_file()})
+        self.assertEqual(text, (aside / "settings.txt").read_text())
+        self.assertIn("Save 3", (aside / "why.txt").read_text())
 
     def test_undoes_that_all_fail_stop_everything_after(self):
         real, n = os.rename, [0]

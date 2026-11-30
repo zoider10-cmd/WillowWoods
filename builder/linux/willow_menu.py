@@ -122,7 +122,7 @@ def saves(game):
 
 
 def kept(game, name):
-    return os.path.isfile(play.seed_kept(game, name)[0])
+    return os.path.isfile(play.seed_find(game, name)[0])
 
 
 def is_empty(game, name, current):
@@ -135,7 +135,7 @@ def free_save(game):
 
     def unused(name):
         return not same(name, current) and not has_files(waiting(game, name)) and not kept(game, name) and \
-            not os.path.lexists(play.seed_kept(game, name)[1]) and not os.path.lexists(record(game, name))
+            not os.path.lexists(play.seed_find(game, name)[1]) and not os.path.lexists(record(game, name))
     for name in names:
         if unused(name):
             return name
@@ -167,6 +167,22 @@ def _put_back(path, data):
         os.replace(path + ".part", path)
 
 
+def left_stage(game, stage):
+    """what an old change of save left in its folder: a seed is set aside, and any other file stays, in a folder of its own"""
+    for there in sorted(os.listdir(stage)):
+        path = os.path.join(stage, there)
+        if there.startswith("rando-seed") and os.path.isdir(path):
+            play.protect(game, path, "It was left by a change of save.", half=not there.endswith(".new"))
+            play.remove_tree(path)
+    if not has_files(stage):
+        shutil.rmtree(stage)
+        return
+    n = 1
+    while os.path.lexists("%s_%d" % (stage, n)):
+        n += 1
+    os.rename(stage, "%s_%d" % (stage, n))
+
+
 def switch(game, name, new_seed=None):
     """The save `name` made the one played, with its seed: the one played goes out whole, the chosen one comes in. new_seed:
     name is a save free_save gave, and these lines are its seed's settings (its files are made after, by the seed tool).
@@ -189,21 +205,31 @@ def switch(game, name, new_seed=None):
             raise SaveError("%s is a link, so nothing was changed." % path)
     if has_files(here) and os.path.lexists(out):
         raise SaveError("\"%s\" has saves waiting already, so nothing was changed. Look in:\n%s" % (current, out))
+    play.check_closed(game)
+    none_kept, mod = not kept(game, current), play.seed_mod(game)
     # (with none kept, it would take another's later. With the randomizer off, Play can't make it: then it isn't asked for)
-    if play.rando_on(game) and has_files(here) and not kept(game, current) and play.unfinished_seed(game):
+    if play.rando_on(game) and has_files(here) and none_kept and play.seed_bad(game):
         raise SaveError("The randomizer seed of \"%s\" isn't finished, so nothing was changed. Choose Play first, to make it again."
                         % current)
-    # (the seed there is can be the only whole one of this save: an older launcher's copy could stop part way)
-    if has_files(here) and kept(game, current) and not play.seed_repair(game, current) and play.seed_whole(play.seed_mod(game)) and \
-            play.rando_on(game):
-        raise SaveError("The copy of the randomizer seed of \"%s\" isn't whole, and the seed there is now may not be the same one, so "
-                        "nothing was changed. Choose Play first." % current)
+    play.live_settle(game)
+    if none_kept:
+        play.seed_keep(game, current)   # (as Windows: one never played from here keeps the seed there is now)
+    elif has_files(here):
+        play.seed_repair(game, current)   # (an older launcher's copy could stop part way)
+    # (a damaged copy never stops a change of save: the seed there is, is set aside when no copy is the same)
+    held, why = os.path.join(os.path.dirname(mod), ".s"), "\"%s\" was played, then another save was chosen." % current
+    if new_seed is not None or kept(game, name):
+        play.protect(game, mod, why, half=has_files(here) and play.seed_state(game, current) not in ("whole", "none"))
+    for left in (held, *play.swap_names(game, mod)[1:2]):   # (an old switch's or swap's: its seed is safe, or stays)
+        if os.path.lexists(left) and (left == held or os.path.lexists(mod)):
+            play.protect(game, left, "It was left by a change that was stopped.", half=True)
+            play.remove_tree(left)
     if os.path.isdir(stage):   # (an old switch's leavings: that one ended well, or SWITCHING would still be there)
-        shutil.rmtree(stage)
+        left_stage(game, stage)
     os.makedirs(root(game), exist_ok=True)
     os.makedirs(stage)
-    if not kept(game, current):
-        play.seed_keep(game, current)   # (as Windows: one never played from here keeps the seed there is now)
+    text = play.seed_settle(game, name)[0]
+    play.check_closed(game)
     marker, undo = play.switching(game), []
 
     def back(target, source):   # (never over a file: rename replaces it, and it can be the only copy when its own move back failed)
@@ -234,14 +260,12 @@ def switch(game, name, new_seed=None):
             move(now_record, out_record)
         if os.path.isfile(come_record):
             move(come_record, now_record)
-        text = play.seed_kept(game, name)[0]
         if new_seed is not None:
             os.makedirs(os.path.dirname(text), exist_ok=True)
             write(text, new_seed)
         if os.path.isfile(text):
-            mod = play.seed_mod(game)
             if os.path.isdir(mod):
-                move(mod, os.path.join(stage, "rando-seed"))
+                move(mod, held)   # (beside it: mods/ can be on another drive than user/)
             options = play.options_file(game)
             before = _bytes(options)
             undo.append(lambda: _put_back(options, before))
@@ -258,7 +282,7 @@ def switch(game, name, new_seed=None):
     except BaseException as e:
         # (the copy of the chosen seed that isn't whole first: on a full drive, its room is what the rest needs. Never the
         #  stage's other folders: the seed and the save that were played are there)
-        shutil.rmtree(os.path.join(stage, os.path.basename(play.seed_mod(game)) + ".new"), ignore_errors=True)
+        shutil.rmtree(play.swap_names(game, mod)[0], ignore_errors=True)
         again = None
         for step in reversed(undo):   # (every one, whichever fails: the saves go back even when a file can't be written)
             try:
@@ -272,6 +296,8 @@ def switch(game, name, new_seed=None):
         os.remove(marker)
         raise
     os.remove(marker)
+    if os.path.isdir(held):
+        shutil.rmtree(held, ignore_errors=True)   # (it was protected before anything was moved)
     shutil.rmtree(stage, ignore_errors=True)
 
 
@@ -281,7 +307,8 @@ def drop_new(game, name):
     current, names, slots = saves(game)
     if same(name, current) or has_files(waiting(game, name)):
         return
-    text, files = play.seed_kept(game, name)
+    text, files = play.seed_settle(game, name)
+    play.protect(game, files, "\"%s\" was a new save that could not be made." % name, play.read_lines(text))
     if os.path.isfile(text):
         os.remove(text)
     if os.path.isdir(files):
@@ -304,7 +331,7 @@ def id_of(lines):
 
 def seed_of(game, name):
     """the lines of the save's own seed, else the settings there are now"""
-    return play.read_lines(play.seed_kept(game, name)[0]) if kept(game, name) else play.seed_lines(game)
+    return play.read_lines(play.seed_find(game, name)[0]) if kept(game, name) else play.seed_lines(game)
 
 
 def new_lines(game, seed, picks=None, start=None):
@@ -324,7 +351,7 @@ def new_save(game, name, lines, tool=play.run_tool):
     was_on = play.rando_on(game)
     switch(game, name, lines)
     problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
-    if problem is None and play.unfinished_seed(game):
+    if problem is None and play.seed_bad(game):
         problem = "The seed tool didn't finish the seed."
     if problem is None and not os.path.isdir(play.seed_mod(game)):
         problem = "The seed tool made no seed. Are Chests off in these settings? In Randomizer settings, turn them on or " \

@@ -123,7 +123,10 @@ class WillowPlay(unittest.TestCase):
 
     def test_the_new_settings_become_the_saves(self):
         self.another_seed()
-        self.assertTrue(self.prepare(self.ask("new"), self.tool()))
+
+        def made(game, script, *rest):
+            self.put("mods/rando-seed/rando_stamp.txt", "placement 50 seed 9 chests 1\nfixes 1\n")
+        self.assertTrue(self.prepare(self.ask("new"), made))
         self.assertIn("rando_seed=9", self.read("user/save_slots/seeds/Save 3.txt"))
         self.assertEqual("seed nine", self.read("user/save_slots/seeds/Save 3/romfs/a.bin"))
 
@@ -212,7 +215,11 @@ class WillowPlay(unittest.TestCase):
     def test_the_new_settings_chosen_are_not_held_to_the_old_seed(self):
         self.run_on_a_seed()
         self.put("hookshot_options.ini", "rando_on=1\nrando_seed=9\nrando_chests=3\n")
-        self.assertTrue(self.prepare(self.ask("new"), self.writes(self.other_seeds()[0])))
+
+        def made(*args):
+            self.put("mods/rando-seed/rando_stamp.txt", "placement 50 seed 9 chests 3\nfixes 1\n")
+            return self.writes(self.other_seeds()[0])(*args)
+        self.assertTrue(self.prepare(self.ask("new"), made))
         self.assertIn("aa|Nut", self.read("user/save_slots/seeds/Save 3/checks.txt"))
 
     def test_an_empty_save_is_not_asked_about(self):
@@ -410,7 +417,11 @@ class WillowPlay(unittest.TestCase):
         (self.game / self.KEPT / "romfs/a.bin").unlink()
         (self.game / "mods/rando-seed/romfs/a.bin").unlink()   # (nor is the seed there whole: nothing to keep instead)
         before = {k: v for k, v in self.tree().items() if k.startswith(self.KEPT)}
-        self.assertFalse(self.prepare(self.ask("no"), self.writes(self.other_seeds()[0])))
+        def made(*args):   # (whole again, its items elsewhere)
+            self.put("mods/rando-seed/romfs/a.bin", "made again")
+            return self.writes(self.other_seeds()[0])(*args)
+        self.assertFalse(self.prepare(self.ask("yes", "no"), made))
+        self.assertIn("items can move", self.asked[0][1])
         self.assertIn("moved its items", self.asked[-1][1])
         self.assertEqual(before, {k: v for k, v in self.tree().items() if k.startswith(self.KEPT)})
 
@@ -441,12 +452,12 @@ class WillowPlay(unittest.TestCase):
         self.assertEqual(["seed five"] * 2, [self.read("mods/rando-seed/romfs/a.bin"), self.read(self.KEPT + "/romfs/a.bin")])
         # (and its settings, put aside before its files changed)
         os.rename(str(kept) + ".txt", str(kept) + ".txt.was")
-        self.wp.seed_kept(str(self.game), "Save 3")
+        self.wp.seed_settle(str(self.game), "Save 3")
         self.assertEqual(text, self.read(self.KEPT + ".txt"))
         # (not beside files of another seed: those were changed already)
         os.rename(str(kept) + ".txt", str(kept) + ".txt.was")
         self.put(self.KEPT + "/rando_stamp.txt", "placement 50 seed 9 chests 3\n")
-        self.wp.seed_kept(str(self.game), "Save 3")
+        self.wp.seed_settle(str(self.game), "Save 3")
         self.assertFalse(os.path.exists(str(kept) + ".txt"))
 
     def test_a_copy_that_fails_leaves_nothing_behind_and_a_link_is_no_dead_end(self):
@@ -459,13 +470,13 @@ class WillowPlay(unittest.TestCase):
             raise OSError(28, "No space left on device")
         self.put("target/a", "old")
         with mock.patch.object(shutil, "copytree", half), self.assertRaises(OSError):
-            self.wp.replace_tree(str(files), str(target))
+            self.wp.replace_tree(str(self.game), str(files), str(target))
         self.assertEqual(["old", False], [self.read("target/a"), os.path.lexists(str(target) + ".new")])
         shutil.rmtree(target)
         self.put("elsewhere/a", "the player's")
         target.symlink_to(self.game / "elsewhere")
         for _ in range(3):
-            self.wp.replace_tree(str(files), str(target))
+            self.wp.replace_tree(str(self.game), str(files), str(target))
             self.assertEqual(["new", "the player's"], [self.read("target/a"), self.read("elsewhere/a")])
             self.assertFalse(os.path.lexists(str(target) + ".old"))
 
@@ -501,14 +512,14 @@ class WillowPlay(unittest.TestCase):
         mod = self.game / "mods" / "rando-seed"
         kept = self.game / "kept"
         self.put("kept/b.bin", "b")
-        os.rename(mod, str(mod) + ".old")
+        os.rename(mod, mod.with_name(".o"))   # (in mods/: a name the game loads no mod from)
 
         def full(source, target):
             raise OSError("No space left on device")
         real = self.wp.shutil
         self.wp.shutil = SimpleNamespace(copytree=full, rmtree=real.rmtree)
         with self.assertRaises(OSError):
-            self.wp.replace_tree(str(kept), str(mod))
+            self.wp.replace_tree(str(self.game), str(kept), str(mod))
         self.assertEqual("seed five", self.read("mods/rando-seed/romfs/a.bin"))
 
     def test_zenitys_list_shows_every_letter_of_the_question(self):

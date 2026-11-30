@@ -81,6 +81,10 @@ CASES = [
          want=dict(started=True, live="MADE 5", aside=("HALF",))),
     case("tool: files with no stamp and no list are set aside too", live=(5, "LOOSE", X, "no stamp, no list"), tool="other",
          answers=("yes", "yes"), want=dict(started=True, live="MADE 5", aside=("LOOSE",))),
+    case("tool: with no files kept, what it moves is put back, then kept", live=(5, "FIVE", X, ""), settings={"A": ON % 5},
+         tool="other", answers=("yes",), want=dict(started=True, live="FIVE", kept={"A": "FIVE"}, aside=("FIVE",))),
+    case("tool: made with other settings, it is only kept after asking", live=(5, "FIVE", X, "stamp shops 1"),
+         settings={"A": ON % 5}, tool="other", want=dict(started=False, kept={"A": None}, aside=("FIVE",))),
     # ---- keeping (rules 1 and 2) ----
     case("keep: never half a seed over a whole one", settings={"A": ON % 5}, kept={"A": (5, "FIVE", X, "")},
          live=(5, "HALF", X, "no b"), answers=("yes", "yes"), want=dict(started=True, live="FIVE", kept={"A": "FIVE"})),

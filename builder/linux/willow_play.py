@@ -20,6 +20,7 @@ In order, as the launcher does (StartGame, RunRandomizer, RunCosmetics, SaveSlot
 """
 import contextlib
 import fcntl
+import filecmp
 import os
 import re
 import shutil
@@ -36,6 +37,9 @@ HELP = "https://github.com/zoider10-cmd/WillowWoods/issues"
 OPTIONS = "hookshot_options.ini"
 RANDO = "save_rando"
 SLOTS = "save_slots"
+LOCK = None   # (main's, while it is held: the seed tool gets it too, so it stays held if this is killed while that runs)
+# (a stamp's words for settings that move no item, on its first line in older seeds: tools/rando/rando_seed.py QOL_STAMP)
+QOL_WORDS = re.compile(r" intro skipped| talks skipped| rupees \d+| skulltulas by day| scrubs cheap")
 # (Launcher.cs SaveSlots.NoItemKeys: the settings that move no item. tests/test_willow_play.py checks the two agree)
 NO_ITEM_KEYS = frozenset((
     "rando_skip_intro", "rando_skip_cutscenes", "rando_start_rupees", "rando_skulltulas_day", "rando_hints",
@@ -91,8 +95,22 @@ def write_lines(path, lines):
     os.replace(part, path)
 
 
+class NotNow(OSError):
+    """nothing more is changed: the game is open, or an update of it has begun"""
+
+
+def check_closed(game):
+    """NotNow when the game is open or can't be changed now. Asked after each question and right before each change. One
+    opened between this and the change isn't seen"""
+    exe, problem = game_exe(game), cut_short(game)
+    if problem:
+        raise NotNow(problem)
+    if exe and running(exe):
+        raise NotNow("%s is open, so nothing more was changed. Close it, then try again." % NAME)
+
+
 def stage(game):
-    """where a seed waits while it takes another's place: never in mods/, whose every folder the game loads as a mod"""
+    """where a change of save keeps what it needs to undo it (never a seed: it can be on another drive than mods/)"""
     return os.path.join(game, "user", "willow_stage")
 
 
@@ -109,38 +127,130 @@ def remove_tree(path):
         shutil.rmtree(path)
 
 
-def replace_tree(source, target, beside=None):
-    """target made a copy of source (None: taken away). The copy is whole before the old one goes; the old one comes back
-    if the new one cannot take its place. beside: the folder both wait in meanwhile (target's own when not given)"""
-    if beside:
-        os.makedirs(beside, exist_ok=True)
-    at = os.path.join(beside, os.path.basename(target)) if beside else target
-    new, old = at + ".new", at + ".old"
+def same_tree(a, b):
+    """whether two folders hold the same files, each with the same bytes"""
+    def files(top):
+        return {os.path.relpath(os.path.join(at, name), top) for at, _, names in os.walk(top) for name in names}
+    try:
+        names = files(a)
+        return names == files(b) and all(filecmp.cmp(os.path.join(a, n), os.path.join(b, n), shallow=False) for n in sorted(names))
+    except OSError:
+        return False
+
+
+def sync(path):
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def copy_tree(source, new):
+    """new made a copy of source, read again to check it, and safely on the drive"""
+    shutil.copytree(source, new)
+    if not same_tree(source, new):
+        raise OSError("The copy of %s isn't the same as it, so it isn't used." % source)
+    for at, _, names in os.walk(new):
+        for path in [os.path.join(at, name) for name in names] + [at]:
+            sync(path)
+
+
+def swap_names(game, target):
+    """where target's new copy is made, where the old one waits, and where that is then taken away: on target's own drive, with
+    names no save has. In mods/, they start with a dot: the game loads every other folder there as a mod (host/mods.c)"""
+    folder = os.path.dirname(target)
+    if target == seed_mod(game):
+        return tuple(os.path.join(folder, name) for name in (".n", ".o", ".d"))
+    slots = os.path.join(game, "user", SLOTS)
+    return os.path.join(slots, ".n"), target + ".old", os.path.join(slots, ".d")
+
+
+def replace_tree(game, source, target, then=None):
+    """target made a copy of source (None: taken away). The copy is whole before the old one goes. then() is run with the new
+    one in place; when that or anything before it fails, the old one comes back. An old one that a stop left is never lost"""
+    new, old, gone = swap_names(game, target)
     if not os.path.lexists(target) and os.path.isdir(old):   # (a run stopped between the two renames below)
         os.rename(old, target)
-    for left in (new, old):
-        if os.path.isdir(left) or os.path.islink(left):
+    if os.path.lexists(old):
+        protect(game, old, "It was left by a change that was stopped.", half=True)
+    for left in (new, gone):   # (ours: a copy that isn't finished, and one that was replaced or is kept elsewhere)
+        if os.path.lexists(left):
             remove_tree(left)
+    if os.path.lexists(old):
+        os.rename(old, gone)
+        remove_tree(gone)
+    had = placed = False
     try:
         if source is not None:
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            shutil.copytree(source, new)
-        had = os.path.isdir(target)
-        if had:
+            for folder in (os.path.dirname(target), os.path.dirname(new)):
+                os.makedirs(folder, exist_ok=True)
+            copy_tree(source, new)
+        check_closed(game)
+        if os.path.isdir(target):
             os.rename(target, old)
-        try:
-            if source is not None:
-                os.rename(new, target)
-        except OSError:
-            if had:
-                os.rename(old, target)
-            raise
-    except Exception:   # (what was copied takes room, on a drive that may be full)
-        shutil.rmtree(new, ignore_errors=True)
+            had = True
+        if source is not None:
+            os.rename(new, target)
+            placed = True
+        if then:
+            then()
+    except BaseException:
+        if placed:
+            os.rename(target, new)
+        if had:
+            os.rename(old, target)
+        shutil.rmtree(new, ignore_errors=True)   # (it takes room, on a drive that may be full)
         raise
     if had:
         with contextlib.suppress(OSError):
-            remove_tree(old)
+            sync(os.path.dirname(target))
+            os.rename(old, gone)
+            remove_tree(gone)
+
+
+# ---- seeds set aside ----
+def aside_root(game):
+    """the seeds set aside, numbered: each with its settings and why. Nothing here ever takes one away"""
+    return os.path.join(game, "user", "willow_seeds_set_aside")
+
+
+def kept_copies(game):
+    """every seed kept for a save, and every one set aside"""
+    for root in (os.path.join(game, "user", SLOTS, "seeds"), aside_root(game)):
+        for name in sorted(os.listdir(root)) if os.path.isdir(root) else ():
+            if root == aside_root(game):
+                if name.isdigit():
+                    yield os.path.join(root, name, "seed")
+            elif os.path.isfile(os.path.join(root, name + ".txt")):
+                yield os.path.join(root, name)
+
+
+def protect(game, files, why, lines=None, half=False):
+    """The seed in files copied aside, when it is whole (half: whatever is there) and no kept or set aside one is the very
+    same. The folder that holds such a copy, None when there is nothing to protect. An error: it isn't safe, so it must stay"""
+    if not (any(names for _, _, names in os.walk(files)) if half else seed_whole(files)):
+        return None
+    for copy in kept_copies(game):
+        if os.path.realpath(copy) != os.path.realpath(files) and same_tree(files, copy):
+            return copy
+    root = aside_root(game)
+    check_closed(game)
+    os.makedirs(root, exist_ok=True)
+    part = os.path.join(root, ".n")
+    if os.path.lexists(part):   # (ours, from a run that was stopped: never finished)
+        remove_tree(part)
+    try:
+        copy_tree(files, os.path.join(part, "seed"))
+        write_lines(os.path.join(part, "settings.txt"), seed_lines(game) if lines is None else lines)
+        write_lines(os.path.join(part, "why.txt"), [why, "It was in: " + os.path.relpath(files, game)])
+        there = os.path.join(root, "%04d" % (max([int(n) for n in os.listdir(root) if n.isdigit()], default=0) + 1))
+        os.rename(part, there)
+    except BaseException:
+        shutil.rmtree(part, ignore_errors=True)
+        raise
+    sync(root)
+    return os.path.join(there, "seed")
 
 
 # ---- the settings ----
@@ -191,9 +301,8 @@ def save_is_empty(game):
 
 
 def seed_kept(game, name):
-    """the save's kept seed: its settings' file and its files' folder, <name>.txt and <name>. A file of the same name in
-    other letters' cases is that one, as on Windows. What a stopped change left under another name comes back first: the
-    files (replace_tree), and the settings beside files that are still theirs (seed_keep)"""
+    """where the save's kept seed goes: its settings' file and its files' folder, <name>.txt and <name>. A file of the same
+    name in other letters' cases is that one, as on Windows"""
     root = os.path.join(game, "user", SLOTS, "seeds")
     try:
         for there in sorted(os.listdir(root)):
@@ -202,13 +311,74 @@ def seed_kept(game, name):
                 break
     except FileNotFoundError:
         pass
-    text, files = os.path.join(root, name + ".txt"), os.path.join(root, name)
-    with contextlib.suppress(OSError):
-        if not os.path.lexists(files) and os.path.isdir(files + ".old"):
-            os.rename(files + ".old", files)
-        if not os.path.lexists(text) and os.path.isfile(text + ".was") and seed_ok(files, read_lines(text + ".was")):
-            os.replace(text + ".was", text)
+    return os.path.join(root, name + ".txt"), os.path.join(root, name)
+
+
+def seed_find(game, name):
+    """where the two are now. A stopped change can have left them under another name: the files (replace_tree), and the
+    settings beside files that are still theirs (seed_keep). Nothing is moved: only looking never changes a file"""
+    text, files = seed_kept(game, name)
+    if not os.path.lexists(files) and os.path.isdir(files + ".old"):
+        files += ".old"
+    if not os.path.lexists(text) and os.path.isfile(text + ".was") and seed_ok(files, read_lines(text + ".was")):
+        text += ".was"
     return text, files
+
+
+def seed_settle(game, name):
+    """the two put back under their own names, before they are changed or used"""
+    now, (text, files) = seed_find(game, name), seed_kept(game, name)
+    if now != (text, files):
+        check_closed(game)
+    if now[1] != files:
+        os.rename(now[1], files)
+    if now[0] != text:
+        os.replace(now[0], text)
+    return text, files
+
+
+def live_find(game):
+    """where the seed there is, is now: a swap that was stopped can have left it under the name it waits in (replace_tree)"""
+    mod = seed_mod(game)
+    old = swap_names(game, mod)[1]
+    return old if not os.path.lexists(mod) and os.path.isdir(old) else mod
+
+
+def live_settle(game):
+    """it put back under its own name, before it is changed or used"""
+    now, mod = live_find(game), seed_mod(game)
+    if now != mod:
+        check_closed(game)
+        os.rename(now, mod)
+    return mod
+
+
+def chests_on(lines):
+    return values(lines).get("rando_chests", "0") != "0"
+
+
+def rightly_none(files, lines):
+    """whether there is rightly no seed: the settings were read, and say that Chests are off"""
+    return values(lines).get("rando_chests") == "0" and not os.path.lexists(files)
+
+
+def seed_state(game, name):
+    """the save's kept seed: "whole", "none" (rightly), "not made" (a new save's) or "damaged" (all else)"""
+    text, files = seed_find(game, name)
+    lines = read_lines(text)
+    if os.path.isfile(text) and seed_ok(files, lines):
+        return "whole"
+    if rightly_none(files, lines):
+        return "none"
+    if values(lines) and chests_on(lines) and not os.path.lexists(files) and \
+            current_save(game).lower() == name.lower() and save_is_empty(game):
+        return "not made"
+    return "damaged"
+
+
+def seed_bad(game):
+    """whether the seed there is, isn't whole: a file is missing or empty, or its tool didn't finish it. False with none"""
+    return os.path.isdir(live_find(game)) and not seed_whole(live_find(game))
 
 
 def seed_whole(files):
@@ -227,6 +397,11 @@ def stamp_says(stamp, word, default=None):
     return int(found.group(1)) if found else default
 
 
+def stamp_settings(stamp):
+    """a stamp's first line without its placement and the settings that move no item"""
+    return re.sub(r"^placement \d+ ", "", QOL_WORDS.sub("", stamp)).strip()
+
+
 def seed_ok(files, lines):
     """whether a seed is whole, and is the one of these settings. An older launcher's copies could stop part way, or have another
     seed's settings"""
@@ -238,20 +413,23 @@ def seed_ok(files, lines):
 
 def seed_repair(game, name):
     """Whether the save's kept seed is whole, its files taken from the seed there is when they aren't and that is surely the same
-    one: its number, Chests and Dungeon keys are the kept settings', and no item is elsewhere. The kept settings stay"""
-    text, files = seed_kept(game, name)
-    lines, mod = read_lines(text), seed_mod(game)
+    one: its number, Chests and Dungeon keys are the kept settings', the stamp is the same when the copy still has one, and the
+    copy's own list is there, with no item, door or boss elsewhere. With no list it can't be told. The kept settings stay"""
+    text, files = seed_find(game, name)
+    lines, mod = read_lines(text), live_find(game)
     if seed_ok(files, lines):
         return True
     stamp, was = seed_whole(mod), values(lines)
     try:
         same = seed_ok(mod, lines) and all(stamp_says(stamp, word, int(was.get(key, "0"))) == int(was.get(key, "0"))
                                            for word, key in (("chests", "rando_chests"), ("keys", "rando_keys")))
-    except ValueError:
-        same = False
-    if not os.path.isfile(text) or not same or items_moved(files, mod):
+        own = "".join(read_lines(os.path.join(files, "rando_stamp.txt"))[:1])
+    except (OSError, ValueError):
         return False
-    replace_tree(mod, files)
+    if not os.path.isfile(text) or not same or (own.strip() and QOL_WORDS.sub("", own).strip() != QOL_WORDS.sub("", stamp).strip()) or \
+            items_of(files) is None or items_moved(files, mod):
+        return False
+    replace_tree(game, live_settle(game), seed_settle(game, name)[1])
     return True
 
 
@@ -282,50 +460,69 @@ def no_item_keys(*settings):
 def seed_changes(game, name):
     """what differs between the save's seed and the settings now, [(key, was, now)]; settings that move no item left out.
     A line one side leaves out is 0, as the seed tool reads it"""
-    was, now = values(read_lines(seed_kept(game, name)[0])), values(seed_lines(game))
+    was, now = values(read_lines(seed_find(game, name)[0])), values(seed_lines(game))
     free = no_item_keys(was, now)
     return [(key, was.get(key, "0"), now.get(key, "0")) for key in sorted(set(was) | set(now))
             if key not in free and was.get(key, "0") != now.get(key, "0")]
 
 
 def seed_differs(game, name):
-    return os.path.isfile(seed_kept(game, name)[0]) and bool(seed_changes(game, name))
+    return os.path.isfile(seed_find(game, name)[0]) and bool(seed_changes(game, name))
 
 
 def seed_keep(game, name):
-    """the seed there is now kept as that save's: it is the one it is played on from now. Never an unfinished one. Its files and
-    its settings are two steps: other settings wait under another name meanwhile, so one cut short between them leaves a save
-    with no seed of its own, which takes the one there is (update_seed), never one with another's settings"""
-    if unfinished_seed(game):
+    """the seed there is now kept as that save's: it is the one it is played on from now. Only a whole one of these settings,
+    or rightly none. Its files and its settings are two steps: other settings wait under another name meanwhile, so one cut
+    short between them leaves a save with no seed of its own, which takes the one there is (update_seed), never one with
+    another's settings"""
+    mod, lines = live_settle(game), seed_lines(game)
+    none = rightly_none(mod, lines)
+    if not none and not seed_ok(mod, lines):
         return
-    text, files = seed_kept(game, name)
+    check_closed(game)
+    text, files = seed_settle(game, name)
     os.makedirs(os.path.dirname(text), exist_ok=True)
-    mod, lines, aside = seed_mod(game), seed_lines(game), text + ".was"
+    aside = text + ".was"
+    if none:   # (nothing takes its place, so a whole one is safe first)
+        protect(game, files, "Chests were turned off for \"%s\"." % name, read_lines(text))
     if os.path.isfile(text) and read_lines(text) != lines:
         os.replace(text, aside)
         try:
-            replace_tree(mod if os.path.isdir(mod) else None, files)
+            replace_tree(game, None if none else mod, files)
         except (OSError, shutil.Error):   # (the files are as they were: so are the settings)
             os.replace(aside, text)
             raise
     else:
-        replace_tree(mod if os.path.isdir(mod) else None, files)
+        replace_tree(game, None if none else mod, files)
     write_lines(text, lines)
     if os.path.isfile(aside):
         os.remove(aside)
 
 
 def seed_in(game, name):
-    """that save's seed made the one there is: its files in mods/rando-seed, its settings in the options file"""
-    text, files = seed_kept(game, name)
+    """that save's seed made the one there is: its files in mods/rando-seed, its settings in the options file. Both or
+    neither. The seed there was, is the caller's to protect first"""
+    text, files = seed_settle(game, name)
     kept = [line.strip() for line in read_lines(text) if line.strip()]
     lines = read_lines(options_file(game))
     at = next((i for i, line in enumerate(lines) if seed_line(line)), None)
     lines = [line for line in lines if not seed_line(line)]
     if at is None or at > len(lines):
         at = next((i for i, line in enumerate(lines) if line.startswith(("options_version=", "pad_"))), len(lines))
-    replace_tree(files if os.path.isdir(files) else None, seed_mod(game), stage(game))
-    write_lines(options_file(game), lines[:at] + kept + lines[at:])
+    replace_tree(game, files if os.path.isdir(files) else None, seed_mod(game),
+                 lambda: write_lines(options_file(game), lines[:at] + kept + lines[at:]))
+
+
+def seed_own(game, name):
+    """The save's own seed put back, as its player chose. None, or why not: then nothing was changed"""
+    if seed_state(game, name) not in ("whole", "none") and not seed_repair(game, name):
+        return "The copy kept of the seed of \"%s\" is damaged or missing, and the seed there is now can't be used to repair it. So " \
+               "nothing was changed or started.\n\nYour progress is safe. To try making its own seed again, use Choose save to change " \
+               "to another save, then back to this one, and choose Play. It asks before it makes the seed again, as items can " \
+               "still move. If you aren't sure, keep the game folder as it is and ask for help:\n%s" % (name, HELP)
+    protect(game, live_settle(game), "The own seed of \"%s\" was put back in its place." % name)
+    seed_in(game, name)
+    return None
 
 
 def say_change(key, was, now):
@@ -364,23 +561,54 @@ def items_moved(before, after):
         any(doors_of(before, name) != doors_of(after, name) for name in ("entrances.txt", "boss_doors.txt"))
 
 
-def update_seed(game, name, tool):
+def guard_seed(game, name, own):
+    """Before the seed tool, which takes the seed there is away before it writes the new one: that seed kept as the save's
+    (own), when it has none, or copied aside. The folder of a whole copy of it, else None. An error: the tool must not run"""
+    mod, (text, files) = live_settle(game), seed_settle(game, name)
+    ok = os.path.isfile(text) and seed_ok(files, read_lines(text))
+    if own and not ok and seed_ok(mod, seed_lines(game)):
+        if not os.path.isfile(text) or (items_of(files) is not None and not items_moved(files, mod)):
+            if os.path.isfile(text) and not seed_repair(game, name):
+                return protect(game, mod, "It was about to be made again, for \"%s\"." % name)
+            seed_keep(game, name)
+    # (half a seed has the last list of its items. With no stamp or no list it can be a player's, or a whole old one)
+    loose = any(not os.path.isfile(os.path.join(mod, n)) for n in ("rando_stamp.txt", "rando_manifest.txt"))
+    return protect(game, mod, "It was about to be made again, for \"%s\"." % name, half=seed_bad(game) and (loose or not ok))
+
+
+def update_seed(game, name, tool, before):
     """(what went wrong with the seed tool or None, whether the save's own seed was put back, or None when its items moved and
     there was no whole one to put back): its seed written again by the tool, kept only with everything where it was. The tool keeps it so itself since 2026-11-28 (rando_seed.py make, bug
-    166); this is for what it does not know of. launcher/Launcher.cs ItemsMoved is the same"""
+    166); this is for what it does not know of. launcher/Launcher.cs ItemsMoved is the same. before: what guard_seed gave. What
+    the tool made and isn't used isn't set aside: some seeds are made and put back at each Play"""
+    mine = seed_ok(seed_mod(game), seed_lines(game))   # (guard_seed put it under its own name)
     text, files = seed_kept(game, name)
-    # (with no whole copy of it, the save's seed is kept before the tool changes it: what is there, when it is that one)
-    if not seed_ok(files, read_lines(text)) and seed_ok(seed_mod(game), seed_lines(game)) and not items_moved(files, seed_mod(game)):
-        seed_keep(game, name)
+    stamp = seed_whole(seed_mod(game))
+    check_closed(game)
     problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
+    check_closed(game)
+    bad = not seed_whole(seed_mod(game)) and chests_on(seed_lines(game))
+    moved = "Making the seed of \"%s\" again moved its items. The copy kept for this save isn't whole, so it can't be put back." % name
     # (no settings: keeping it was cut short, and the seed there is, is the save's: seed_keep)
-    if not os.path.isfile(text) or items_of(files) is None or (problem is None and not items_moved(files, seed_mod(game))):
+    if not os.path.isfile(text):
         return problem, False
-    if not seed_ok(files, read_lines(text)):   # (half a seed, or another's, never replaces the one there is)
-        return (problem, False) if problem else \
-            ("Making the seed of \"%s\" again moved its items. The copy kept for this save isn't whole, so it can't be put back." % name, None)
-    seed_in(game, name)
-    return problem, True
+    if seed_ok(files, read_lines(text)):
+        if not bad and (items_of(files) is None or (problem is None and not items_moved(files, seed_mod(game)))):
+            return problem, False
+        seed_in(game, name)
+        return problem, True
+    # (half a seed, or another's, never replaces the one there is. But the one there was before the tool can come back)
+    if mine and before and (bad or problem or items_moved(before, seed_mod(game))):
+        if not bad and problem is None and stamp_settings(stamp) != stamp_settings(seed_whole(seed_mod(game))):
+            return moved, None   # (it was made with other settings, so it isn't surely this save's)
+        again = problem is None and not bad
+        replace_tree(game, before, seed_mod(game))
+        if again:   # (the tool made the very same settings' seed: surely this save's, so it is kept, and not put back each time)
+            seed_keep(game, name)
+        return problem, True
+    if problem is None and not bad and items_of(files) is not None and items_moved(files, seed_mod(game)):
+        return moved, None
+    return problem, False
 
 
 # ---- questions ----
@@ -432,7 +660,7 @@ def ask_seed(name, changes, ask=choose):
                "would not hold what they held when you played it (before -> now):\n\n%s\n\n"
                "Its own seed: the save plays exactly as before, and the randomizer settings go back to that save's.\n"
                "The new settings: the save keeps its progress, but items move, and places you already checked may now hold "
-               "something else." % (name, "\n".join(shown)),
+               "something else. The new seed then replaces the one kept for this save." % (name, "\n".join(shown)),
                [("own", "Play on its own seed (recommended)"), ("new", "Play with the new settings")])
 
 
@@ -446,7 +674,7 @@ def run_tool(game, script, mod, on, log, run=subprocess.run):
         return None
     try:
         done = run([sys.executable, "-I", path, romfs, "--if-changed"], cwd=game, stdout=subprocess.PIPE,
-                   stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+                   stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", pass_fds=() if LOCK is None else (LOCK,))
         said, failed = done.stdout, done.returncode != 0
     except OSError as e:
         said, failed = str(e), True
@@ -463,55 +691,81 @@ def anyway(title, problem, ask):
                [("no", "Don't start the game (recommended)"), ("yes", "Start the game anyway")]) == "yes"
 
 
-def unfinished_seed(game):
-    """there is a seed, without what its tool writes last (rando_seed.py: rando_stamp.txt)"""
-    return os.path.isdir(seed_mod(game)) and not os.path.isfile(os.path.join(seed_mod(game), "rando_stamp.txt"))
+def keeping(name, act, ask):
+    """(whether act() could copy the save's seed, what it gave), tried again as often as the player wants. Not: the game is not
+    to be started"""
+    while True:
+        try:
+            return True, act()
+        except NotNow:
+            raise
+        except (OSError, shutil.Error) as e:
+            if ask("The seed could not be kept",
+                   "The seed of \"%s\" could not be copied to keep it safe, so the game was not started:\n%s\n\nThe drive may be full. "
+                   "Make some room on it, then try again." % (name, e),
+                   [("again", "Try again"), ("no", "Don't start the game")]) != "again":
+                return False, None
 
 
 def prepare(game, ask=choose, tool=run_tool):
     """the seed and the colours, as Play makes them. False: the game is not to be started"""
+    asked = ask
+
+    def ask(*question):   # (a question can stay open long)
+        answer = asked(*question)
+        check_closed(game)
+        return answer
     if rando_on(game):
         name, own = current_save(game), not save_is_empty(game)
         if own and seed_differs(game, name):
             answer = ask_seed(name, seed_changes(game, name), ask)
             if answer == "own":
-                seed_repair(game, name)   # (before the copy takes the place of the seed there is, the only whole one)
-                seed_in(game, name)
+                problem = seed_own(game, name)
+                if problem:
+                    tell(problem)
+                    return False
             elif answer != "new":
                 return False
             own = answer == "own"
-        none = not os.path.isdir(seed_mod(game)) and values(seed_lines(game)).get("rando_chests", "0") != "0"
-        if own and (none or unfinished_seed(game)):
-            text, files = seed_kept(game, name)
-            if not seed_ok(files, read_lines(text)) and \
-                    ask("This save's seed isn't finished",
-                        "The randomizer seed of \"%s\" was cut short or is gone, and there is no whole copy of it. It has to be made again. "
-                        "Its items can move: places you already checked may hold something else." % name,
-                        [("no", "Don't change it or start the game"), ("yes", "Make the seed again")]) != "yes":
+        none = not os.path.isdir(live_find(game)) and chests_on(seed_lines(game))
+        if own and (none or seed_bad(game)) and seed_state(game, name) not in ("whole", "none"):
+            if ask("This save's seed isn't finished",
+                   "The randomizer seed of \"%s\" was cut short or damaged, or is gone, and there is no whole copy of it. It has to be made "
+                   "again. Its items can move: places you already checked may hold something else. What is left of it is set "
+                   "aside first." % name,
+                   [("no", "Don't change it or start the game"), ("yes", "Make the seed again")]) != "yes":
                 return False
+        safe, before = keeping(name, lambda: guard_seed(game, name, own), ask)
+        if not safe:
+            return False
         if own:
-            problem, put_back = update_seed(game, name, tool)
+            problem, put_back = update_seed(game, name, tool, before)
         else:
+            check_closed(game)
             problem, put_back = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt"), False
+            check_closed(game)
         if problem is None and put_back:
-            if ask("Your items would have moved",
-                   "Making the seed of \"%s\" again would have moved its items, so it was not kept. The save's own seed and "
-                   "settings were put back, as they were when you last played it. Any randomizer setting changed since is "
-                   "undone." % name,
+            if ask("The save's own seed was put back",
+                   "The seed of \"%s\" was made again, but it wasn't whole or its items would have moved, so it was not kept. The "
+                   "save's own seed and settings were put back, as they were when you last played it. Any randomizer setting "
+                   "changed since is undone." % name,
                    [("yes", "Play with the save's own seed and settings"), ("no", "Don't start the game")]) != "yes":
                 return False
-        elif unfinished_seed(game):   # (also when the tool says all is well)
+        elif seed_bad(game):   # (also when the tool says all is well)
             tell("The randomizer seed could not be made, and the one there is not finished, so the game was not started: your "
                  "items would be moved when it is made again. Choose Play to try again.\n\n" + (problem or ""))
             return False
         elif problem is None:
-            seed_keep(game, name)
-        elif put_back is None:
-            if not anyway("Your items have moved", problem, ask):
+            if not keeping(name, lambda: seed_keep(game, name), ask)[0]:
                 return False
-            seed_keep(game, name)   # (what it is played on from now: else this is asked each time, and another save's takes its place)
+        elif put_back is None:
+            # (kept, as it is what it is played on from now: else this is asked each time, and another save's takes its place)
+            if not anyway("Your items have moved", problem, ask) or \
+                    not keeping(name, lambda: seed_keep(game, name), ask)[0]:
+                return False
         elif not anyway("The randomizer seed could not be made", problem, ask):
             return False
+    check_closed(game)
     problem = tool(game, "rando_cosmetics.py", "cosmetics", cosmetics_on(game), "last_cosmetics.txt")
     return problem is None or anyway("The cosmetic colours could not be written", problem, ask)
 
@@ -560,6 +814,7 @@ def main(argv, before=None):
     if not exe or not os.path.isfile(os.path.join(game, "image.bin")):
         tell("No built game to start in %s." % game)
         return 1
+    global LOCK
     lock = None
     try:
         os.makedirs(os.path.join(game, "user"), exist_ok=True)
@@ -570,6 +825,7 @@ def main(argv, before=None):
         except BlockingIOError:
             tell("%s is already running or getting ready to start, or this game is being built or updated. Wait until that ends." % NAME)
             return 1
+        LOCK = lock
         problem = cut_short(game)   # (a build may have been stopped just before the lock was this one's)
         if problem:
             tell(problem)
@@ -599,6 +855,7 @@ def main(argv, before=None):
     except (OSError, shutil.Error, UnicodeError) as e:
         tell("%s could not start:\n\n%s" % (NAME, e))
     finally:   # (not started: the folder can be opened again, also by this process. A start never comes here)
+        LOCK = None
         if lock is not None:
             os.close(lock)
     return 1
