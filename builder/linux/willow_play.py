@@ -298,10 +298,22 @@ def kept_copies(game):
                 yield os.path.join(root, name)
 
 
+def must_read(files):
+    """an error when a seed's list or stamp is there but can't be read: it may be whole (seed_whole says not, then)"""
+    for name in ("rando_manifest.txt", "rando_stamp.txt"):
+        path = os.path.join(files, name)
+        if not os.path.isdir(path):
+            with contextlib.suppress(FileNotFoundError, NotADirectoryError), open(path, "rb") as f:
+                f.read()
+
+
 def protect(game, files, why, lines=None, half=False):
     """The seed in files copied aside, when it is whole (half: whatever is there) and no kept or set aside one is the very
     same. The folder that holds such a copy, None when there is nothing to protect. An error: it isn't safe, so it must stay"""
-    if not (any(names for _, _, names in os.walk(files)) if half else seed_whole(files)):
+    if not half and not seed_whole(files):
+        must_read(files)
+        return None
+    if half and not any(names for _, _, names in os.walk(files)):
         return None
     for copy in kept_copies(game):
         if os.path.realpath(copy) != os.path.realpath(files) and same_tree(files, copy):
