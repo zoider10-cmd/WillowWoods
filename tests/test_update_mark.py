@@ -178,12 +178,12 @@ class UpdateMark(unittest.TestCase):
         self.assertEqual((self.root / "elsewhere").read_bytes(), b"the player's")
         self.assertTrue(self.mark.is_symlink())
 
-    def test_only_an_update_on_linux_makes_one(self):
-        for how in (dict(update=False), dict(linux=False)):
-            with self.subTest(**how):
+    def test_only_an_update_makes_one(self):
+        for update, linux in ((False, True), (True, True)):
+            with self.subTest(update=update, linux=linux):
                 seen = []
-                self.update(ship_state_list=lambda out, seen=seen: seen.append(os.path.lexists(self.mark)), **how)
-                self.assertEqual(seen, [False])
+                self.update(update, linux, ship_state_list=lambda out, seen=seen: seen.append(os.path.lexists(self.mark)))
+                self.assertEqual(seen, [update])
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "an update on Linux: its folders' fsync, flock and /proc")
@@ -416,6 +416,119 @@ class HardCases(UpdateMark):
                     running.wait()
         self.update()
         self.assertEqual([b"new"] * 3, self.contents())
+
+
+class Windows(UpdateMark):
+    """the same with Windows' steps (make_game.LINUX off; the program is first in BESIDE there too), on this system's files:
+    no folder can be synced, a file only through a handle that can write, and another program may hold one for a moment.
+    Windows itself isn't run: its own locks, moves and drives are tried there"""
+
+    def setUp(self):
+        super().setUp()
+        for patch in (mock.patch.object(make_game, "LINUX", False), mock.patch.object(make_game.time, "sleep", lambda s: None)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.locked = []
+        self.lock = None   # (a build that has the folder)
+
+        def lock(f):
+            self.locked.append(f.name)
+            if self.lock:
+                raise OSError(errno.EACCES, "held")
+        patch = mock.patch.object(make_game, "lock_file", lock, create=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def update(self, update=True, linux=False, **more):
+        super().update(update, linux, **more)
+
+    def test_only_an_update_makes_one(self):
+        for update in (False, True):
+            seen = []
+            self.update(update, ship_state_list=lambda out, seen=seen: seen.append(os.path.lexists(self.mark)))
+            self.assertEqual(seen, [update])
+
+    def test_folders_are_never_opened_to_sync_and_files_can_be_written(self):
+        real, opened = os.open, []
+
+        def opening(path, flags, *a, **k):
+            opened.append((os.fspath(path), flags))
+            return real(path, flags, *a, **k)
+        with mock.patch.object(make_game.os, "open", opening):
+            self.update()
+        synced = [(path, flags) for path, flags in opened if str(self.out) in path]
+        self.assertGreater(len(synced), 6)
+        for path, flags in synced:
+            self.assertFalse(os.path.isdir(path), path)
+            self.assertTrue(flags & os.O_RDWR, path)
+
+    def test_a_file_held_for_a_moment_at_the_end_does_not_keep_a_whole_game_shut(self):
+        remove, tries = os.remove, []
+
+        def held(path, *a, **k):
+            if str(path) == str(self.mark):
+                tries.append(path)
+                if len(tries) < 4:
+                    raise PermissionError(errno.EACCES, "held")
+            return remove(path, *a, **k)
+        real = os.open
+
+        def no_write(path, flags, *a, **k):   # (an antivirus reads the new program: it can't be opened to write)
+            if os.fspath(path) == str(self.out / "hookshot_vk.so"):
+                raise PermissionError(errno.EACCES, "held")
+            return real(path, flags, *a, **k)
+        with mock.patch.object(make_game.os, "remove", held), mock.patch.object(make_game.os, "open", no_write):
+            self.update()
+        self.assertEqual((4, False, [b"new"] * 3), (len(tries), self.mark.exists(), self.contents()))
+
+    def test_a_mark_that_cannot_be_removed_is_said_and_stays(self):
+        remove = os.remove
+
+        def held(path, *a, **k):
+            if str(path) == str(self.mark):
+                raise PermissionError(errno.EACCES, "held")
+            return remove(path, *a, **k)
+        with mock.patch.object(make_game.os, "remove", held), self.assertRaises(SystemExit):
+            self.update()
+        self.assertTrue(self.mark.is_file())
+
+    def test_one_build_at_a_time_changes_a_folder(self):
+        self.lock = True
+        for update in (True, False):
+            with self.subTest(update=update):
+                with self.assertRaises(SystemExit):
+                    self.update(update)
+                self.assertEqual([b"old"] * 3, self.contents())
+                self.assertFalse(list(self.out.rglob("*.new")))
+                self.assertFalse(os.path.lexists(self.mark))
+        self.assertTrue(self.locked)
+
+
+class ProgramFirst(UpdateMark):
+    def test_the_program_is_on_the_drive_before_anything_else_is_swapped(self):
+        real_sync, real_replace, log = os.fsync, os.replace, []
+
+        def fsync(fd):
+            log.append(("sync", os.readlink("/proc/self/fd/%d" % fd)))
+            return real_sync(fd)
+
+        def replace(src, dst, *a, **k):
+            real_replace(src, dst, *a, **k)
+            log.append(("replace", str(dst)))
+        for linux in (True, False):
+            if not sys.platform.startswith("linux"):
+                self.skipTest("/proc")
+            with self.subTest(linux=linux), mock.patch.object(make_game.os, "fsync", fsync), \
+                    mock.patch.object(make_game.os, "replace", replace), mock.patch.object(make_game, "LINUX", linux), \
+                    mock.patch.object(make_game, "lock_file", lambda f: None, create=True):
+                log.clear()
+                (self.out / make_game.INSTALLED_NOTE).unlink(missing_ok=True)
+                self.update(linux=linux)
+                swaps = [i for i, (what, path) in enumerate(log) if what == "replace"]
+                self.assertEqual(str(self.out / "hookshot"), log[swaps[0]][1])
+                between = {path for what, path in log[swaps[0]:swaps[1]] if what == "sync"}
+                self.assertIn(str(self.out / "hookshot"), between)
+                self.assertEqual(linux, str(self.out) in between)
 
 
 @unittest.skipIf(os.name == "nt", "the Linux folder's starter")
