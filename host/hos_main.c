@@ -46,6 +46,25 @@ const char *hos_version(void) { return HOOKSHOT_VERSION; }   /* (discord_rpc.c's
 #include "update_mark.h"
 #include "hos_atomic_file.h"   /* (the files the saves' move copies, saves-moved.txt and the stand-ins' clean-up: whole or not at all) */
 
+#ifndef _WIN32
+#include <dlfcn.h>
+/* (linux) MessageBoxA shows its words with the SDL that is loaded, and this early none is: the one beside the game, as
+   hos_crash_dialog.c finds it, else the system's. Not for a game without a window (HOS_HEADLESS) */
+static void load_message_box(void) {
+    static const char *const names[] = {"libSDL3.so.0", "libSDL2-2.0.so.0"};
+    const char *headless = getenv("HOS_HEADLESS");
+    if (headless && *headless && strcmp(headless, "0")) return;
+    char path[8192 + 32];
+    int replaced;
+    char *end = hos_update_program(path, 8192, &replaced) ? strrchr(path, '/') : NULL;
+    for (int beside = end != NULL; beside >= 0; beside--)
+        for (int i = 0; i < 2; i++) {
+            if (beside) strcpy(end + 1, names[i]);
+            if (dlopen(beside ? path : names[i], RTLD_NOW | RTLD_LOCAL)) return;
+        }
+}
+#endif
+
 /* (Willow Woods) the game doesn't start in a folder whose update was cut short (update_mark.h), and says so; not in a window
    for the builder's --prepare-shaders, which nobody may be there to close */
 static int update_unfinished(int argc, char **argv) {
@@ -55,6 +74,9 @@ static int update_unfinished(int argc, char **argv) {
             fprintf(stderr, "%s\n", HOS_UPDATE_UNFINISHED);
             return 1;
         }
+#ifndef _WIN32
+    load_message_box();
+#endif
     MessageBoxA(NULL, HOS_UPDATE_UNFINISHED, "Willow Woods", MB_OK | MB_ICONERROR);
     return 1;
 }
