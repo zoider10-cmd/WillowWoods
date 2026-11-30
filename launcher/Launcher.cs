@@ -2013,13 +2013,21 @@ class BackupAskForm : Form {
                                  BackColor = Theme.Card, ForeColor = Theme.Text, TabStop = false };
         Controls.Add(text);
         int y = 276;
-        var choices = new List<string[]> { new[] { "again", "Try again" }, new[] { "folder", "Put the backup in another folder..." } };
+        var choices = new List<string[]> { new[] { "again", "Try again" }, new[] { "folder", "Put the backup in another folder..." },
+                                           new[] { "page", "Open the download page (a newer version may help)" } };
         if (last) choices.Add(new[] { "without", "Go on with an incomplete backup (not recommended)" });
         choices.Add(new[] { "close", "Close" });
         foreach (var c in choices) {
             string tag = c[0];
             var b = new Button { Text = c[1], Bounds = new Rectangle(16, y, 568, 32), FlatStyle = FlatStyle.Flat, BackColor = tag == "again" ? Theme.Blue : Theme.Card, ForeColor = Color.White };
-            b.Click += (s, e) => { Answer = tag; DialogResult = DialogResult.OK; Close(); };
+            b.Click += (s, e) => {
+                if (tag == "page") {   // (in the browser: nothing is changed, and the choices stay)
+                    try { Process.Start(Fork.Page); }
+                    catch (Exception ex) { MessageBox.Show(this, "The page could not be opened (" + ex.Message + "). It is at:\n" + Fork.Page, Fork.Name); }
+                    return;
+                }
+                Answer = tag; DialogResult = DialogResult.OK; Close();
+            };
             Controls.Add(b);
             if (tag == "again") { AcceptButton = b; ActiveControl = b; }
             if (tag == "close") CancelButton = b;
