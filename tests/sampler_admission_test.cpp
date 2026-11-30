@@ -171,6 +171,7 @@ std::array<Pushed, 2>& pushed();
 struct Recording { VkDescriptorPool pool{}; std::vector<VkDescriptorPool> extra; } recording;
 Recording* cur = &recording;
 std::atomic<uint64_t> pools_extra{0};
+void mem_guard_draw_left_out() {}   // (vk_mem_guard.cpp: a count for the log)
 bool g_fine = false;
 enum { FC_PUSH_FULL, FC_PUSH_WRITES, FC_PUSH_DESCS, FC_PUSH_DELTA, FC_POOL_SETS, FC_POOL_DESCS, FC_PUSH_TEMPLATE, FC_PUSH_NONE };
 int64_t fine_n[8]{};

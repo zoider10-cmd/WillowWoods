@@ -15,6 +15,8 @@ one's place: a seed applied in part. The seed tool counts first and stops with p
     python -I -B tests/test_rando_long_paths.py
 """
 import importlib.util
+import ntpath
+import os
 import sys
 from pathlib import Path
 
@@ -22,6 +24,17 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("rando_seed", ROOT / "tools" / "rando" / "rando_seed.py")
 S = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(S)
+
+
+class NtOs:
+    """os with Windows' paths: the tool's two functions are asked about Windows folders, on any OS"""
+    path = ntpath
+
+    def __getattr__(self, name):
+        return getattr(os, name)
+
+
+S.os = NtOs()
 
 
 def check(ok, why):

@@ -111,6 +111,10 @@ std::atomic<uint64_t> stream_extra{0}, stream_grown{0}, stream_peak{0}, pools_ex
 bool grow_off = false;
 bool stream_grow_off() { return grow_off; }
 struct BufferRef { VkBuffer buffer{}; uint64_t offset = 0, size = 0, address = 0; };
+bool guard_ok = true;   // (vk_mem_guard.cpp, RX_VK_MEM_GUARD: false when an integrated AMD GPU's memory is at its ceiling)
+int left_out = 0;
+bool mem_guard_pool_ok() { return guard_ok; }
+void mem_guard_draw_left_out() { ++left_out; }
 /* POOL */
 /* STREAM */
 thread_local VkCommandBuffer rec_cmd{};
@@ -187,6 +191,17 @@ int main(int argc, char** argv) {
         require(stream_alloc(16, 256) == UINT64_MAX && buffers.empty(), "missing initial stream authorizes write/leaks");
         fail_buffer = fail_map = fail_stream_commit = false; begin(0, 2); copied(31, 17);
         require(res[0].streams.size() == 1, "initial retry must create exactly one owned stream");
+    } else if (mode == "guard") {
+        // at the memory ceiling a slot still has its own pool; an extra one is not asked of the driver, and the draw is left out
+        guard_ok = false; begin();
+        require(cur->pool && pools.size() == 1, "the memory guard kept a slot's own pool back");
+        require(bind_tail() && updates == 1 && binds == 1 && !left_out, "a set of the slot's own pool is bound as ever");
+        fail_sets = 1;
+        require(!bind_tail() && left_out == 1, "the draw is left out, and counted");
+        require(pools.size() == 1 && cur->extra.empty() && !invalid_pool_calls && updates == 1 && binds == 1,
+                "a pool was asked of the driver at the memory ceiling, or the draw went on");
+        guard_ok = true; fail_sets = 1;
+        require(bind_tail() && cur->extra.size() == 1 && left_out == 1, "room again: an extra pool as before");
     } else if (mode == "pool-retry") {
         fail_pool = true; begin(); const auto first = cur->stream;
         require(!bind_tail() && !invalid_pool_calls, "null initial pool reached Vulkan");

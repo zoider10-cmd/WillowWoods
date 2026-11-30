@@ -83,6 +83,7 @@ bool wait_recorded(uint64_t f, uint64_t timeout_ns, int* ok) {
 }
 }
 /* TIMELINE_WAIT */
+/* TIMELINE_WAIT_FOR */
 /* REC_SEQ */
 static int fails = 0;
 static bool said(const char* s) {
@@ -110,6 +111,18 @@ int main() {
         run(recording, VK_SUCCESS, 9598);
         if (!logs.empty() || lost_calls) std::printf("FAIL: %s: a wait that is done says something\n", recording ? "recording" : "capture"), fails++;
     }
+    // (Mako 4.2's capped wait, the captures' own by default: a lost device is said, and is never "done")
+    for (bool recording : {true, false}) {
+        const char* where = recording ? "a wait for recording 9800" : "a capture's wait for write-back 9800";
+        for (VkResult gives : {VK_ERROR_DEVICE_LOST, VK_TIMEOUT, VK_SUCCESS}) {
+            logs.clear(), lost_calls = 0, by_recording = recording, wait_gives = gives, counter = 0;
+            const bool done = vk_timeline_wait_for(9800, 20);
+            if (done != (gives == VK_SUCCESS)) std::printf("FAIL: the capped wait, %s: result %d came back as %s\n", where, gives, done ? "done" : "not done"), fails++;
+            if (said(where) != (gives == VK_ERROR_DEVICE_LOST) || said("timed out") || lost_calls)
+                std::printf("FAIL: the capped wait, %s: result %d said wrongly, or ended the process\n", where, gives), fails++;
+            show();
+        }
+    }
     // (a second loss on the same wait path: said at most 8 times in all)
     for (int i = 0; i < 12; i++) run(false, VK_ERROR_DEVICE_LOST, 9700 + i);
     if (!logs.empty()) std::printf("FAIL: the lost wait's line said more than 8 times\n"), fails++;
@@ -122,13 +135,25 @@ int main() {
 def check_source(replay, fails):
     # (no new end of the process at a wait: the line only)
     for name, marker in (("vk_timeline_wait", "void vk_timeline_wait(uint64_t v) {"),
+                         ("vk_timeline_wait_for", "bool vk_timeline_wait_for(uint64_t v, uint32_t ms) {"),
                          ("wait_rec_seq", "static void wait_rec_seq(uint64_t seq, uint64_t timeout_ns, int* ok) {")):
         try:
             if "device_lost(" in block(replay, marker):
                 fails.append(name + " ends the process at a lost wait: this change is the line alone")
         except ValueError:
             fails.append("vk_replay.cpp has no " + marker)
-    # (test_device_lost_exit reads a line with VK_ERROR_DEVICE_LOST and `if (` as a check that must end the process)
+    # (test_device_lost_exit reads a line with VK_ERROR_DEVICE_LOST and `if (` as a check that must end the process, all but the
+    # two lines of vk_timeline_wait_for (ed88f407), which that test lets through too: they may be there and nowhere else)
+    try:
+        capped = block(replay, "bool vk_timeline_wait_for(uint64_t v, uint32_t ms) {")
+    except ValueError:
+        capped = ""
+    for said_only in ("if (wait_recorded(v, (uint64_t)ms * 1000000ull, &ok)) return ok != 0 && wait_rec_result != VK_ERROR_DEVICE_LOST;",
+                      "if (res == VK_ERROR_DEVICE_LOST) wait_lost(\"a capture's wait for write-back\", v);"):
+        if capped.count(said_only) != 1:
+            fails.append("vk_timeline_wait_for no longer has: " + said_only)
+        capped_now = capped.replace(said_only, "")
+        replay, capped = replay.replace(capped, capped_now), capped_now
     stray = [line.strip() for line in replay.splitlines() if "VK_ERROR_DEVICE_LOST" in line and "if (" in line and
              not re.search(r"== VK_ERROR_DEVICE_LOST\) device_lost\(\);", line)]
     if stray:
@@ -152,6 +177,7 @@ def main():
     try:
         src = FIXTURE.replace("/* PIECES */", pieces) \
             .replace("/* TIMELINE_WAIT */", block(replay, "void vk_timeline_wait(uint64_t v) {")) \
+            .replace("/* TIMELINE_WAIT_FOR */", block(replay, "bool vk_timeline_wait_for(uint64_t v, uint32_t ms) {")) \
             .replace("/* REC_SEQ */", block(replay, "static void wait_rec_seq(uint64_t seq, uint64_t timeout_ns, int* ok) {"))
     except ValueError as e:
         fails.append("vk_replay.cpp: the waits could not be cut out (%s)" % e)

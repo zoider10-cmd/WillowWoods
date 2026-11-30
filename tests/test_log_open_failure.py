@@ -45,6 +45,9 @@ static DWORD hos_game_path_a(char *out, DWORD size) { snprintf(out, size, "%s", 
 static DWORD GetFileAttributesA(const char *p) { struct stat st; return stat(p, &st) ? INVALID_FILE_ATTRIBUTES : 0; }
 static int MoveFileExA(const char *from, const char *to, DWORD flags) { (void)flags; return rename(from, to) == 0; }
 static void hos_crash_record_prepare(const char *log_path) { (void)log_path; }
+/* (host/log_redact.c's, tests/test_log_redact.py: here only which file it is given, the run before's log) */
+static char redacted[MAX_PATH];
+static int hos_log_redact_file(const char *path, const char *run_id) { (void)run_id; snprintf(redacted, sizeof redacted, "%s", path); return 0; }
 static void open_log(void) {
 ''' + "{body}" + r'''
 }
@@ -65,6 +68,8 @@ int main(int argc, char **argv) {
         CHECK(!f && errno == ENOTDIR);
     }
     open_log();
+    why = "the run before's log is the one redacted";
+    CHECK(strlen(redacted) > 18 && !strcmp(redacted + strlen(redacted) - 18, "hookshot_log.1.txt"));
     fprintf(stderr, "the line after\n");
     fflush(stderr);
     if (unopenable) {

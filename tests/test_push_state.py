@@ -59,6 +59,8 @@ struct Device { VkDevice device{}; } dev;
 struct Recording { VkDescriptorPool pool = reinterpret_cast<VkDescriptorPool>(uintptr_t(11)); std::vector<VkDescriptorPool> extra; } recording;
 Recording* cur = &recording;
 VkDescriptorPool make_pool() { return VK_NULL_HANDLE; }
+void mem_guard_draw_left_out() {}   // (vk_mem_guard.cpp: a count for the log)
+std::atomic<uint64_t> pools_extra{0};
 // (the stand-in driver: what each call was given)
 struct Call { std::string what; const void* data = nullptr; std::vector<VkWriteDescriptorSet> writes; VkDescriptorSet set{}; };
 std::vector<Call> calls;

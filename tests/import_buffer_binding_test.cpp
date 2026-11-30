@@ -1,6 +1,7 @@
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <chrono>
 #include <cstdint>
@@ -48,7 +49,10 @@ void logf(const char*, ...) {}
 const char* getenv(const char*) { return nullptr; }
 bool env_on(const char* name) { const char* v = getenv(name); return v && !env_value_off(v); }   // (the switches through the stand-in)
 using SIZE_T = size_t;
-constexpr int MEM_COMMIT = 1, MEM_RESERVE = 2, PAGE_READWRITE = 4;
+using DWORD = unsigned long;
+constexpr int MEM_COMMIT = 1, MEM_RESERVE = 2, PAGE_READWRITE = 4, PAGE_EXECUTE_READWRITE = 0x40;
+std::atomic<int64_t> st_pinned{0};   // (the bytes imported by host pointer: RX_VK_IMPORT_REFUSE_MB)
+bool VirtualProtect(void*, size_t, int, DWORD*) { return true; }   // (Mako: the range made a region of its own)
 struct MEMORY_BASIC_INFORMATION { uint8_t* BaseAddress; size_t RegionSize; int State; };
 void* VirtualAlloc(void* p, size_t, int, int) { return p; }
 size_t VirtualQuery(void*, MEMORY_BASIC_INFORMATION*, size_t) { return 0; }

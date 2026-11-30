@@ -62,7 +62,10 @@ void draw_flush_recording(int slot);
 VkCommandBuffer rec_cmd{};
 uint64_t rec_value=0,targets_serial=0;
 VkBuffer zero_buffer{}; VmaAllocation zero_alloc{};
-VkDescriptorPool make_pool() { return handle<VkDescriptorPool>(); }
+VkDescriptorPool make_pool(bool force=false) {   // (force: the memory guard keeps no slot's own pool back)
+    require(force,"a slot's own descriptor pool is made whatever the memory guard says");
+    return handle<VkDescriptorPool>();
+}
 VKAPI_ATTR VkResult VKAPI_CALL vkResetDescriptorPool(VkDevice,VkDescriptorPool,VkDescriptorPoolResetFlags) { return VK_SUCCESS; }
 VKAPI_ATTR void VKAPI_CALL vkDestroyDescriptorPool(VkDevice,VkDescriptorPool,const VkAllocationCallbacks*) {}
 struct Pass {}; Pass& pass() { static Pass p;return p; }
@@ -104,6 +107,11 @@ bool batch=false;bool batch_on() { return batch; }
 int flush_reason=0;constexpr int FR_CAP=1,FR_OTHER=0;bool batch_gpu_idle() { return false; }
 void device_lost() { require(false,"unexpected device loss"); }
 void note_timeline_sent(uint64_t) {}
+struct DriverTurn { DriverTurn() {} ~DriverTurn() {} };   // (vk_internal.h's: the reaper lets a submit go first. A scope, as the real one)
+VkResult submit_again(VkResult, const VkSubmitInfo2&, VkFence) {   // (vk_replay.cpp's, submit_retry.h: only after a refused submit)
+    require(false,"a submit that was not refused made again");
+    return VK_SUCCESS;
+}
 bool memory_sparse_wait(VkSemaphoreSubmitInfo*) { return false; }   // (vk_memory.cpp: no sparse mirror binds here)
 #define PROF(x) ((void)0)
 VKAPI_ATTR VkResult VKAPI_CALL vkQueueSubmit2(VkQueue,uint32_t count,const VkSubmitInfo2* submits,VkFence) {

@@ -152,7 +152,8 @@ int main(void) {
         c = Path(folder) / "fixture.c"
         exe = Path(folder) / "fixture.exe"
         c.write_text(fixture, encoding="utf-8")
-        subprocess.run([args.cc, "-std=c11", "-Wall", "-Wextra", "-Werror", str(c), "-o", str(exe)], check=True)
+        subprocess.run([args.cc, "-std=c11", "-Wall", "-Wextra", "-Werror", str(c), "-o", str(exe),
+                        "-lm"], check=True)   # (stick_full_push's sqrt)
         subprocess.run([str(exe)], check=True, timeout=30)
 
 

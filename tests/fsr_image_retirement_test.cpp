@@ -78,6 +78,11 @@ void full_barrier(VkCommandBuffer, const char*) {}
 void logf(const char*, ...) {}
 void device_lost() { need(false, "unexpected device loss"); }
 void note_timeline_sent(uint64_t) {}
+struct DriverTurn { DriverTurn() {} ~DriverTurn() {} };   // (vk_internal.h's: the reaper lets a submit go first. A scope, as the real one)
+VkResult submit_again(VkResult, const VkSubmitInfo2&, VkFence) {   // (vk_replay.cpp's, submit_retry.h: only after a refused submit)
+    need(false, "a submit that was not refused made again");
+    return VK_SUCCESS;
+}
 void rec_close() {}   // (RX_VK_READBACK_EARLY: the recording finished, for the early reads' writers; none here)
 bool memory_sparse_wait(VkSemaphoreSubmitInfo*) { return false; }   // (vk_memory.cpp: no sparse mirror binds here)
 uint64_t oldest_unfinished() { return oldest; }

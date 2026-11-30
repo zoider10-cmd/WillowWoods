@@ -289,6 +289,7 @@ DWORD GetModuleFileNameA(HMODULE m, LPSTR out, DWORD cap) { (void)m; return (DWO
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 void hos_log(const char *f, ...) { va_list ap; va_start(ap, f); printf("log: "); vprintf(f, ap); printf("\n"); va_end(ap); }
 int hos_binding(int set, int button, int slot) { (void)set; (void)button; (void)slot; return -1; }
 int hos_sdl_pads(uint64_t *buttons, int32_t stick[4]) { (void)buttons; (void)stick; return 0; }
@@ -297,6 +298,18 @@ void hos_sdl_pad_first_name(char *out, size_t cap) { if (cap) *out = 0; }
 int hos_regions(uint64_t (*out)[2], int cap) { (void)out; (void)cap; return 0; }
 int64_t hos_now_ns(void) { return 0; }
 int rx_option(int id, int otherwise) { (void)id; return otherwise; }
+/* (the options file beside the game, as host/options_path.c has it where the game's folder can be written to) */
+const char *hos_options_file(void) {
+    static char at[4096];
+    snprintf(at, sizeof at, "%s", getenv("TEST_GAME_EXE"));
+    char *end = strrchr(at, '/');
+    snprintf(end + 1, sizeof at - (size_t)(end + 1 - at), "hookshot_options.ini");
+    return at;
+}
+/* (the original game, unless a case says otherwise: master_quest.c, oot_rando.c; no shop's map: hos_main.c) */
+int hos_master_quest(void) { return getenv("TEST_MQ") != NULL; }
+const char *hos_save_folder(void) { return getenv("TEST_SAVES") ? getenv("TEST_SAVES") : "save"; }
+int hos_oot_shelf_map(const char *rel, char *out, size_t cap) { (void)rel; (void)out; (void)cap; return 0; }
 void hos_mods_init(const char *image_path);
 int hos_mods_romfs(const char *rel, char *out, size_t cap);
 const char *hos_romfs_dir;
@@ -319,7 +332,7 @@ int main(int argc, char **argv) {
 
     documented_example_checks(exe, tmp / "documented-example")
 
-    def case(name, mods, ours=OURS, opens=(TABLE, FONT)):
+    def case(name, mods, ours=OURS, opens=(TABLE, FONT), **game_env):
         """a game folder with the prompts (the faces' font, ours as their table unless None) and mods {folder: {path: bytes}};
         the fixture opens each of opens: {path: what was served}, the merged table's content if served, the log"""
         top = tmp / name
@@ -336,7 +349,7 @@ int main(int argc, char **argv) {
             for rel, data in files.items():
                 (top / "mods" / folder / "romfs" / rel).parent.mkdir(parents=True, exist_ok=True)
                 (top / "mods" / folder / "romfs" / rel).write_bytes(data)
-        env = dict(os.environ, TEST_GAME_EXE=str(game / "hookshot"), HOS_MODS=str(top / "mods"), TEST_ROMFS=str(game / "romfs"))
+        env = dict(os.environ, TEST_GAME_EXE=str(game / "hookshot"), HOS_MODS=str(top / "mods"), TEST_ROMFS=str(game / "romfs"), **game_env)
         out = subprocess.run([str(exe), *opens], env=env, check=True, capture_output=True, text=True, timeout=60).stdout
         served = {}
         for line in out.splitlines():
@@ -390,6 +403,15 @@ int main(int argc, char **argv) {
     served, content, log = case("own-font", {"seed": {TABLE: frame(MOD_B), FONT: b"a mod's own font"}})
     check(served == {TABLE: "game/cache/prompts/rsizetable.mod.zs", FONT: mod_file.replace(TABLE, FONT) % "seed"}
           and content == merged(MOD_B, OURS), "a mod with its own font: %s" % served)
+    # the randomizer's seed: in its own saves' game only (its table with ours merged in), left out of the normal game and Master Quest
+    seed = {"rando-seed": {TABLE: frame(MOD_B), GROWN: frame(b"x" * 4096)}}
+    served, content, log = case("rando", seed, opens=(TABLE, GROWN, FONT), TEST_SAVES="save_rando")
+    check(served == {TABLE: "game/cache/prompts/rsizetable.mod.zs", GROWN: mod_file.replace(TABLE, GROWN) % "rando-seed",
+                     FONT: "game/cache/prompts/External.bfotf.zs"} and content == merged(MOD_B, OURS), "a seed: %s\n%s" % (served, log))
+    for name, settings in (("normal", {}), ("mq", {"TEST_SAVES": "save_rando", "TEST_MQ": "1"})):
+        served, _, log = case("rando-" + name, seed, opens=(TABLE, GROWN), **settings)
+        check(served == {TABLE: "game/prompts/rsizetable.zs", GROWN: "(the game's)"} and "rando-seed is left out" in log,
+              "a seed outside the randomizer (%s): %s\n%s" % (name, served, log))
     # the texts' PC wording (host/texts.c): the build's file for a language it reworded and the game's own for one it did not;
     # a mod's own text file before ours; HOS_TEXTS=0
     text, other = "Mals/USen.Product.110.sarc.zs", "Mals/JPja.Product.110.sarc.zs"
@@ -422,7 +444,7 @@ int main(int argc, char **argv) {
     check(served == {text: "mods/seed/romfs/" + text, other: "(the game's)"}, "a mod's own texts: %s\n%s" % (served, log))
     served, log = texts_case("texts-off", off=True)
     check(served == {text: "(the game's)", other: "(the game's)"} and "HOS_TEXTS=0" in log, "HOS_TEXTS=0: %s\n%s" % (served, log))
-    n = 13
+    n = 16
     if zstandard:   # (Clawshot writes its table at level 19, with the frame's size: zstandard's default)
         served, content, log = case("level19", {"seed": {TABLE: zstandard.ZstdCompressor(level=19).compress(MOD_B)}})
         check(content == merged(MOD_B, OURS), "a compressed mod table: %s" % served)
@@ -432,7 +454,7 @@ int main(int argc, char **argv) {
               "a frame without its size: %s" % served)
         n += 2
     print("ok: %d cases served as they should: no mod, a mod with a table, two table versions in both open orders, "
-          "one that grows a file without, two mods, a table that cannot be merged, no table of ours, a mod's own font, the texts' PC wording (ours, a mod's, off)%s"
+          "one that grows a file without, two mods, a table that cannot be merged, no table of ours, a mod's own font, a randomizer's seed (on, off, Master Quest), the texts' PC wording (ours, a mod's, off)%s"
           % (n, ", compressed and size-less frames" if zstandard else " (no zstandard: compressed frames not tried)"))
 
 

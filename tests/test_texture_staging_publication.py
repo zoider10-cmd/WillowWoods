@@ -24,6 +24,10 @@ def main():
     actual = block(tex, "struct Arena {") + ";\nstd::vector<Arena> arenas;\nconstexpr uint64_t kArena=kModelArena;\n"
     actual += block(tex, "struct Staging {") + ";\n" + block(tex, "Staging staging(")
     actual += "\n" + block(vma, "void flush_mapped_range(")
+    # (the gather's buffer, kept from one upload to the next: 228d2b80)
+    for helper in ("std::vector<uint8_t>& upload_scratch() {", "std::vector<uint8_t>& upload_lin() {"):
+        actual += "\n" + block(tex, helper)
+    actual += "\n" + block(tex, "struct UploadTrim {") + ";\n"
     astc = block(tex, "bool upload_astc_gpu(")
     # Diagnostic state now written by the complete gather prefix is production state too.
     marker = "thread_local const char* astc_fail ="

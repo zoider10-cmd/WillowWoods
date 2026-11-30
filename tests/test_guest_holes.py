@@ -150,7 +150,14 @@ int main(int argc, char** argv) {
     Texture tex;
     tex.gpu = at;
     const uint64_t before = backed(fd);
-    const bool zero = upload_all_zero(tex, total, nullptr, false);
+    bool checked = false;
+    const bool zero = upload_all_zero(tex, total, nullptr, false, checked);
+    CHECK(checked);   /* (said to have been read, found zero or not: upload_inner's depth check, RX_VK_DEPTH_ZERO, leaves it alone) */
+    if (mode == "allholes") {   /* (and not said of one this check leaves to that one) */
+        Texture small = tex;
+        bool small_checked = true;
+        CHECK(!upload_all_zero(small, 4 * MB, nullptr, false, small_checked) && !small_checked);
+    }
     const uint64_t after = backed(fd);
     std::printf("%s: %s, the memfd %llu KB backed before the check and %llu KB after\n", mode.c_str(),
                 zero ? "all zero" : "not all zero", (unsigned long long)(before >> 10), (unsigned long long)(after >> 10));
@@ -171,9 +178,14 @@ MODES = (("allholes", {}), ("holes", {}), ("data", {}), ("tail", {}), ("outside"
 
 def cut_upload_all_zero():
     src = (ROOT / "gpu/vk/vk_texture.cpp").read_text(encoding="utf-8")
-    start = src.index("bool upload_all_zero(Texture& tex, uint64_t total, const Ranges* dirty, bool widened_format) {")
-    end = src.index("\nbool upload_inner(Texture& tex, const Ranges* dirty) {", start)
-    return src[start:end] + "\n"
+    start = src.index("bool upload_all_zero(Texture& tex, uint64_t total, const Ranges* dirty, bool widened_format, bool& checked) {")
+    end = src.index("\n}\n", start) + 3   # (its own closing brace: unswizzle_upload is between it and upload_inner now)
+    # (47483d00: its caller reads the storage again for zeros, whole, holes too, unless told it was checked: RX_VK_DEPTH_ZERO)
+    for part in ("if (upload_all_zero(tex, total, dirty, widen_from != 0, large_zero_checked)) return true;",
+                 "if (dz_on && !large_zero_checked && "):
+        if src.count(part) != 1:
+            raise SystemExit("FAIL: upload_inner no longer has: " + part)
+    return src[start:end]
 
 
 def run_upload_all_zero(cxx, tmp):
