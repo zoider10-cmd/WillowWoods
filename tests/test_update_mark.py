@@ -10,10 +10,12 @@ nothing there catches. Not checked: a real power cut, and the real files.
 python -I -B tests/test_update_mark.py
 """
 import ast
+import errno
 import importlib.util
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -63,6 +65,17 @@ class UpdateMark(unittest.TestCase):
         (self.out / "image.bin").write_bytes(b"old image")
         self.mark = self.out / MARK
 
+    def packaged(self):
+        """the folder as the AppImage builds it: the game in bin/, its starter in the folder"""
+        starter = self.root / "tools" / "builder" / "linux" / "hookshot-folder"
+        starter.parent.mkdir(parents=True)
+        starter.write_text("#!/bin/sh\n", encoding="utf-8")
+        (self.out / "bin").mkdir()
+        for n in self.files:
+            (self.out / n).rename(self.out / "bin" / n)
+        (self.out / "hookshot").write_text("old starter", encoding="utf-8")
+        self.tools = "tools"
+
     def update(self, update=True, linux=True, run=lambda *a, **k: 0, **patches):
         for n, d in [(n, "build") for n in self.files] + [("image.bin", "image")]:   # (a whole update lets its build files go)
             (self.work / "sa" / d).mkdir(parents=True, exist_ok=True)
@@ -80,6 +93,8 @@ class UpdateMark(unittest.TestCase):
         names.update(patches)
         with mock.patch.dict(os.environ):
             os.environ.pop("HOOKSHOT_TOOLS", None)
+            if getattr(self, "tools", None):
+                os.environ["HOOKSHOT_TOOLS"] = self.tools
             with mock.patch("builtins.print"):
                 exec(FINISH, names)
 
@@ -169,6 +184,213 @@ class UpdateMark(unittest.TestCase):
                 seen = []
                 self.update(ship_state_list=lambda out, seen=seen: seen.append(os.path.lexists(self.mark)), **how)
                 self.assertEqual(seen, [False])
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "an update on Linux: its folders' fsync, flock and /proc")
+class HardCases(UpdateMark):
+    """what the review of the mark's first version found (2026-11-29). The base class's checks run again here, in the
+    AppImage's layout"""
+
+    def setUp(self):
+        super().setUp()
+        self.packaged()
+
+    def contents(self):
+        return [(self.out / n).read_bytes().split()[0] for n in ("bin/hookshot", "bin/hookshot_vk.so", "image.bin")]
+
+    def test_a_stop_at_any_swap_leaves_the_mark_and_the_next_update_takes_it_away(self):
+        names = ("bin/hookshot", "bin/hookshot_vk.so", "image.bin", "hookshot")
+        replace, order = os.replace, []
+
+        def note(src, dst, *rest, **more):
+            if str(src).endswith(".new") and str(Path(dst).relative_to(self.out)) in names:
+                self.assertTrue(self.mark.is_file(), "no mark before a swap")
+                order.append(str(Path(dst).relative_to(self.out)))
+                replace(src, dst, *rest, **more)
+                raise Stopped
+            return replace(src, dst, *rest, **more)
+        with mock.patch.object(make_game.os, "replace", note), self.assertRaises(Stopped):
+            self.update()
+        self.assertEqual(["bin/hookshot"], order, "the program, which looks for the mark, is the first")
+        self.assertTrue(self.mark.is_file())
+        self.update()
+        self.assertEqual(([b"new"] * 3, False), (self.contents(), self.mark.exists()))
+
+    def test_the_mark_stays_when_a_new_file_is_gone_at_the_end(self):
+        with self.assertRaises(SystemExit):
+            self.update(ship_state_list=lambda out: (self.out / "bin" / "hookshot_vk.so").unlink())
+        self.assertTrue(self.mark.is_file())
+
+    def failing(self, code, when):
+        real = os.fsync
+
+        def fsync(fd):
+            if when(fd, os.readlink("/proc/self/fd/%d" % fd)):
+                raise OSError(code, os.strerror(code))
+            return real(fd)
+        return mock.patch.object(make_game.os, "fsync", fsync)
+
+    def test_a_drive_that_cannot_sync_folders_still_updates(self):
+        for code in (errno.EINVAL, errno.ENOTSUP):
+            with self.subTest(code=code), self.failing(code, lambda fd, path: stat.S_ISDIR(os.fstat(fd).st_mode)):
+                self.update()
+                self.assertEqual(([b"new"] * 3, False), (self.contents(), self.mark.exists()))
+
+    def test_a_failure_before_the_first_swap_leaves_the_old_game_open(self):
+        replace = os.replace
+
+        def refused(src, dst, *rest, **more):
+            if str(src).endswith(".new"):
+                raise refused.error
+            return replace(src, dst, *rest, **more)
+        for what, patch in (
+                ("a folder's sync", self.failing(errno.EIO, lambda fd, path: stat.S_ISDIR(os.fstat(fd).st_mode))),
+                ("a new file's sync", self.failing(errno.EIO, lambda fd, path: path.endswith(".new"))),
+                ("the mark's own", self.failing(errno.ENOSPC, lambda fd, path: path.endswith(MARK))),
+                ("the first swap, not allowed", PermissionError(errno.EPERM, "no")),
+                ("the first swap, another error", OSError(errno.EIO, "no"))):
+            if isinstance(patch, OSError):
+                refused.error = patch
+                patch = mock.patch.object(make_game.os, "replace", refused)
+            for before in (False, True):   # (a mark from an update cut short before stays: that folder may be a mix)
+                with self.subTest(what=what, mark_before=before):
+                    for n in ("bin/hookshot", "bin/hookshot_vk.so", "image.bin"):
+                        (self.out / n).write_bytes(b"old " + n.encode())
+                    (self.out / make_game.INSTALLED_NOTE).unlink(missing_ok=True)
+                    self.mark.unlink(missing_ok=True)
+                    if before:
+                        self.mark.write_text(make_game.UPDATE_MARK_TEXT, encoding="utf-8")
+                    with patch, self.assertRaises((SystemExit, OSError)):
+                        self.update()
+                    self.assertEqual(([b"old"] * 3, before), (self.contents(), os.path.lexists(self.mark)))
+
+    def test_a_failure_after_the_first_swap_keeps_the_mark(self):
+        replace, done = os.replace, []
+
+        def second(src, dst, *rest, **more):
+            if str(src).endswith(".new"):
+                done.append(dst)
+                if len(done) == 2:
+                    raise PermissionError(errno.EPERM, "no")
+            return replace(src, dst, *rest, **more)
+        with mock.patch.object(make_game.os, "replace", second), self.assertRaises(SystemExit):
+            self.update()
+        self.assertTrue(self.mark.is_file())
+
+    def test_a_rebuild_takes_away_the_mark_of_an_update_cut_short(self):
+        self.mark.write_text(make_game.UPDATE_MARK_TEXT, encoding="utf-8")
+        seen = []
+        self.update(update=False, ship_state_list=lambda out: seen.append(self.mark.is_file()))
+        self.assertEqual(([True], [b"new"] * 3, False), (seen, self.contents(), os.path.lexists(self.mark)))
+
+    def test_everything_written_is_on_the_drive_before_the_mark_goes(self):
+        tag = self.root / "tools" / "VERSION"
+        tag.write_text("v9\n", encoding="utf-8")
+        real_sync, real_remove, real_replace, log = os.fsync, os.remove, os.replace, []
+
+        def fsync(fd):
+            log.append(("sync", os.readlink("/proc/self/fd/%d" % fd)))
+            return real_sync(fd)
+
+        def remove(path, *a, **k):
+            log.append(("remove", str(path)))
+            return real_remove(path, *a, **k)
+
+        def replace(src, dst, *a, **k):
+            log.append(("replace", str(dst)))
+            return real_replace(src, dst, *a, **k)
+
+        def script(command, *a, **k):
+            for option, value in zip(command, command[1:]):
+                if option in ("--out", "--icons"):
+                    path = Path(value)
+                    path = path if path.suffix else path / "deep" / "file.bin"
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text("made", encoding="utf-8")
+            return 0
+        player = self.out / "user" / "save.sav"
+        player.parent.mkdir()
+        player.write_text("the player's", encoding="utf-8")
+        with mock.patch.object(make_game.os, "fsync", fsync), mock.patch.object(make_game.os, "remove", remove), \
+                mock.patch.object(make_game.os, "replace", replace):
+            self.update(run=script)
+        end = log.index(("remove", str(self.mark)))
+        first = next(i for i, (what, path) in enumerate(log) if what == "replace" and path.endswith("bin/hookshot"))
+        early, late = ({path for what, path in part if what == "sync"} for part in (log[:first], log[first:end]))
+        for name in ("bin/hookshot.new", "bin/hookshot_vk.so.new", "image.bin.new", MARK, ""):
+            self.assertIn(str(self.out / name).rstrip("/"), early)
+        made = [p for p in self.out.rglob("*") if self.out / "user" not in (p, *p.parents) and p.suffix != ".json"]
+        self.assertGreater(len(made), 12)
+        self.assertEqual(set(), {str(p) for p in made} - late)
+        self.assertTrue({str(self.out / "language.txt"), str(self.out / "hookshot_version.txt"), str(self.out)} <= late)
+        self.assertNotIn(str(player), early | late)
+
+    def test_one_build_at_a_time_changes_a_folder(self):
+        import fcntl
+        for update in (True, False):
+            with self.subTest(update=update):
+                fd = os.open(self.out, os.O_RDONLY)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    with self.assertRaises(SystemExit):
+                        self.update(update=update)
+                finally:
+                    os.close(fd)
+                self.assertEqual([b"old"] * 3, self.contents())
+                self.assertFalse(list(self.out.rglob("*.new")))
+                self.assertFalse(os.path.lexists(self.mark))
+
+    def test_the_folder_is_held_until_the_mark_is_gone_then_let_go(self):
+        import fcntl
+
+        def free():
+            fd = os.open(self.out, os.O_RDONLY)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+            except BlockingIOError:
+                return False
+            finally:
+                os.close(fd)
+        seen, real = [], make_game.unmark_update
+
+        def last(*a):
+            real(*a)
+            seen.append(free())
+        self.update(ship_state_list=lambda out: seen.append(free()), unmark_update=last)
+        self.assertEqual(([False, False], True), (seen, free()))
+
+    def test_a_game_or_menu_that_is_open_stops_an_update_before_anything_changes(self):
+        import fcntl
+        (self.out / "user").mkdir()
+        fd = os.open(self.out / "user" / "willow_play.lock", os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(SystemExit):
+                self.update()
+        finally:
+            os.close(fd)
+        self.assertEqual(([b"old"] * 3, False), (self.contents(), os.path.lexists(self.mark)))
+        # (a game that Play didn't start: its program is this folder's, also when that file has been replaced)
+        program = self.out / "bin" / "hookshot"
+        shutil.copyfile(shutil.which("sleep"), program)
+        program.chmod(0o755)
+        for replaced in (False, True):
+            with self.subTest(replaced=replaced):
+                running = subprocess.Popen([str(program), "60"])
+                try:
+                    if replaced:
+                        program.unlink()
+                        program.write_bytes(b"old hookshot")
+                    with self.assertRaises(SystemExit):
+                        self.update()
+                    self.assertFalse(os.path.lexists(self.mark))
+                    self.assertFalse(list(self.out.rglob("*.new")))
+                finally:
+                    running.kill()
+                    running.wait()
+        self.update()
+        self.assertEqual([b"new"] * 3, self.contents())
 
 
 @unittest.skipIf(os.name == "nt", "the Linux folder's starter")
