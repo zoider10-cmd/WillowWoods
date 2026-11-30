@@ -264,7 +264,7 @@ class WillowPlay(unittest.TestCase):
                 for number in ("5", "9"):   # (5 is kept; 9 is the seed there is when it is kept in its place)
                     self.put("hookshot_options.ini", "rando_on=1\nrando_seed=%s\nrando_chests=3\n" % number)
                     for name, text in (("romfs/a.bin", "seed " + number), ("rando_stamp.txt", "finished"),
-                                       ("checks.txt", "a%s|Nut|Chest\n" % number)):
+                                       ("checks.txt", "Forest|Chest|F|CA|1 2 3|-|00000000000000aa|Item %s\n" % number)):
                         self.put("mods/rando-seed/" + name, text)
                     if number == "5":
                         self.wp.seed_keep(str(self.game), "Save 3")
@@ -290,6 +290,8 @@ class WillowPlay(unittest.TestCase):
                         self.assertEqual("seed " + number, there.read_text())
                     if not isinstance(error, Killed):
                         self.assertTrue(files.is_file(), "an error, not a kill: a whole seed's files are kept")
+                        if files.read_text() == "seed 5":
+                            self.assertTrue(text.is_file(), "nothing was changed: its settings are there too")
                     # (the next Play goes on with the seed there is, or asks; it never mixes the two)
                     self.asked.clear()
                     self.assertTrue(self.prepare(self.ask("new"), lambda *a: None))
