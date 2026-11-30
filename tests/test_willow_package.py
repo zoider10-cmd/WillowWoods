@@ -93,6 +93,9 @@ class ThePackage(unittest.TestCase):
         self.assertFalse((self.tree / "recomplauncher.json").exists())
         self.assertIn("assets/saves/kokiri-start/slot_00/progress.sav", self.commit)
         self.assertFalse((self.tree / "assets/saves").exists(), "no save, not even the project's own")
+        self.assertIn("tools/rando/install.ps1", self.commit)
+        self.assertFalse((self.tree / "tools/rando/install.ps1").exists(), "an old way to install: it downloads another copy")
+        self.assertTrue((self.tree / "tools/rando/rando_seed.py").exists())
         self.assertFalse((self.tree / "assets/branding").exists())
         self.assertTrue((self.tree / "assets/pipeline_states").is_dir())
         self.assertEqual(["numpy"], os.listdir(self.app / "usr/python/lib/python3.12/site-packages"))
@@ -120,7 +123,7 @@ class ThePackage(unittest.TestCase):
     def test_anything_else_stops_it(self):
         for name in ("share/bugs.md", "work/hot_funcs.txt", "tools/rando/test_pins.txt", "user/save_rando/a", "image.bin", "assets/saves/README.md",
                      "builder/linux/linux_update.py", "builder/linux/hookshot_builder.py", "builder/linux/hookshot-launch",
-                     "scripts/release.py", "recomplauncher.json", "nx2/notes.txt"):
+                     "scripts/release.py", "tools/rando/install.ps1", "recomplauncher.json", "nx2/notes.txt"):
             with self.subTest(name=name):
                 path = self.tree / name
                 path.parent.mkdir(parents=True, exist_ok=True)

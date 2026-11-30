@@ -79,7 +79,7 @@ def kept(rel):
     for folder, names in KEEP.items():
         if rel.startswith(folder + "/"):
             return any(fnmatch.fnmatchcase(rel[len(folder) + 1:], n) for n in names)
-    return not rel.startswith(LEFT_OUT) and rel != "recomplauncher.json"
+    return not rel.startswith(LEFT_OUT) and rel not in ("recomplauncher.json", "tools/rando/install.ps1")
 
 
 # ---- the sysroot's licences ----
