@@ -14,6 +14,7 @@ others wait in user/save_slots/save_rando/<name>, with <name>.collected.txt (the
 in user/save_slots/seeds. switch() changes all of it or none: every step has its undo, and willow_play.py's SWITCHING file is
 there meanwhile. If it is still there at the next start (the power went, or an undo failed), nothing is changed or started.
 """
+import contextlib
 import json
 import os
 import random
@@ -26,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import willow_ids as ids  # noqa: E402  (same folder; python -I leaves it off the path)
 import willow_layout as layout  # noqa: E402
 import willow_looks as looks  # noqa: E402
+import willow_plan as plan  # noqa: E402
 import willow_play as play  # noqa: E402
 import willow_update as update  # noqa: E402
 
@@ -145,28 +147,6 @@ def free_save(game):
     return "Save %d" % n
 
 
-def _bytes(path):
-    try:
-        with open(path, "rb") as f:
-            return f.read()
-    except FileNotFoundError:
-        return None
-
-
-def _put_back(path, data):
-    if _bytes(path) == data:   # (as it was: a full drive couldn't write it again)
-        return
-    if data is None:
-        if os.path.lexists(path):
-            os.remove(path)
-    else:
-        with open(path + ".part", "wb") as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(path + ".part", path)
-
-
 def left_stage(game, stage):
     """what an old change of save left in its folder: a seed is set aside, and any other file stays, in a folder of its own"""
     for there in sorted(os.listdir(stage)):
@@ -220,85 +200,88 @@ def switch(game, name, new_seed=None):
     held, why = os.path.join(os.path.dirname(mod), ".s"), "\"%s\" was played, then another save was chosen." % current
     if new_seed is not None or kept(game, name):
         play.protect(game, mod, why, half=has_files(here) and play.seed_state(game, current) not in ("whole", "none"))
-    for left in (held, *play.swap_names(game, mod)[1:2]):   # (an old switch's or swap's: its seed is safe, or stays)
+    gone = play.swap_names(game, mod)[2]
+    for left in (held, play.swap_names(game, mod)[1]):   # (an old switch's or swap's: its seed is safe, or stays)
         if os.path.lexists(left) and (left == held or os.path.lexists(mod)):
             play.protect(game, left, "It was left by a change that was stopped.", half=True)
-            play.remove_tree(left)
+            play.take_away(left, gone)
+    if os.path.lexists(gone):   # (one that was being taken away: it is safe elsewhere)
+        play.remove_tree(gone)
     if os.path.isdir(stage):   # (an old switch's leavings: that one ended well, or SWITCHING would still be there)
         left_stage(game, stage)
-    os.makedirs(root(game), exist_ok=True)
-    os.makedirs(stage)
-    text = play.seed_settle(game, name)[0]
+    text, files = play.seed_settle(game, name)
     play.check_closed(game)
-    marker, undo = play.switching(game), []
+    # ---- all that has to be copied or written, made beside its place (willow_plan.py) ----
+    moves, made, copy = [], [], play.swap_names(game, mod)[0]
 
-    def back(target, source):   # (never over a file: rename replaces it, and it can be the only copy when its own move back failed)
-        if os.path.lexists(source) and not os.path.isdir(source):
-            raise FileExistsError("%s is there" % source)
-        os.rename(target, source)   # (over a folder only when it is empty)
-
-    def move(source, target):
-        os.rename(source, target)
-        undo.append(lambda: back(target, source))
-
-    def write(path, lines):
-        before = _bytes(path)
-        undo.append(lambda: _put_back(path, before))
-        play.write_lines(path, lines)
-    play.write_lines(marker, ["from=" + current, "to=" + name])
+    def ready(path, lines):
+        """the file's next text, ready beside it, and its moves"""
+        for end in (plan.NEW, plan.OLD):   # (an old switch's: that one is over)
+            if os.path.lexists(path + end):
+                os.remove(path + end)
+        made.append(path + plan.NEW)
+        play.write_lines(path + plan.NEW, lines)
+        if os.path.lexists(path):
+            moves.append((path, path + plan.OLD))
+        moves.append((path + plan.NEW, path))
     try:
+        for folder in (root(game), stage, os.path.dirname(now_record), os.path.dirname(mod), os.path.dirname(text)):
+            os.makedirs(folder, exist_ok=True)
         if os.path.isdir(here):
-            move(here, out if has_files(here) else os.path.join(stage, "empty"))
+            moves.append((here, out if has_files(here) else os.path.join(stage, "empty")))
         if os.path.isdir(come):
-            move(come, here)
+            moves.append((come, here))
         else:
-            os.mkdir(here)
-            undo.append(lambda: os.rmdir(here))
-        if os.path.isfile(out_record):
-            move(out_record, os.path.join(stage, "old_record.txt"))
-        if os.path.isfile(now_record):
-            move(now_record, out_record)
-        if os.path.isfile(come_record):
-            move(come_record, now_record)
+            os.mkdir(os.path.join(stage, "new"))
+            moves.append((os.path.join(stage, "new"), here))
+        for source, target in ((out_record, os.path.join(stage, "old_record.txt")), (now_record, out_record), (come_record, now_record)):
+            if os.path.isfile(source):
+                moves.append((source, target))
         if new_seed is not None:
-            os.makedirs(os.path.dirname(text), exist_ok=True)
-            write(text, new_seed)
-        if os.path.isfile(text):
+            ready(text, new_seed)
+        if new_seed is not None or os.path.isfile(text):
+            if os.path.lexists(copy):
+                play.remove_tree(copy)
+            if new_seed is None and os.path.isdir(files):
+                made.append(copy)
+                play.copy_tree(files, copy)
             if os.path.isdir(mod):
-                move(mod, held)   # (beside it: mods/ can be on another drive than user/)
-            options = play.options_file(game)
-            before = _bytes(options)
-            undo.append(lambda: _put_back(options, before))
-            # (undone before the settings: on a full drive, they need the copy's room)
-            undo.append(lambda: shutil.rmtree(mod) if os.path.isdir(mod) else None)
-            play.seed_in(game, name)
+                moves.append((mod, held))   # (beside it: mods/ can be on another drive than user/)
+            if copy in made:
+                moves.append((copy, mod))
+            lines = play.options_with(game, play.read_lines(text) if new_seed is None else new_seed)
             if new_seed is not None and not play.rando_on(game):
-                lines = [line for line in play.read_lines(options) if line.partition("=")[0].strip() != "rando_on"]
+                lines = [line for line in lines if line.partition("=")[0].strip() != "rando_on"]
                 at = next((i for i, line in enumerate(lines) if play.seed_line(line)), len(lines))
-                play.write_lines(options, lines[:at] + ["rando_on=1"] + lines[at:])
+                lines[at:at] = ["rando_on=1"]
+            ready(play.options_file(game), lines)
         if not found:
             names = names + [name]
-        write(list_file(game), [name] + ["%d|%s" % (slots[n.lower()], n) if n.lower() in slots else n for n in names])
-    except BaseException as e:
-        # (the copy of the chosen seed that isn't whole first: on a full drive, its room is what the rest needs. Never the
-        #  stage's other folders: the seed and the save that were played are there)
-        shutil.rmtree(play.swap_names(game, mod)[0], ignore_errors=True)
-        again = None
-        for step in reversed(undo):   # (every one, whichever fails: the saves go back even when a file can't be written)
-            try:
-                step()
-            except (OSError, shutil.Error) as failed:
-                again = again or failed
-        if again:   # (the marker stays: nothing is started or changed until it is looked at)
-            raise SaveError("Changing the save failed (%s), and it could not all be put back (%s).\n\nNothing more will be "
-                            "changed. Keep the game folder as it is, with all its saves, and ask for help:\n%s"
-                            % (e, again, play.HELP)) from e
-        os.remove(marker)
+        ready(list_file(game), [name] + ["%d|%s" % (slots[n.lower()], n) if n.lower() in slots else n for n in names])
+        play.check_closed(game)
+        whole = plan.write(game, {"from": current, "to": name}, moves)
+    except BaseException:   # (nothing was moved yet)
+        if not os.path.lexists(play.switching(game)):
+            for path in made:
+                with contextlib.suppress(OSError):
+                    play.remove_tree(path) if os.path.isdir(path) else os.remove(path)
+            shutil.rmtree(stage, ignore_errors=True)
         raise
-    os.remove(marker)
-    if os.path.isdir(held):
-        shutil.rmtree(held, ignore_errors=True)   # (it was protected before anything was moved)
-    shutil.rmtree(stage, ignore_errors=True)
+    # ---- and now only moves ----
+    try:
+        plan.run(game, whole, lambda: play.check_closed(game))
+    except play.NotNow as e:
+        raise SaveError("Changing the save stopped part way: %s\n\nClose the game. The next time this menu is started, it asks to undo the "
+                        "change. Don't start the game any other way before that." % e) from e
+    except (OSError, shutil.Error) as e:
+        try:
+            if os.path.lexists(play.switching(game)):
+                plan.undo(game, whole, lambda: play.check_closed(game))
+        except (OSError, shutil.Error, plan.NotProved) as again:
+            raise SaveError("Changing the save failed (%s), and it could not all be put back (%s).\n\nNothing more will be changed. Keep the "
+                            "game folder as it is, with all its saves. The next time this menu is started, it asks to undo the change if "
+                            "that is safe. If it can't, ask for help:\n%s" % (e, again, play.HELP)) from e
+        raise
 
 
 def drop_new(game, name):

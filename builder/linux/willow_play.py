@@ -187,6 +187,14 @@ def copy_tree(source, new):
     sync_tree(new)
 
 
+def take_away(path, gone):
+    """a seed's folder that is safe elsewhere taken away, under a name that says so first: half of one is never set aside"""
+    if os.path.lexists(gone):
+        remove_tree(gone)
+    os.rename(path, gone)
+    remove_tree(gone)
+
+
 def swap_names(game, target):
     """where target's new copy is made, where the old one waits, and where that is then taken away: on target's own drive, with
     names no save has. In mods/, they start with a dot: the game loads every other folder there as a mod (host/mods.c)"""
@@ -329,6 +337,16 @@ def current_save(game):
 def save_is_empty(game):
     """whether the save being played holds nothing: no file in user/save_rando"""
     return not any(files for _, _, files in os.walk(os.path.join(game, "user", RANDO)))
+
+
+def save_waits(game, name):
+    """the folder where the save being played also waits with files, as one that isn't; None: there is none. v0.1.10's change
+    of save could be cut short so, with no mark"""
+    root = os.path.join(game, "user", SLOTS, RANDO)
+    for there in sorted(os.listdir(root)) if os.path.isdir(root) else ():
+        if there.lower() == name.lower() and any(files for _, _, files in os.walk(os.path.join(root, there))):
+            return os.path.join(root, there)
+    return None
 
 
 def seed_kept(game, name):
@@ -538,14 +556,19 @@ def seed_in(game, name):
     """that save's seed made the one there is: its files in mods/rando-seed, its settings in the options file. Both or
     neither. The seed there was, is the caller's to protect first"""
     text, files = seed_settle(game, name)
-    kept = [line.strip() for line in read_lines(text) if line.strip()]
+    lines = options_with(game, read_lines(text))
+    replace_tree(game, files if os.path.isdir(files) else None, seed_mod(game), lambda: write_lines(options_file(game), lines))
+
+
+def options_with(game, kept):
+    """the options file's lines, with a seed's settings in place of the ones there"""
+    kept = [line.strip() for line in kept if line.strip()]
     lines = read_lines(options_file(game))
     at = next((i for i, line in enumerate(lines) if seed_line(line)), None)
     lines = [line for line in lines if not seed_line(line)]
     if at is None or at > len(lines):
         at = next((i for i, line in enumerate(lines) if line.startswith(("options_version=", "pad_"))), len(lines))
-    replace_tree(game, files if os.path.isdir(files) else None, seed_mod(game),
-                 lambda: write_lines(options_file(game), lines[:at] + kept + lines[at:]))
+    return lines[:at] + kept + lines[at:]
 
 
 def seed_own(game, name):
@@ -780,6 +803,12 @@ def prepare(game, ask=choose, tool=run_tool):
         return answer
     if rando_on(game):
         name, own = current_save(game), not save_is_empty(game)
+        twice = save_waits(game, name)
+        if twice:
+            tell("Saves named \"%s\" are in two places, so nothing was changed or started. Changing the save was probably cut short "
+                 "in an older version, and the files can't say which belong together:\n\n%s\n%s\n\nKeep both folders, and the rest of the "
+                 "game folder, as they are, and ask for help:\n%s" % (name, twice, os.path.join(game, "user", RANDO), HELP))
+            return False
         if own and seed_differs(game, name):
             answer = ask_seed(name, seed_changes(game, name), ask)
             if answer == "own":
@@ -864,7 +893,7 @@ def game_env(game, environ):
 
 def main(argv, before=None):
     """before(game): asked first (willow_menu.py's menu), False not to start"""
-    import willow_backup   # (it uses this file's)
+    import willow_backup, willow_plan   # noqa: E401  (they use this file's)
     args = [a for a in argv if a != "--prepare"]
     if len(args) != 1:
         print(__doc__)
@@ -897,12 +926,15 @@ def main(argv, before=None):
         if running(exe):
             tell("%s is already running." % NAME)
             return 1
-        if os.path.lexists(switching(game)):
-            tell("Changing the save was cut short, so nothing is changed or started: the saves may be in the wrong places.\n\n"
-                 "Keep the game folder as it is and ask for help:\n%s\n\nWhat was being done is in:\n%s" % (HELP, switching(game)))
+
+        def closed():
+            check_closed(game)
+
+        def backup():   # (before anything is changed, the menu's own changes too)
+            return willow_backup.ensure(game, choose, choose_folder, tell, closed, notice)
+        if os.path.lexists(switching(game)) and not willow_plan.recover(game, choose, tell, closed, backup):
             return 1
-        # (before anything is changed, the menu's own changes too)
-        if not willow_backup.ensure(game, choose, choose_folder, tell, lambda: check_closed(game), notice):
+        if not backup():
             return 1
         if before and not before(game):
             return 0

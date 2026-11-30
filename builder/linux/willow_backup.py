@@ -39,7 +39,7 @@ WRITTEN = ["hookshot_options.ini", "hookshot_cosmetics.ini", "hookshot_env.txt",
            "user/willow_switching.txt"] + \
     ["rando/%s.txt" % name for name in ("collected", "junk", "doors_seen", "boss_rooms_seen", "hints_heard", "run_stats",
                                         "my_check_rules", "launcher_played", "last_run", "last_cosmetics")]
-ENDS = ("", ".part", ".new", ".back", ".hosnew")   # (what a stopped write leaves)
+ENDS = ("", ".part", ".new", ".back", ".hosnew", ".wnew", ".wold")   # (what a stopped write leaves)
 
 Look = collections.namedtuple("Look", "files dirs links problems")
 
@@ -245,7 +245,7 @@ Anything you did after this backup was made isn't in it. If backup.txt says "who
 2. Don't delete anything. Make a new folder called "before restore" BESIDE the game folder, never in it (what is put in its mods folder
    is loaded by the game). From the game folder, move each of these that is there into it, keeping the folders they are in (so
    user/save_rando goes to before restore/user/save_rando). A * is any letters. Move each .txt and .ini file's leftovers too: the same
-   name with .part, .new, .back or .hosnew after it.
+   name with .part, .new, .back, .hosnew, .wnew or .wold after it.
 %s
 3. Copy these folders out of this backup into the game folder, each to the place and name on the right. Some may not be there:
 %s

@@ -33,7 +33,7 @@ def tearDownModule():
 
 
 # (one of each thing a player could lose: the saves, the seeds, the records, the settings, and what a stopped change left)
-HELD = ["hookshot_options.ini", "hookshot_options.ini.part", "hookshot_cosmetics.ini", "hookshot_env.txt", "language.txt",
+HELD = ["hookshot_options.ini", "hookshot_options.ini.part", "hookshot_options.ini.wold", "hookshot_cosmetics.ini", "hookshot_env.txt", "language.txt",
         "rando_last_settings.txt", "item_slots.txt", "wheel_layout.txt", "hookshot_version.txt",
         "user/save/a/progress.sav", "user/save.old/a/progress.sav", "user/save_rando/a/progress.sav", "user/save_mq/a/progress.sav",
         "user/save_slots/save_rando.txt", "user/save_slots/save_rando/B/a/progress.sav",
@@ -126,7 +126,7 @@ class Backup(unittest.TestCase):
         top, aside = self.dir / "backups/01", self.dir.parent / "before restore"
         how = (top / "how to restore.txt").read_text()
         for name in [line[6:] for line in how.splitlines() if line.startswith("    - ")]:
-            ends = ["", ".part", ".new", ".back", ".hosnew"] if name.endswith((".txt", ".ini")) and "*" not in name else [""]
+            ends = ["", ".part", ".new", ".back", ".hosnew", ".wnew", ".wold"] if name.endswith((".txt", ".ini")) and "*" not in name else [""]
             for end in ends:
                 for path in sorted(self.dir.glob(name + end)):
                     to = aside / path.relative_to(self.dir)

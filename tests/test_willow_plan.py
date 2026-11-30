@@ -144,7 +144,7 @@ class Plan(unittest.TestCase):
     # ---- cut short anywhere ----
     def test_cut_short_anywhere_it_is_undone_and_so_is_an_undo_cut_short(self):
         starts = [v for v in itertools.product((1, 0), repeat=8) if (v[1] or v[6]) and (v[7] or sum(v) > 5)]
-        starts = [self.ALL] + starts[1::9]
+        starts = [self.ALL] + starts[1::6]
         stops = undone = again = done = 0
         for v in starts:
             for at in range(1, 400):
@@ -167,13 +167,12 @@ class Plan(unittest.TestCase):
                         self.assertFalse(self.there())
                         continue
                     undone += 1
-                    whole = {n: c for n, c in self.every().items()}
+                    keep = self.dir.with_name("keep")
+                    shutil.rmtree(keep, ignore_errors=True)
+                    shutil.copytree(self.dir, keep, symlinks=True)
                     for stop in range(1, 60):   # (the undo cut short in its turn, then begun again)
                         shutil.rmtree(self.dir)
-                        for n, c in whole.items():
-                            (self.dir / n).parent.mkdir(parents=True, exist_ok=True)
-                            (self.dir / n).write_bytes(c)
-                        self.make_dirs(v, whole)
+                        shutil.copytree(keep, self.dir, symlinks=True)
                         cut = stopped(lambda: plan.undo(self.game, plan.read(self.game), lambda: None), stop)
                         if cut and self.there():
                             again += 1
@@ -187,21 +186,21 @@ class Plan(unittest.TestCase):
         self.assertGreater(min(undone, done, again), 20)
         self.assertGreater(stops, 400)
 
-    def make_dirs(self, v, files):
-        """the empty folders a copy of the files alone leaves out: the ones the plan names that were there"""
-        p = plan.read(self.game)
-        for k in range(len(p.moves) + 1):
-            if plan.places(p, k, self.game) is not None:
-                for rel, kind in plan.places(p, k, self.game).items():
-                    if kind and kind.startswith("dir ") and not (self.dir / rel).exists() and kind == plan.EMPTY:
-                        (self.dir / rel).mkdir(parents=True, exist_ok=True)
-                try:
-                    plan.where(self.game, p)
-                    return
-                except plan.NotProved:
-                    for rel, kind in plan.places(p, k, self.game).items():
-                        if kind == plan.EMPTY and (self.dir / rel).is_dir() and not any((self.dir / rel).iterdir()):
-                            (self.dir / rel).rmdir()
+    def test_wherever_it_stops_nothing_is_set_aside_that_is_kept_already(self):
+        # (seen with the owner's seeds: half of one that was being taken away was set aside, about 40 MB each time)
+        for at in range(1, 400):
+            self.make()
+            if not stopped(self.switch, at):
+                break
+            if self.there():
+                p = plan.read(self.game)
+                (plan.settle if plan.where(self.game, p) == len(p.moves) else plan.undo)(self.game, p, lambda: None)
+            with self.subTest(at=at):
+                for name in ("Save 2", "Save 1", "Save 2"):
+                    menu.switch(self.game, name)
+                self.assertFalse(os.path.lexists(play.aside_root(self.game)))
+                self.assertEqual(["rando-seed"], os.listdir(self.dir / "mods"))
+        self.assertGreater(at, 30)
 
     def cut(self, v=ALL, at=None):
         """the change cut short with about half its moves made (at: just that many)"""
@@ -335,8 +334,9 @@ class Plan(unittest.TestCase):
                 return real(game)
             with self.subTest(at=at), mock.patch.object(play, "check_closed", closed), mock.patch.object(os, "rename", renamed):
                 if at < len(p.moves):
-                    with self.assertRaises((play.NotNow, menu.SaveError)):
+                    with self.assertRaises(menu.SaveError) as stop:
                         self.switch()
+                    self.assertIn("stopped part way", str(stop.exception))
                     self.assertEqual(at, len(moved), "it moved something more, or back")
                     self.assertEqual(at, plan.where(self.game, plan.read(self.game)))
                     with self.assertRaises(play.NotNow):   # (nor is it undone while it is open)
@@ -412,6 +412,77 @@ class Plan(unittest.TestCase):
         with mock.patch.object(os, "fsync", note), mock.patch.object(os, "rename", rename):
             self.switch()
         self.assertEqual([True], seen)
+
+    def test_a_link_in_a_save_is_no_dead_end_and_is_never_followed(self):
+        for at in ("user/save_rando/link", "user/save_slots/save_rando/Save 2/x/link"):
+            for target in ("../elsewhere.txt", "/not/there"):
+                self.make()
+                self.put("elsewhere.txt", "the player's")
+                (self.dir / at).symlink_to(target)
+                with self.subTest(at=at, target=target):
+                    self.switch()
+                    self.assertEqual("B", (self.dir / "user/save_rando/x/p.sav").read_text())
+                    menu.switch(self.game, "Save 1")
+                    self.assertEqual(target, os.readlink(self.dir / at))
+                    self.assertEqual("the player's", (self.dir / "elsewhere.txt").read_text())
+        # (and one that leads elsewhere now is a change)
+        self.make()
+        one = plan.what(str(self.dir / "user/save_rando"))
+        (self.dir / "user/save_rando/x/link").symlink_to("a")
+        two = plan.what(str(self.dir / "user/save_rando"))
+        (self.dir / "user/save_rando/x/link").unlink()
+        (self.dir / "user/save_rando/x/link").symlink_to("b")
+        self.assertEqual(3, len({one, two, plan.what(str(self.dir / "user/save_rando"))}))
+
+    def test_a_file_with_another_name_in_a_folder_is_a_change(self):
+        self.cut(at=2)
+        rel = next(r for r, kind in plan.places(plan.read(self.game), 2, self.game).items() if kind and kind.startswith("dir ") and kind != plan.EMPTY)
+        path = next(p for p in (self.dir / rel).rglob("*") if p.is_file())
+        path.rename(path.with_name("another name"))
+        self.locked("another name in", rel)
+
+    def test_a_move_never_goes_over_a_file_that_came_meanwhile(self):
+        p, _ = self.cut()
+        for n, (source, target, kind) in enumerate(p.moves):
+            if not kind.startswith("file "):
+                continue
+            self.make()
+            count = [0]
+
+            def closed(game):
+                if self.there():
+                    count[0] += 1
+                    if count[0] == n + 1:
+                        self.put(target, "came just now")
+            with self.subTest(target=target), mock.patch.object(play, "check_closed", closed), self.assertRaises((OSError, menu.SaveError)):
+                self.switch()
+            self.assertEqual(n + 1, count[0])
+            self.assertEqual("came just now", (self.dir / target).read_text())
+            self.assertTrue(self.there(), "it isn't as any point says: locked")
+
+    def test_the_moves_are_on_the_drive_before_the_plan_goes(self):
+        p, _ = self.cut()
+        for act in (lambda: self.switch(), lambda: plan.undo(self.game, plan.read(self.game), lambda: None)):
+            if act.__code__.co_names[0] == "switch":
+                self.make()
+            else:
+                self.cut()
+            synced, removed, real, remove = [], [], play.sync, os.remove
+
+            def sync(path):
+                if self.there():
+                    synced.append(os.path.relpath(path, self.game))
+                return real(path)
+
+            def gone(path, **more):
+                if str(path) == play.switching(self.game):
+                    removed.append(set(synced))
+                return remove(path, **more)
+            with mock.patch.object(play, "sync", sync), mock.patch.object(os, "remove", gone):
+                act()
+            folders = {os.path.dirname(rel) or "." for m in p.moves for rel in m[:2]}
+            self.assertEqual(1, len(removed))
+            self.assertLessEqual(folders, removed[0])
 
     # ---- v0.1.10's ----
     def test_a_save_that_also_waits_under_its_own_name_is_not_played(self):
