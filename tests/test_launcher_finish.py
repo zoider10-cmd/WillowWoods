@@ -1,0 +1,137 @@
+"""The launcher and an update that was cut short (launcher/Launcher.cs: UpdateState, the Update button, Play).
+
+nx2/make_game.py leaves .willow-update in a game folder whose update didn't finish, and the game doesn't start there. The new
+launcher is the last file swapped in, so it can be the one that is there then, and its own version is already the newest: it
+looks for the mark itself and offers "Finish update" whatever the version, or the player would be shut out.
+
+The source is read on every platform: the look comes first (also where update checks are off), no small update of the graphics
+part is put into such a folder, and Play and the test of the PC stop before they change a seed or start anything. On Windows the
+launcher is compiled with the .NET Framework's own compiler, as launcher/build.ps1 does, and UpdateState is run on made-up folders:
+
+- a file, a folder or nothing by the mark's name;
+- which version finishes it: the newest release there is, never one older than the launcher; offline, or with only older ones,
+  the launcher's own version, when a builder of exactly that version is on the PC; else none, which is said;
+- which builder is ready: one that is there, and whose tools say they are that version.
+
+Not checked: the window, the download, and the builder's work. No game data.
+
+    python -I -B tests/test_launcher_finish.py
+"""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from srccut import block  # noqa: E402
+
+SCRIPT = r'''
+$ErrorActionPreference = "Stop"
+[Reflection.Assembly]::LoadFile($args[0]) | Out-Null
+$dir = $args[1]
+function Say($what, $value) { Write-Output ("{0}={1}" -f $what, $value) }
+function Builder($name, $version) {
+    $b = Join-Path $dir $name
+    New-Item -ItemType Directory -Force (Join-Path $b "tools") | Out-Null
+    Set-Content -Path (Join-Path $b "HookshotBuilder.exe") -Value "x"
+    if ($version) { Set-Content -Path (Join-Path $b "tools\version.txt") -Value $version }
+    Join-Path $b "HookshotBuilder.exe"
+}
+$mark = Join-Path $dir ".willow-update"
+Say "none" ([UpdateState]::Unfinished($dir))
+Set-Content -Path $mark -Value "{}"
+Say "file" ([UpdateState]::Unfinished($dir))
+(Get-Item $mark).Attributes = "Hidden, ReadOnly"
+Say "hidden" ([UpdateState]::Unfinished($dir))
+Remove-Item -Force $mark
+New-Item -ItemType Directory $mark | Out-Null
+Say "folder" ([UpdateState]::Unfinished($dir))
+Remove-Item $mark
+Say "nowhere" ([UpdateState]::Unfinished((Join-Path $dir "nowhere")))
+$right = Builder "right" "v0.1.11"; $wrong = Builder "wrong" "v0.1.10"; $bare = Builder "bare" $null
+$gone = Join-Path $dir "gone\HookshotBuilder.exe"
+Say "ready" ([UpdateState]::Ready("v0.1.11", [string[]]@("", $gone, $bare, $wrong, $right)) -eq $right)
+Say "notready" ([UpdateState]::Ready("v0.1.11", [string[]]@($null, $gone, $bare, $wrong)) -eq $null)
+Say "noversion" ([UpdateState]::Ready("", [string[]]@($bare)) -eq $null)
+$n = 0
+foreach ($c in @(@($true, "v0.1.11", $false), @($true, "v0.1.11", $true), @($true, "v0.1.12", $true), @($true, "v0.1.10", $false), @($true, "v0.1.10", $true),
+                 @($true, "", $false), @($true, "", $true), @($false, "", $false), @($false, "", $true), @($true, "v0.1.11-test", $false))) {
+    Say ("target" + $n) ([UpdateState]::Target($c[0], $c[1], "v0.1.11", $c[2]))
+    $n++
+}
+'''
+WANT = {"none": "False", "file": "True", "hidden": "True", "folder": "True", "nowhere": "False", "ready": "True", "notready": "True",
+        "noversion": "True", "target0": "v0.1.11", "target1": "v0.1.11", "target2": "v0.1.12", "target3": "", "target4": "v0.1.11",
+        "target5": "", "target6": "v0.1.11", "target7": "", "target8": "v0.1.11", "target9": "v0.1.11-test"}
+
+
+def source(failed):
+    src = (ROOT / "launcher" / "Launcher.cs").read_text(encoding="utf-8")
+
+    def check(ok, what):
+        if not ok:
+            failed.append(what)
+
+    def ordered(text, *parts):
+        at = [text.find(p) for p in parts]
+        return -1 not in at and at == sorted(at)
+    if "static class UpdateState {" not in src:
+        failed.append("the launcher doesn't look for an update that was cut short (no UpdateState)")
+        return
+    make_game = (ROOT / "nx2" / "make_game.py").read_text(encoding="utf-8")
+    check('public const string Mark = ".willow-update";' in src and 'UPDATE_MARK = ".willow-update"\n' in make_game, "the mark has two names")
+    check("if (UpdatesOn || UpdateState.Unfinished(dir)) CheckUpdate();" in src, "with update checks off, the mark isn't looked for")
+    stop = "if (StopForUpdate()) return;"
+    for name, before in (("void OnPlay(bool masterQuest) {", "RunRandomizer()"), ("void OnBench() {", "StartBench()"),
+                         ("void StartBench() {", "Directory.Delete")):
+        body = block(src, name)
+        check(ordered(body, stop, before) and body.index(stop) < 120, "%s doesn't stop first in a folder whose update was cut short" % name)
+    look = block(src, "void CheckUpdate() {")
+    check("bool unfinished = UpdateState.Unfinished(dir);" in look and "string have = unfinished ? Fork.Version : Installed();" in look,
+          "the check doesn't look for the mark, or compares with a graphics update's version")
+    check("if (!unfinished && (tag.Length == 0 || tag == have || Older(tag, have))) status = \"current\";" in look,
+          "a launcher of the newest version says it is up to date with the mark there")
+    check("if (!unfinished && manifest != null && dll != null)" in look, "a small graphics update is offered with the mark there")
+    check(ordered(look, "} catch { status = \"offline\"; }", "if (unfinished) {", "UpdateState.Target(", "BeginInvoke("),
+          "what finishes it isn't decided after the look online, also when that fails")
+    button = block(src, "void OnUpdateButton() {")
+    check(ordered(button, "updateButton.Text != Finish", "if (GameRunning())", "patchDll != null && UpdateState.Unfinished(dir)", "InstallPatch("),
+          "the button doesn't take Finish update, or puts a graphics update in a folder that got the mark since")
+    start = block(src, "void StartRebuild() {")
+    check(ordered(start, '".hookshot_exefs"', "UpdateState.Ready(tag, builder, FetchedBuilder(tag))", "File.Exists(builder)", "builderZip == null"),
+          "a builder that is ready isn't used before anything is downloaded")
+
+
+def main():
+    failed = []
+    source(failed)
+    csc = Path(os.environ.get("WINDIR", "")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
+    ran = os.name == "nt" and csc.is_file() and not failed
+    if ran:
+        with tempfile.TemporaryDirectory() as tmp:
+            exe, folder, script = Path(tmp) / "launcher_test.exe", Path(tmp) / "a game é", Path(tmp) / "run.ps1"
+            folder.mkdir()
+            built = subprocess.run([str(csc), "/nologo", "/target:winexe", "/out:" + str(exe), "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll",
+                                    "/r:System.IO.Compression.dll", "/r:System.IO.Compression.FileSystem.dll", "/r:Microsoft.VisualBasic.dll",
+                                    "/r:System.Core.dll", str(ROOT / "launcher" / "Launcher.cs"), str(ROOT / "launcher" / "Mods.cs")],
+                                   capture_output=True, text=True)
+            if built.returncode:
+                raise SystemExit("FAIL: the launcher does not compile:\n" + built.stdout + built.stderr)
+            script.write_text(SCRIPT, encoding="utf-8-sig")
+            done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), str(exe), str(folder)],
+                                  capture_output=True, text=True)
+            if done.returncode:
+                raise SystemExit("FAIL: UpdateState could not be run:\n" + done.stdout + done.stderr)
+            got = dict(line.split("=", 1) for line in done.stdout.splitlines() if "=" in line)
+        failed += ["%s is %r, not %r" % (k, got.get(k), v) for k, v in WANT.items() if got.get(k) != v]
+    for line in failed:
+        print("FAIL: " + line)
+    if failed:
+        raise SystemExit("launcher, an update cut short: %d checks failed" % len(failed))
+    print("PASS: the launcher and an update cut short" + ("" if ran else " (the source only: no .NET Framework compiler here)"))
+
+
+if __name__ == "__main__":
+    main()
