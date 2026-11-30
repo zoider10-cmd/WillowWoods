@@ -6,16 +6,16 @@ body:
     attributes:
       value: |
         Thanks for testing. Before you start:
-        - **Check the [newest release](https://github.com/NotRexed/Hookshot/releases/latest) first.** Every release includes all the fixes before it, and yours may already be fixed.
+        - **Check the [newest release](https://github.com/zoider10-cmd/WillowWoods/releases/latest) first.** Every release includes all the fixes before it, and yours may already be fixed.
         - **Search the open issues.** If yours is there, add your details to it instead.
         - English, please.
         - **Never attach game files**: no hookshot.exe, image.bin, the `.bin` caches, romfs or exefs files, keys or saves.
   - type: input
     id: version
     attributes:
-      label: Hookshot version
-      description: The version you built (such as `v2.0.0`, shown by the launcher and on the Releases page), or the first line of `hookshot_log.txt` if it starts with `hookshot`.
-      placeholder: v2.0.0
+      label: Willow Woods version
+      description: The version you built (such as `v0.1.10`, shown by the launcher and on the Releases page).
+      placeholder: v0.1.10
     validations:
       required: true
   - type: dropdown
@@ -36,8 +36,8 @@ body:
       label: What happened
       description: >-
         What you saw, and what you expected instead. For low FPS or stutter, note the FPS before and after
-        and whether it happens on a second pass through the same spot. See [Low FPS or stutter](https://github.com/NotRexed/Hookshot#low-fps-or-stutter)
-        for what to compare and which logs to attach.
+        and whether it happens on a second pass through the same spot. Attach
+        `hookshot_log.txt` from the game folder's `logs` folder. Look through it first: it names your PC's parts and devices.
     validations:
       required: true
   - type: input
