@@ -2710,44 +2710,128 @@ UPDATE_MARK = ".willow-update"
 UPDATE_MARK_TEXT = '{"willow_woods_update": 1}\n'
 
 
+# (what the finish writes after the swaps, beside the files it swaps: on the drive before the mark goes. Never all of the
+# folder: the player's saves and settings, and romfs, aren't the finish's)
+FINISH_FILES = ("language.txt", "hookshot_version.txt", "hookshot_shaders.bin", "hookshot_pipeline_states_shipped.bin",
+                "hookshot.png", INSTALLED_NOTE, os.path.join("cache", "hookshot_pipelines.bin"))
+FINISH_FOLDERS = ("texts", "prompts", "wheel", "maps", "ngx", os.path.join("mods", "00-dump-repair"))
+_GAME_HELD = []   # (hold_game's open files)
+
+
 def sync_path(path):
-    """what is written at path (a file, or a folder's names) on the drive, so that a power cut keeps the order"""
+    """what is written at path (a file, or a folder's names) on the drive, so that a power cut keeps the order. A drive that
+    can't do it for folders still updates, less safe from a power cut"""
     fd = os.open(path, os.O_RDONLY)
     try:
         os.fsync(fd)
+    except OSError as e:
+        if e.errno not in (errno.EINVAL, errno.ENOTSUP) or not stat.S_ISDIR(os.fstat(fd).st_mode):
+            raise
     finally:
         os.close(fd)
 
 
+def running_games(folders):
+    """(Linux) the processes whose program is a hookshot in these folders, also one whose file has been replaced"""
+    folders, found = {os.path.realpath(f) for f in folders}, []
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        with contextlib.suppress(OSError):
+            exe = os.readlink("/proc/%s/exe" % pid).removesuffix(" (deleted)")
+            if os.path.dirname(exe) in folders and os.path.basename(exe) == "hookshot":
+                found.append(int(pid))
+    return found
+
+
+def release_game():
+    while _GAME_HELD:
+        os.close(_GAME_HELD.pop())
+
+
+def hold_game(out, game_dir):
+    """(Linux) out for this build alone until release_game(), or this process ends: two builds into one folder, each with a
+    work folder of its own, took each other's .new files and mark. Not while its game or menu is open either: a game that is
+    open reads new files with the old program, also after Restart now. Play holds user/willow_play.lock (willow_play.py)"""
+    import fcntl
+    release_game()
+    closed = " Nothing in the game was changed. The compiled files are kept, so the next try is quicker."
+    play = os.path.join(out, "user", "willow_play.lock")
+    for path, flags, why in ((out, os.O_RDONLY, "Another build is changing the game in %s. Wait for it to end, then retry." % out),
+                             (play, os.O_RDWR | os.O_CREAT, "The game in %s or its menu is open. Close it, then retry." % out)):
+        if path == play and not os.path.isdir(os.path.dirname(play)):
+            continue   # (never played)
+        try:
+            fd = os.open(path, flags | os.O_CLOEXEC, 0o644)
+        except OSError as e:
+            fail("%s could not be opened: %s.%s" % (path, e.strerror or e, closed))
+        _GAME_HELD.append(fd)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            release_game()
+            fail(why + closed)
+        except OSError as e:
+            if e.errno not in (errno.EINVAL, errno.ENOTSUP, errno.ENOLCK):
+                release_game()
+                fail("%s could not be locked: %s.%s" % (path, e.strerror or e, closed))
+            print("%s can't be locked on this drive: don't open the game or start another build until this one ends" % path,
+                  flush=True)
+    running = running_games([out, game_dir])
+    if running:
+        release_game()
+        fail("The game in %s is open (process %s). Close it, then retry.%s" % (out, ", ".join(map(str, running)), closed))
+
+
+def drop_mark(out):
+    """the mark this update made away again: nothing was swapped, so the old game is whole"""
+    with contextlib.suppress(OSError):
+        os.remove(os.path.join(out, UPDATE_MARK))
+        sync_path(out)
+
+
 def mark_update(out, staged):
-    """UPDATE_MARK in out, on the drive after the staged files' bytes and before any swap"""
-    mark = os.path.join(out, UPDATE_MARK)
+    """UPDATE_MARK in out, on the drive after the staged files' bytes and before any swap. Whether this made it: one from an
+    update cut short before stays whatever happens, as that folder may hold old and new files"""
+    mark, made = os.path.join(out, UPDATE_MARK), False
     try:
         for _, dst in staged:
             sync_path(dst + ".new")
-        if os.path.lexists(mark):   # (an update before this one was cut short)
+        for folder in sorted({os.path.dirname(dst) for _, dst in staged} | {out}):   # (before the mark: one that fails leaves none)
+            sync_path(folder)
+        if os.path.lexists(mark):
             if not stat.S_ISREG(os.lstat(mark).st_mode):
                 fail("%s is not this builder's own file. Move it away, then retry. No installed files were replaced." % mark)
+            sync_path(mark)
         else:
             with open(mark, "x", encoding="utf-8", newline="\n") as f:
+                made = True
                 f.write(UPDATE_MARK_TEXT)
                 f.flush()
                 os.fsync(f.fileno())
         sync_path(out)
     except OSError as e:
+        if made:
+            drop_mark(out)
         fail("The update could not be started in %s: %s. No installed files were replaced." % (out, e.strerror or e))
+    return made
 
 
 def unmark_update(out, placed):
-    """UPDATE_MARK away, once every file of the finish is there and on the drive"""
+    """UPDATE_MARK away, once every swapped file is there, and all that the finish wrote is on the drive"""
     missing = [dst for dst in placed if not os.path.isfile(dst)]
     if missing:
         fail("The update isn't whole: %s is missing. Update this game again." % missing[0])
     try:
-        for dst in placed:
-            sync_path(dst)
-        for folder in sorted({os.path.dirname(dst) for dst in placed} | {out}):
-            sync_path(folder)
+        files = list(placed) + [f for f in (os.path.join(out, n) for n in FINISH_FILES) if os.path.isfile(f)]
+        folders = {out} | {os.path.dirname(f) for f in files}
+        for name in FINISH_FOLDERS:
+            top = os.path.join(out, name)
+            if os.path.isdir(top):
+                folders.add(os.path.dirname(top))
+            for folder, _, names in os.walk(top):
+                folders.add(folder)
+                files += [f for f in (os.path.join(folder, n) for n in names) if os.path.isfile(f)]
+        for path in files + sorted(folders, key=len, reverse=True):   # (a folder after what is in it)
+            sync_path(path)
         os.remove(os.path.join(out, UPDATE_MARK))
         sync_path(out)
     except OSError as e:
@@ -3246,6 +3330,11 @@ def main(a=None):
     # (a file the last finish put in the folder, still as it was and with the same bytes as the new one, is not copied again:
     # an update with nothing changed links the same 460 MB exe again, and its copy and swap were 4-8 s of the finish on the
     # lab, more where an antivirus reads each new exe. A file that differs is staged and swapped as before)
+    guarded = False
+    if LINUX:
+        hold_game(out, game_dir)
+        # (a rebuild from the game files too, when an update before it was cut short: it makes that folder whole again)
+        guarded = bool(a.update) or os.path.lexists(os.path.join(out, UPDATE_MARK))
     installed = read_installed(out)
     placed = [dst for _, dst in staged]
     staged = [(src, dst) for src, dst in staged if not installed_already(src, dst, out, installed)]
@@ -3264,12 +3353,16 @@ def main(a=None):
         if shown:
             fail("Hookshot is still running from this folder (%s). Close it, then retry. No installed files were replaced."
                  % ", ".join("process %d" % pid for pid in shown))
-    if LINUX and a.update:
-        mark_update(out, staged)
+    marked = mark_update(out, staged) if guarded else False   # (this build's own mark, and nothing swapped yet)
     for src, dst in staged:
         try:
             os.replace(dst + ".new", dst)   # (linux: a running copy keeps its own file; windows: a running exe cannot be replaced)
-        except PermissionError:
+            marked = False
+        except OSError as e:
+            if marked:
+                drop_mark(out)
+            if not isinstance(e, PermissionError):
+                raise
             fail("Could not replace %s. Close any running copy of Hookshot and check that the file and folder are writable, then retry. "
                  "Staged replacements remain beside the installed files; the compiled source remains at %s." % (dst, src))
     if staged:
@@ -3391,8 +3484,10 @@ def main(a=None):
             reports, issue = _addresses.address("crash_reports"), _addresses.address("crash_issue")
             if reports.startswith("https://") and issue.startswith("https://"):
                 f.write("crash_reports=%s\ncrash_issue=%s\n" % (reports, issue))
-    if LINUX and a.update:
+    if guarded:
         unmark_update(out, placed)
+    if LINUX:
+        release_game()
     PHASES.part("pipeline lists, icon and stamps")
     # (the game's code as read: written again by every build, so not left behind in the work folder. The translated code (sa\gen)
     # and the compiled objects stay: the next build skips the lift when nothing it reads changed (#428) and compiles only what
