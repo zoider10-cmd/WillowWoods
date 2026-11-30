@@ -184,6 +184,15 @@
    "sure": true,
    "why": "the owner, 2026-11-23: needs the Silver Gauntlets, the Iron Boots and the Zora Tunic (the grotto under the silver rock, the chest under water)"
   },
+  "5fc4b82a3d4ae3c4": {
+   "area": "Hyrule Field",
+   "from": 52,
+   "name": "Chest (red rupee), Lake Hylia #2",
+   "region": "Lake Hylia",
+   "rule": "has_fire_source",
+   "sure": true,
+   "why": "owner 2026-11-30 (bug 182): Din's Fire or Fire Arrows (the table had it as ootrr's 'HF Open Grotto Chest', which asks for nothing)"
+  },
   "64624a06ede811cd": {
    "area": "Goron City",
    "from": 52,

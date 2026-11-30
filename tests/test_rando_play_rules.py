@@ -112,6 +112,18 @@ class PlayRules(unittest.TestCase):
         self.assertEqual({frozenset((bow, FIRE, magic))}, self.made((magic, bow, FIRE)))
         self.assertIsNone(self.made((magic, bow)))
 
+    def test_dins_fire_at_its_own_place_takes_its_fairy_and_her_song(self):
+        need = set(next(g.need for g in seed.GIFTS if g.key == "fairy_din"))
+        self.assertIn(seed.BB, need)
+        self.assertEqual(need | {seed.ZL}, set(seed.din_place(frozenset((seed.ZL,)), {})))
+        self.assertEqual(need | {seed.BOW}, set(seed.din_place(frozenset(), {seed.ZL: frozenset((seed.BOW,))})))
+        either = seed.either([frozenset((seed.BOW, seed.HAM)), frozenset((seed.LENS,))])
+        self.assertEqual(need | {seed.LENS}, set(seed.din_place(frozenset(), {seed.ZL: either})))
+        with open(seed.__file__, encoding="utf-8") as f:
+            source = f.read()
+        self.assertIn("song_lessons[DIN] = din_place(PROGRESSION, song_lessons)", source)
+        self.assertIn("overworld_rule(ways, PROGRESSION, song_lessons, child_skulltula, placement)", source)
+
     def test_older_placements_leave_them_out_as_they_did(self):
         magic, bow = seed.MAGIC_DOUBLE, seed.BOW
         self.assertEqual({frozenset((magic,))}, {min(self.made((magic, bow), placement=51), key=len)})

@@ -8609,6 +8609,36 @@
        "Magic Meter": 1
       }
      ],
+     "6900843020594897860": [
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Slingshot": 1,
+       "Song of Time": 1,
+       "Zeldas Lullaby": 1
+      },
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Progressive Scale": 1,
+       "Slingshot": 1,
+       "Song of Time": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
+     ],
      "7233425345132106189": [
       {
        "Boomerang": 1,
@@ -17135,6 +17165,24 @@
        "Bomb Bag": 1
       },
       {
+       "Progressive Scale": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
+     ],
+     "6900843020594897860": [
+      {
+       "Bomb Bag": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
+      },
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1,
        "Progressive Scale": 1
       },
       {
@@ -25823,6 +25871,24 @@
        "Magic Meter": 1
       }
      ],
+     "6900843020594897860": [
+      {
+       "Bomb Bag": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
+      },
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1,
+       "Progressive Scale": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
+     ],
      "7233425345132106189": [
       {
        "Boomerang": 1,
@@ -34130,6 +34196,43 @@
        "Magic Meter": 1
       }
      ],
+     "6900843020594897860": [
+      {
+       "Boomerang": 1,
+       "Dins Fire": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1
+      },
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Slingshot": 1,
+       "Song of Time": 1,
+       "Zeldas Lullaby": 1
+      },
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Progressive Scale": 1,
+       "Slingshot": 1,
+       "Song of Time": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1,
+       "Progressive Scale": 1
+      }
+     ],
      "7233425345132106189": [
       {
        "Boomerang": 1,
@@ -42026,6 +42129,31 @@
       {
        "Dins Fire": 1,
        "Magic Meter": 1
+      }
+     ],
+     "6900843020594897860": [
+      {
+       "Boomerang": 1,
+       "Dins Fire": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1
+      },
+      {
+       "Bomb Bag": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
+      },
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1,
+       "Progressive Scale": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1,
+       "Progressive Scale": 1
       }
      ],
      "7233425345132106189": [
@@ -50100,6 +50228,31 @@
        "Magic Meter": 1
       }
      ],
+     "6900843020594897860": [
+      {
+       "Boomerang": 1,
+       "Dins Fire": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1
+      },
+      {
+       "Bomb Bag": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
+      },
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1,
+       "Progressive Scale": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1,
+       "Progressive Scale": 1
+      }
+     ],
      "7233425345132106189": [
       {
        "Boomerang": 1,
@@ -57437,6 +57590,36 @@
      "6278492438802004667": [
       {}
      ],
+     "6900843020594897860": [
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Slingshot": 1,
+       "Song of Time": 1,
+       "Zeldas Lullaby": 1
+      },
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Progressive Scale": 1,
+       "Slingshot": 1,
+       "Song of Time": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
+     ],
      "7233425345132106189": [
       {}
      ],
@@ -62909,6 +63092,17 @@
      ],
      "6278492438802004667": [
       {}
+     ],
+     "6900843020594897860": [
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
      ],
      "7233425345132106189": [
       {}
@@ -68583,6 +68777,17 @@
      ],
      "6278492438802004667": [
       {}
+     ],
+     "6900843020594897860": [
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
      ],
      "7233425345132106189": [
       {}
@@ -76496,6 +76701,36 @@
        "Magic Meter": 1
       }
      ],
+     "6900843020594897860": [
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Slingshot": 1,
+       "Song of Time": 1,
+       "Zeldas Lullaby": 1
+      },
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Progressive Scale": 1,
+       "Slingshot": 1,
+       "Song of Time": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
+     ],
      "7233425345132106189": [
       {
        "Zeldas Letter": 1
@@ -82127,6 +82362,17 @@
       },
       {
        "Progressive Strength Upgrade": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
+     ],
+     "6900843020594897860": [
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
       },
       {
        "Dins Fire": 1,
@@ -88505,6 +88751,17 @@
       },
       {
        "Progressive Strength Upgrade": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
+     ],
+     "6900843020594897860": [
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
       },
       {
        "Dins Fire": 1,
@@ -95848,6 +96105,36 @@
      "6278492438802004667": [
       {}
      ],
+     "6900843020594897860": [
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Slingshot": 1,
+       "Song of Time": 1,
+       "Zeldas Lullaby": 1
+      },
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Progressive Scale": 1,
+       "Slingshot": 1,
+       "Song of Time": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
+     ],
      "7233425345132106189": [
       {}
      ],
@@ -101320,6 +101607,17 @@
      ],
      "6278492438802004667": [
       {}
+     ],
+     "6900843020594897860": [
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
      ],
      "7233425345132106189": [
       {}
@@ -106994,6 +107292,17 @@
      ],
      "6278492438802004667": [
       {}
+     ],
+     "6900843020594897860": [
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
      ],
      "7233425345132106189": [
       {}
@@ -114907,6 +115216,36 @@
        "Magic Meter": 1
       }
      ],
+     "6900843020594897860": [
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Slingshot": 1,
+       "Song of Time": 1,
+       "Zeldas Lullaby": 1
+      },
+      {
+       "Bomb Bag": 1,
+       "Boomerang": 1,
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Kokiri Sword": 1,
+       "Magic Meter": 1,
+       "Ocarina": 1,
+       "Progressive Scale": 1,
+       "Slingshot": 1,
+       "Song of Time": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
+     ],
      "7233425345132106189": [
       {
        "Zeldas Letter": 1
@@ -120538,6 +120877,17 @@
       },
       {
        "Progressive Strength Upgrade": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
+     ],
+     "6900843020594897860": [
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
       },
       {
        "Dins Fire": 1,
@@ -126916,6 +127266,17 @@
       },
       {
        "Progressive Strength Upgrade": 1
+      },
+      {
+       "Dins Fire": 1,
+       "Magic Meter": 1
+      }
+     ],
+     "6900843020594897860": [
+      {
+       "Bow": 1,
+       "Fire Arrows": 1,
+       "Magic Meter": 1
       },
       {
        "Dins Fire": 1,
