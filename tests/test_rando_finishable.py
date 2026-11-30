@@ -6,9 +6,11 @@
 - Dodongo's Cavern behind the Spirit Temple's door (either age): being an adult is no way to the Desert Colossus. From placement
   51; a seed made before keeps its rules, and so its items.
 - Child dungeons with Songs off: the Shadow Temple's door isn't one of those that move, and the tool stopped with a KeyError.
-- From placement 51 too, each of these only asks for more than before:
+- From placement 51 too (the songs' rules ask for the song itself, and no longer for what its own lesson asks for; the others only
+  ask for more):
   - the songs that the tables' rules name gate when they are shuffled (the Sun's Song, the Minuet and the Bolero counted as
-    being at their own lessons), and a Gold Skulltula is never given one
+    being at their own lessons), and a Gold Skulltula is never given one. The Tracker knows their letters. The Bolero is no way
+    round Zelda's Letter or to the sticks: its warp is an adult's in the tables, and young Link's way on from there isn't shown
   - with the Songs off and the Door of Time open, what needs the Song of Time asks for what the three stones ask for
   - what the story holds back until a temple is done asks for what finishing that temple takes
   - with the small keys anywhere, what is in Ganon's Castle asks for the other dungeons' keys: its bridge waits on temples
@@ -70,6 +72,16 @@ def main():
           "the tables name a song that doesn't gate: %s" % sorted(named - seed.SONG_GATES - seed.SONG_MORE))
     check(source.count("(tuple(SONG_GATES | SONG_MORE) if a.songs else ())") == 2 and "tuple(SONG_GATES)" not in source,
           "a Gold Skulltula can be given a song")
+
+    check("\n    bolero = False" in source and "LETTER_BOLERO in PROGRESSION" not in source, "the Bolero, gating, opens a way for young Link")
+    menu = (ROOT / "gpu" / "vk" / "vk_menu.cpp").read_text(encoding="utf-8")
+    items = menu[menu.index("constexpr LogicItem kLogicItems[] = {"):]
+    items = dict(re.findall(r'\{"([A-Z]{2})", "([^"]+)", \{', items[:items.index("\n};")]))
+    for song, said in ((seed.SUN, "Sun's Song"), (seed.MINUET, "Minuet of Forest"), (seed.BOLERO, "Bolero of Fire")):
+        code = seed.CHECK_CODES.get(song)
+        check(code and items.get(code) == said, "the Tracker has no letters for the %s" % said)
+    check(all(song in seed.CHECK_CODES for song in seed.SONG_GATES | seed.SONG_MORE), "a song that gates has no letters")
+    check(len(set(seed.CHECK_CODES.values())) == len(seed.CHECK_CODES), "two items have the same letters")
 
     table, progression = seed.dungeon_table(), frozenset(seed.ADULT | {seed.SSC, seed.BOW, seed.HAM})
     stones = seed.ADULT | {seed.SSC}
