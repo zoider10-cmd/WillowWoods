@@ -289,7 +289,7 @@ class WillowPlay(unittest.TestCase):
                         there = files if files.is_file() else root / "Save 3.old" / "romfs" / "a.bin"
                         self.assertEqual("seed " + number, there.read_text())
                     if not isinstance(error, Killed):
-                        self.assertTrue(text.is_file() and files.is_file(), "an error, not a kill: a whole seed is kept")
+                        self.assertTrue(files.is_file(), "an error, not a kill: a whole seed's files are kept")
                     # (the next Play goes on with the seed there is, or asks; it never mixes the two)
                     self.asked.clear()
                     self.assertTrue(self.prepare(self.ask("new"), lambda *a: None))

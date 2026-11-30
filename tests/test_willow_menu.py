@@ -93,6 +93,7 @@ class Saves(unittest.TestCase):
         self.put("user/save_rando/acc/progress.sav", "three")
         self.put("rando/collected.txt", "three's record")
         self.put("mods/rando-seed/romfs/a.bin", "seed five")
+        self.put("mods/rando-seed/rando_stamp.txt", "finished")   # (what the seed tool writes last)
         self.put("mods/rando-seed/only_five.txt", "five")
         self.put("user/save_slots/save_rando/Owl/acc/progress.sav", "owl")
         self.put("user/save_slots/save_rando/Owl.collected.txt", "owl's record")
@@ -130,6 +131,7 @@ class Saves(unittest.TestCase):
 
     def made(self, game, script, mod, on, log):
         self.put("mods/rando-seed/romfs/a.bin", "a new seed")
+        self.put("mods/rando-seed/rando_stamp.txt", "finished")
         return None
 
     def test_the_list_is_read_as_windows_writes_it(self):
@@ -302,6 +304,17 @@ class Saves(unittest.TestCase):
         self.assertNotIsInstance(stopped.exception, menu.SaveError)
         self.assertEqual(before, {k: v for k, v in self.tree().items() if "willow_stage" not in k})
         self.assertFalse(os.path.lexists(play.switching(self.game)))
+
+    def test_an_unfinished_seed_is_never_left_behind_or_kept(self):
+        (self.dir / "mods/rando-seed/rando_stamp.txt").unlink()
+        shutil.rmtree(self.dir / "user/save_slots/seeds")
+        before = self.tree()
+        with self.assertRaises(menu.SaveError) as stopped:   # (a save with progress and none kept would come back to another's)
+            menu.switch(self.game, "Owl")
+        self.assertIn("isn't finished", str(stopped.exception))
+        self.assertEqual(before, self.tree())
+        self.assertFalse(os.path.lexists(play.switching(self.game)))
+        self.assertFalse(os.path.lexists(play.stage(self.game)))
 
     def test_undoes_that_all_fail_stop_everything_after(self):
         real, n = os.rename, [0]

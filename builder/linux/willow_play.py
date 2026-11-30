@@ -227,12 +227,26 @@ def seed_differs(game, name):
 
 
 def seed_keep(game, name):
-    """the seed there is now kept as that save's: it is the one it is played on from now"""
+    """the seed there is now kept as that save's: it is the one it is played on from now. Never an unfinished one. Its files and
+    its settings are two steps: other settings wait under another name meanwhile, so one cut short between them leaves a save
+    with no seed of its own, which takes the one there is (update_seed), never one with another's settings"""
+    if unfinished_seed(game):
+        return
     text, files = seed_kept(game, name)
     os.makedirs(os.path.dirname(text), exist_ok=True)
-    mod = seed_mod(game)
-    replace_tree(mod if os.path.isdir(mod) else None, files)
-    write_lines(text, seed_lines(game))
+    mod, lines, aside = seed_mod(game), seed_lines(game), text + ".was"
+    if os.path.isfile(text) and read_lines(text) != lines:
+        os.replace(text, aside)
+        try:
+            replace_tree(mod if os.path.isdir(mod) else None, files)
+        except (OSError, shutil.Error):   # (the files are as they were: so are the settings)
+            os.replace(aside, text)
+            raise
+    else:
+        replace_tree(mod if os.path.isdir(mod) else None, files)
+    write_lines(text, lines)
+    if os.path.isfile(aside):
+        os.remove(aside)
 
 
 def seed_in(game, name):
@@ -288,9 +302,10 @@ def update_seed(game, name, tool):
     """(what went wrong with the seed tool or None, whether the save's own seed was put back): its seed written again by the
     tool, kept only with everything where it was. The tool keeps it so itself since 2026-11-28 (rando_seed.py make, bug
     166); this is for what it does not know of. launcher/Launcher.cs ItemsMoved is the same"""
-    files = seed_kept(game, name)[1]
+    text, files = seed_kept(game, name)
     problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
-    if items_of(files) is None or (problem is None and not items_moved(files, seed_mod(game))):
+    # (no settings: keeping it was cut short, and the seed there is, is the save's: seed_keep)
+    if not os.path.isfile(text) or items_of(files) is None or (problem is None and not items_moved(files, seed_mod(game))):
         return problem, False
     seed_in(game, name)
     return problem, True
@@ -403,12 +418,12 @@ def prepare(game, ask=choose, tool=run_tool):
                    "undone." % name,
                    [("yes", "Play with the save's own seed and settings"), ("no", "Don't start the game")]) != "yes":
                 return False
+        elif not put_back and unfinished_seed(game):   # (also when the tool says all is well. One put back is what the save was played on)
+            tell("The randomizer seed could not be made, and the one there is not finished, so the game was not started: your "
+                 "items would be moved when it is made again. Choose Play to try again.\n\n" + (problem or ""))
+            return False
         elif problem is None:
             seed_keep(game, name)
-        elif not put_back and unfinished_seed(game):
-            tell("The randomizer seed could not be made, and the one there is not finished, so the game was not started: your "
-                 "items would be moved when it is made again. Choose Play to try again.\n\n" + problem)
-            return False
         elif not anyway("The randomizer seed could not be made", problem, ask):
             return False
     problem = tool(game, "rando_cosmetics.py", "cosmetics", cosmetics_on(game), "last_cosmetics.txt")

@@ -105,6 +105,7 @@ class Settings(unittest.TestCase):
         self.put("user/save_slots/save_rando.txt", "Save 3\n3|Save 3\n4|Save 4\n")
         self.put("user/save_rando/acc/progress.sav", "three")
         self.put("mods/rando-seed/a.bin", "seed five")
+        self.put("mods/rando-seed/rando_stamp.txt", "finished")   # (what the seed tool writes last)
         play.seed_keep(self.game, "Save 3")
         self.told, self.state = [], None
         for patch in (mock.patch.object(play, "tell", self.told.append), mock.patch.object(menu, "notice", lambda text: None)):
@@ -132,6 +133,7 @@ class Settings(unittest.TestCase):
 
         def tool(*args):
             self.put("mods/rando-seed/a.bin", "a new seed")
+            self.put("mods/rando-seed/rando_stamp.txt", "finished")
         return menu.menu(self.game, lambda *a: left.pop(0), None, tool, window)
 
     @staticmethod

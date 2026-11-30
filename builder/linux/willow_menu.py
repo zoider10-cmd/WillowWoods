@@ -189,6 +189,9 @@ def switch(game, name, new_seed=None):
             raise SaveError("%s is a link, so nothing was changed." % path)
     if has_files(here) and os.path.lexists(out):
         raise SaveError("\"%s\" has saves waiting already, so nothing was changed. Look in:\n%s" % (current, out))
+    if has_files(here) and not kept(game, current) and play.unfinished_seed(game):   # (with none kept, it would take another's later)
+        raise SaveError("The randomizer seed of \"%s\" isn't finished, so nothing was changed. Choose Play first, to make it again."
+                        % current)
     if os.path.isdir(stage):   # (an old switch's leavings: that one ended well, or SWITCHING would still be there)
         shutil.rmtree(stage)
     os.makedirs(root(game), exist_ok=True)
@@ -315,6 +318,8 @@ def new_save(game, name, lines, tool=play.run_tool):
     was_on = play.rando_on(game)
     switch(game, name, lines)
     problem = tool(game, "rando_seed.py", "rando-seed", True, "last_run.txt")
+    if problem is None and play.unfinished_seed(game):
+        problem = "The seed tool didn't finish the seed."
     if problem is None and not os.path.isdir(play.seed_mod(game)):
         problem = "The seed tool made no seed. Are Chests off in these settings? In Randomizer settings, turn them on or " \
                   "choose a preset."
