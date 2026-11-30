@@ -246,6 +246,7 @@ class HardCases(UpdateMark):
         for what, patch in (
                 ("a folder's sync", self.failing(errno.EIO, lambda fd, path: stat.S_ISDIR(os.fstat(fd).st_mode))),
                 ("a new file's sync", self.failing(errno.EIO, lambda fd, path: path.endswith(".new"))),
+                ("a new file's sync, not supported", self.failing(errno.EINVAL, lambda fd, path: path.endswith(".new"))),
                 ("the mark's own", self.failing(errno.ENOSPC, lambda fd, path: path.endswith(MARK))),
                 ("the first swap, not allowed", PermissionError(errno.EPERM, "no")),
                 ("the first swap, another error", OSError(errno.EIO, "no"))):
