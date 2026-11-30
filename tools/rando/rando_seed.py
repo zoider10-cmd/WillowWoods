@@ -7974,6 +7974,13 @@ TEMPLE_BOSSES = {"ForestTemple": "Forest Temple Phantom Ganon Heart", "FireTempl
                  "SpiritTemple": "Spirit Temple Twinrova Heart"}
 
 
+def castle_keys(rule, key_sets):
+    """a check of Ganon's Castle with the small keys anywhere: the other dungeons' keys too ({a dungeon: its keys}). Its bridge
+    waits on temples, whose keys could be behind it (too much where fewer temples open it, never too little)"""
+    keys = frozenset().union(*(keys for dungeon, keys in key_sets.items() if dungeon != "InsideGanonCastle"))
+    return each(lambda way: frozenset(way) | keys, rule) if rule is not None else None
+
+
 def time_late(h, area, rule, progression):
     """a check's rule with the Songs off and the Door of Time open, where it needs the Song of Time: its lesson comes with the
     three stones, so what they ask for (of what the seed gates) is asked for too"""
@@ -11569,6 +11576,8 @@ def main():
                 if area in key_sets and h not in free:
                     needs[h] = each(lambda way, keys=key_sets[area]: frozenset(way) | keys, needs[h])
                     asked += 1
+                if area == "InsideGanonCastle" and placement >= FINISH_FROM:
+                    needs[h] = castle_keys(needs[h], key_sets)
             for h in needs:   # (Boss shuffle: a boss fought from another dungeon's boss's room asks for that dungeon's keys too)
                 for room in sorted(boss_rooms_of(h)):
                     if room in key_sets and needs[h] is not None:
