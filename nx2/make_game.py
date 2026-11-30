@@ -670,7 +670,12 @@ def romfs_from_build(other, out, stamp, romfs, kept, exefs):
         # the .nup can still be read, which says for itself when it can't)
         print("linking the game files from %s stopped (%s): this .nup is read" % (other, e.strerror or e), flush=True)
         return False
-    close_to_games(out)   # (an open game reads these)
+    try:
+        close_to_games(out)   # (an open game reads these)
+    except SystemExit:
+        for staged in (staged_romfs, staged_kept):
+            shutil.rmtree(staged, ignore_errors=True)
+        raise
     with contextlib.suppress(FileNotFoundError):   # (a new romfs: what was said about the old one goes with it)
         os.remove(os.path.join(out, ".hookshot_romfs"))
     for staged, final in ((staged_romfs, romfs), (staged_kept, kept)):
@@ -1527,6 +1532,17 @@ def drop_stale_objects(work):
         f.write(stamp + chr(10))
 
 
+def swap_optional(new, dst):
+    """new in dst's place. A list the game runs without: one that stays held is left as it was, since a stop here, after the
+    game's files are in, would leave the game shut"""
+    try:
+        patient(lambda: os.replace(new, dst), 40)
+    except OSError as e:
+        print("%s was left as it was: %s" % (dst, e.strerror or e), flush=True)
+        with contextlib.suppress(OSError):
+            os.remove(new)
+
+
 def seed_pipelines(out):
     """The pipelines recorded on the development PC (hookshot_pipelines_seed.bin in the tools: program keys and draw states, no game
     code), as the game folder's list (cache/hookshot_pipelines.bin, where the game keeps its notes: gpu/vk/vk_draw.cpp
@@ -1555,7 +1571,7 @@ def seed_pipelines(out):
     except OSError:
         pass
     shutil.copyfile(seed, dst + ".part")   # (whole or not at all: only its first bytes are looked at above)
-    patient(lambda: os.replace(dst + ".part", dst), 40)   # (a held file here would leave the game shut)
+    swap_optional(dst + ".part", dst)
     print("the shipped pipeline list: %d KB, built before the first title" % (os.path.getsize(seed) >> 10), flush=True)
 
 
@@ -1587,7 +1603,7 @@ def ship_state_list(out):
     if not same:
         with open(dst + ".new", "wb") as f:
             f.write(data)
-        os.replace(dst + ".new", dst)
+        swap_optional(dst + ".new", dst)
     print("the shipped pipeline state list: %d pipelines" % len(recs), flush=True)
 
 
@@ -1710,7 +1726,7 @@ def folder_language(out):
                 line = line.strip()
                 if line and not line.startswith("#") and any(line == code for code, _ in LANGUAGES):
                     return line
-    except OSError:
+    except (OSError, UnicodeError):   # (saved in another encoding: as if there were none)
         pass
     return None
 
@@ -3207,6 +3223,8 @@ def main(a=None):
                     print("Could not remove the incomplete extraction at %s (%s)." % (game, e), flush=True)
                 raise
             close_to_games(out)   # (an open game reads these)
+            with contextlib.suppress(FileNotFoundError):   # (first: a stop in what follows never passes for a whole one)
+                os.remove(good)
             if os.path.exists(romfs):
                 shutil.rmtree(romfs)
             shutil.move(os.path.join(game, "romfs"), romfs)
@@ -3457,7 +3475,7 @@ def main(a=None):
     # (an update and a rebuild over a game alike. Not a first build, nor one that changes none of the game's files, but one that
     # goes on from an update cut short does: it takes that mark away at its end)
     guarded = os.path.lexists(os.path.join(out, UPDATE_MARK)) or \
-        bool(staged or old_programs) and any(os.path.isfile(p) for p in programs + [os.path.join(out, "image.bin")])
+        bool(staged or old_programs) and any(os.path.isfile(p) for p in programs + placed)
     for dst in [dst for _, dst in staged] + old_programs:   # (Windows doesn't replace one: found now, not after the program)
         if ON_WINDOWS and os.path.isfile(dst) and not os.access(dst, os.W_OK):
             fail("%s is read-only. Open its Properties, clear Read-only, then retry.%s" % (dst, UNCHANGED))
@@ -3483,7 +3501,8 @@ def main(a=None):
     # (then the two tools an older launcher runs at Play, before the game: they write nothing with UPDATE_MARK there
     # (stop_if_cut_short). Before the renderer, image.bin and their own rules: until then the old ones go together)
     tools = [os.path.join(out, "rando", n) for n in ("rando_seed.py", "rando_cosmetics.py")]
-    changes += [(src, dst) for src, dst in staged if dst in tools]
+    # (the seed tool first: the cosmetics tool reads it, and it reads the cosmetics tool only for a seed it makes)
+    changes += sorted(((src, dst) for src, dst in staged if dst in tools), key=lambda change: tools.index(change[1]))
     last_program = len(changes)
     changes += [(src, dst) for src, dst in staged if dst not in programs + tools]
     for done, (src, dst) in enumerate(changes, 1):

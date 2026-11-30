@@ -352,6 +352,7 @@ public static class SaveSlots {
     // That save's seed made these lines (the New seed button: the settings chosen and a new seed's number). The seed's
     // files are not made here: Play makes them. The save in the game has them set in the options file at once.
     public static string SeedSet(string dir, string name, List<string> lines) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         try {
             var keep = lines.FindAll(SeedLine);
             string root = SeedRoot(dir), kept = Path.Combine(root, name);
@@ -366,6 +367,7 @@ public static class SaveSlots {
     // A save for a new game: the first that holds nothing and has no seed of its own, else one more (NewName). null: it
     // could not be made.
     public static string Free(string dir, string saveFolder) {
+        if (UpdateState.Unfinished(dir)) return null;
         string current;
         foreach (string n in Names(dir, saveFolder, out current))
             if (!Same(n, current) && IsEmpty(dir, saveFolder, n) && !(saveFolder == Rando && SeedKept(dir, n))) return n;
@@ -375,6 +377,7 @@ public static class SaveSlots {
 
     // A save moved up (by < 0) or down in its list.
     public static string Move(string dir, string saveFolder, string name, int by) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         string current;
         var names = Names(dir, saveFolder, out current);
         int at = names.FindIndex(n => Same(n, name));
@@ -481,6 +484,7 @@ public static class SaveSlots {
     // A save of that name, empty: a new game when it is played. With no name, one more slot (NewName). Returns null, or
     // what went wrong.
     public static string Add(string dir, string saveFolder, string name) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         string clean = SaveCopies.Clean(name), current;
         if (clean.Length == 0) clean = NewName(dir, saveFolder);
         var names = Names(dir, saveFolder, out current);
@@ -489,6 +493,7 @@ public static class SaveSlots {
     }
 
     public static string Rename(string dir, string saveFolder, string name, string to) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         string clean = SaveCopies.Clean(to), current;
         if (clean.Length == 0) return "Give the save a name.";
         var names = Names(dir, saveFolder, out current);
@@ -519,6 +524,7 @@ public static class SaveSlots {
     // A copy of the save named `name`, whole, as one more save named `to`: the two go their own ways from then on.
     // With no name, "<the save> copy" (CopyName). Returns null, or what went wrong (then nothing is made).
     public static string Copy(string dir, string saveFolder, string name, string to) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         string clean = SaveCopies.Clean(to), current;
         if (clean.Length == 0) clean = CopyName(dir, saveFolder, name);
         var names = Names(dir, saveFolder, out current);
@@ -561,6 +567,7 @@ public static class SaveSlots {
     // owner asked for no copy: Save copies' "Keep a copy" is there for one wanted)
     // (keepSeed: the save's own seed is left, for a seed just made for it: New seed's "Use this save")
     public static string StartOver(string dir, string saveFolder, string name, bool keepSeed = false) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         string current;
         var names = Names(dir, saveFolder, out current);
         int at = names.FindIndex(n => Same(n, name));
@@ -586,6 +593,7 @@ public static class SaveSlots {
     // A save that is not being played, and what it held, gone for good. One of the ten slots there are to begin with is
     // not taken from the list: it is that slot, empty and without a name, again ("Slot 3: empty").
     public static string Delete(string dir, string saveFolder, string name) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         string current;
         var names = Names(dir, saveFolder, out current);
         int at = names.FindIndex(n => Same(n, name));
@@ -615,6 +623,7 @@ public static class SaveSlots {
     // comes in (an empty one leaves the game's folder empty: a new game). Returns null, or what went wrong (then the
     // saves are as they were).
     public static string Select(string dir, string saveFolder, string name) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         string current;
         var names = Names(dir, saveFolder, out current);
         int at = names.FindIndex(n => Same(n, name));
@@ -1172,6 +1181,9 @@ class RandoSeedForm : Form {
             var lines = new List<string>();
             for (int i = 0; i < rows.Count; i++) lines.Add((string)rows[i][0] + "=" + ((int[])rows[i][3])[boxes[i].SelectedIndex]);
             if (startItems.Length > 0) lines.Add("rando_start_items=" + startItems);   // (Starting items: the seed's too)
+            if (UpdateState.Unfinished(dir)) {
+                MessageBox.Show(this, UpdateState.Says, "Saves", MessageBoxButtons.OK, MessageBoxIcon.Warning); return;
+            }
             try { File.WriteAllLines(LastFile(dir), lines.ToArray()); } catch { }   // (before the seed's number: settings only)
             lines.Add("rando_seed=" + LauncherForm.NewSeed());
             string error = SaveSlots.SeedSet(dir, save, lines);
@@ -1530,6 +1542,7 @@ public static class SaveCopies {
 
     // Keeps the save folder as a copy named `name`. Returns null, or what went wrong. A copy of that name is not replaced.
     public static string Keep(string dir, string saveFolder, string name) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         string clean = Clean(name);
         if (clean.Length == 0) return "Give the copy a name.";
         string from = Path.Combine(dir, "user", saveFolder), to = Path.Combine(Root(dir, saveFolder), clean);
@@ -1550,6 +1563,7 @@ public static class SaveCopies {
     // Makes the copy named `name` the saves as they are now, in place of what it held. Returns null, or what went wrong
     // (then the copy is as it was): the new one is made whole beside it before the old one goes.
     public static string Update(string dir, string saveFolder, string name) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         string from = Path.Combine(dir, "user", saveFolder), to = Path.Combine(Root(dir, saveFolder), name);
         if (name != Clean(name) || name.Length == 0 || !Directory.Exists(to)) return "That copy is not there any more.";
         if (!HasFiles(from)) return "There are no saves to copy yet.";
@@ -1573,6 +1587,7 @@ public static class SaveCopies {
     // restore <date and time>", unless it is empty; without, it is replaced. Returns null, or what went wrong (then the
     // saves are as they were).
     public static string Restore(string dir, string saveFolder, string name, DateTime now, bool keepFirst = true) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         string from = Path.Combine(Root(dir, saveFolder), name), to = Path.Combine(dir, "user", saveFolder);
         if (name != Clean(name) || !HasFiles(from)) return "That copy is not there any more.";
         if (keepFirst && HasFiles(to)) {
@@ -1597,6 +1612,7 @@ public static class SaveCopies {
     }
 
     public static string Delete(string dir, string saveFolder, string name) {
+        if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         string path = Path.Combine(Root(dir, saveFolder), name);
         if (name != Clean(name) || name.Length == 0 || !Directory.Exists(path)) return "That copy is not there any more.";
         try { Directory.Delete(path, true); return null; } catch (Exception ex) { return ex.Message; }
@@ -2136,6 +2152,8 @@ static class Fork {
 // one in such a folder: it looks for Mark, never only at versions. tests/test_launcher_finish.py
 public static class UpdateState {
     public const string Mark = ".willow-update";
+    // (what changes a save or a seed says this, before it begins, never in the middle: a save moved without its seed would be worse)
+    public const string Says = "An update of this game didn't finish, so nothing was changed. Choose \"Finish update\" in the launcher first.";
 
     // (anything by that name, as the game looks for it)
     public static bool Unfinished(string dir) {
@@ -5055,6 +5073,7 @@ class LauncherForm : Form {
             LoadAll(); Invalidate();   // (a new seed made in the window for the save in the game is the one set now)
             if (chosen != DialogResult.OK) return;
             if (GameRunning()) { MessageBox.Show(this, "The game is already running.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (StopForUpdate()) return;   // (it can stay open long)
             SetPlayMode(f.Mode);
             string error = SaveSlots.Select(dir, SaveFolder(), f.Save);
             LoadAll();   // (a randomizer's save chosen brings its own seed and settings: SaveSlots.Select)
@@ -5316,6 +5335,16 @@ class LauncherForm : Form {
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Willow Woods", "builders");
     }
 
+    int looks;        // (CheckUpdate's, by number: only the newest one's answer is shown)
+    bool fetching;    // (a builder or graphics update is being downloaded: no look or second download begins)
+
+    // every builder that can be on this PC for this folder: the one that made it, and all that were downloaded here
+    string[] Builders() {
+        var all = new List<string> { MadeBy() };
+        try { foreach (string d in Directory.GetDirectories(FetchedRoot())) all.Add(Path.Combine(d, "HookshotBuilder", "HookshotBuilder.exe")); } catch { }
+        return all.ToArray();
+    }
+
     // where FetchBuilder puts the builder of a release
     static string FetchedBuilder(string tag) {
         return Path.Combine(FetchedRoot(), Regex.Replace(tag, "[^A-Za-z0-9._-]", "_"), "HookshotBuilder", "HookshotBuilder.exe");
@@ -5332,11 +5361,13 @@ class LauncherForm : Form {
     }
 
     void CheckUpdate() {
+        if (fetching) return;
+        int mine = ++looks;
         patchDll = null; rebuildTag = null; updProgress = -1;
         SetUpdate(Theme.Faint, "Checking for updates…", "Asking GitHub for the latest release", "Check again", false, false);
         bool unfinished = UpdateState.Unfinished(dir);
         string have = unfinished ? Fork.Version : Installed();
-        string madeBy = MadeBy();
+        string[] builders = Builders();
         var t = new Thread(() => {
             string tag = "", status = "offline", dll = null, zip = null; long size = 0, zipSize = 0;
             string target = ""; bool online = false;
@@ -5379,7 +5410,6 @@ class LauncherForm : Form {
                 }
             } catch { status = "offline"; }
             if (unfinished) {
-                string[] builders = { madeBy, FetchedBuilder(have), FetchedBuilder(tag) };
                 bool can = zip != null || UpdateState.Ready(tag, builders) != null;
                 target = UpdateState.Target(online, tag, can, have, UpdateState.ReadyVersion(have, builders));
                 status = target.Length > 0 ? "finish" : "unfinished";
@@ -5387,6 +5417,7 @@ class LauncherForm : Form {
             }
             try {
                 BeginInvoke((Action)(() => {
+                    if (mine != looks || fetching) return;
                     if (status == "finish") {
                         rebuildTag = target; builderZip = zip; builderZipSize = zipSize;
                         SetUpdate(Theme.Amber, "The update didn't finish", "Finish it to play. Your saves are kept", Finish, true, true);
@@ -5414,7 +5445,7 @@ class LauncherForm : Form {
         if (GameRunning()) { MessageBox.Show(this, "Close the game first.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         if (patchDll != null && UpdateState.Unfinished(dir)) { CheckUpdate(); return; }   // (cut short since the look: not a patch's to mend)
         if (updateButton.Text == Finish) {
-            bool ready = UpdateState.Ready(rebuildTag, MadeBy(), FetchedBuilder(rebuildTag)) != null;
+            bool ready = UpdateState.Ready(rebuildTag, Builders()) != null;
             if (MessageBox.Show(this, "Finish the update, with " + Fork.Shown(rebuildTag) + "?\n\n" +
                                 (ready ? "Its builder is already on this PC. " : "The builder may have to be downloaded first. ") +
                                 "Your game folder is rebuilt with it. Your saves, settings and seeds are kept. The launcher closes while it works, " +
@@ -5439,11 +5470,13 @@ class LauncherForm : Form {
         SetUpdate(Theme.Blue, "Downloading " + Fork.Shown(patchTag) + "…", "", "Update", true, false);
         updProgress = 0;
         string url = patchDll, tag = patchTag; long size = patchSize;
+        fetching = true;
         var t = new Thread(() => {
             string error = InstallPatch(url, tag, size);
             try {
                 BeginInvoke((Action)(() => {
                     updProgress = -1;
+                    fetching = false;
                     if (error == null) SetUpdate(Theme.Green, "Updated to " + Fork.Shown(tag), "The first start prepares the shaders again", "Check again", false, true);
                     else SetUpdate(Theme.Red, "The update failed", error, "Check again", false, true);
                 }));
@@ -5458,6 +5491,7 @@ class LauncherForm : Form {
     // that made the folder is named in hookshot_version.txt; when it is gone, the release's HookshotBuilder.zip is fetched here.
     // The builder downloads its own newer version itself when it is not the release's (builder Updater.cs))
     void StartRebuild() {
+        if (fetching) return;
         string tag = rebuildTag, builder = MadeBy();
         if (!Directory.Exists(Path.Combine(dir, ".hookshot_exefs"))) {
             MessageBox.Show(this, "This game folder has no copy of the game files to update from (it was built before updates came in).\n\n" +
@@ -5466,19 +5500,21 @@ class LauncherForm : Form {
             OpenUrl(Fork.Page);
             return;
         }
-        string ready = UpdateState.Ready(tag, builder, FetchedBuilder(tag));   // (that version's: it downloads nothing)
+        string ready = UpdateState.Ready(tag, Builders());   // (that version's: it downloads nothing)
         if (ready != null) { RunBuilder(ready, tag); return; }
         if (builder.Length > 0 && File.Exists(builder)) { RunBuilder(builder, tag); return; }
         if (builderZip == null) { OpenUrl(Fork.Page); return; }
         SetUpdate(Theme.Blue, "Getting the Willow Woods builder…", "", "Update", true, false);
         updProgress = 0;
         string url = builderZip; long size = builderZipSize;
+        fetching = true;
         var t = new Thread(() => {
             string exe = null, error = null;
             try { exe = FetchBuilder(url, tag, size); } catch (Exception ex) { error = ex.Message; }
             try {
                 BeginInvoke((Action)(() => {
                     updProgress = -1;
+                    fetching = false;
                     if (exe != null) RunBuilder(exe, tag);
                     else SetUpdate(Theme.Red, "The update could not start", error ?? "the builder was not in the download", "Check again", false, true);
                 }));
@@ -6282,10 +6318,12 @@ class LauncherForm : Form {
             int answer;
             using (var ask = new SeedDiffForm(played, SaveSlots.SeedChanges(dir, played))) { ask.ShowDialog(this); answer = ask.Answer; }
             if (answer < 0) return;   // (Cancel, or the window closed)
+            if (StopForUpdate()) return;   // (it can stay open long)
             if (answer == 0) { try { SaveSlots.SeedIn(dir, played); } catch { } LoadAll(); Invalidate(); }
             own = answer == 0;
         }
         string problem = RunRandomizer();
+        if (StopForUpdate()) return;   // (begun while the tool ran, or why it stopped: no seed is kept or put back)
         // (bug 166: a seed written again for a save with progress is kept only with every item, door and boss where it was;
         //  else, or when the tool failed, the one kept for the save is put back, with its settings. Before anything is
         //  asked: No left a half-written seed, bug 167)
@@ -6308,6 +6346,7 @@ class LauncherForm : Form {
         }
         else if (rando) SaveSlots.SeedKeep(dir, played);   // (the seed this save is played on, from now: SaveSlots)
         if (!RunCosmetics()) return;
+        if (StopForUpdate()) return;   // (and once more)
         try { Directory.CreateDirectory(Path.GetDirectoryName(PlayedFile)); File.WriteAllText(PlayedFile, PlayStamp()); } catch { }   // (what Continue compares with: PlayStamp)
         try {
             var psi = new ProcessStartInfo(exe) { WorkingDirectory = dir, UseShellExecute = false };

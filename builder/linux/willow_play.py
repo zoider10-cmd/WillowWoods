@@ -454,6 +454,10 @@ def main(argv, before=None):
         except BlockingIOError:
             tell("%s is already running or getting ready to start, or this game is being built or updated. Wait until that ends." % NAME)
             return 1
+        problem = cut_short(game)   # (a build may have been stopped just before the lock was this one's)
+        if problem:
+            tell(problem)
+            return 1
         if running(exe):
             tell("%s is already running." % NAME)
             return 1

@@ -1036,6 +1036,7 @@ def main():
                                         ["%s as %s" % (label, SHIELD_MODELS[chosen[name]][0].lower()) for name, _, label, _ in SHIELDS] +
                                         ["%s as %s" % (label, LOOKS[chosen[name]][0].lower()) for name, _, label, _, _ in CHARACTERS]))
         if not any(chosen.values()):
+            stop_if_cut_short(game)   # (again: it may have begun since)
             n = 0 if a.dry_run else remove_old(mod) + remove_old(model_mod)
             print("everything has the game's own colour: nothing to write%s" % (": %d files of the last colours removed" % n if n else ""))
             return
@@ -1142,6 +1143,7 @@ def main():
     if a.dry_run:
         print("(dry run: nothing written)")
         return
+    stop_if_cut_short(game)   # (again: it may have begun since)
     removed = remove_old(mod) + remove_old(model_mod)
     if looked:   # (the characters' looks, in their own mod: after the seed's, whose list of actors they change)
         model_written = []

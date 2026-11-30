@@ -46,6 +46,7 @@ How a map file is changed (each step shown to work in game, one chest at a time,
     the game does not load a file larger than its entry.
 Needs the zstandard package.
 """
+import contextlib
 import argparse
 import collections
 import itertools
@@ -10701,6 +10702,7 @@ def main():
     if tests and not a.dry_run:
         sys.exit("Delete the test mods first, then run this again:\n  " + "\n  ".join(tests))
     if not on or which == 0:
+        stop_if_cut_short(game)   # (again: it may have begun since)
         n = 0 if a.dry_run else remove_old(mod)
         print("nothing to shuffle (turn Randomizer on and set Chests in the menu's Randomizer tab)%s" % (
             ": %d files of the last seed removed" % n if n else ""))
@@ -13068,6 +13070,7 @@ def main():
         if RULES_APART:
             print("the check rules: %d spoiler lines are not as this seed's with%s them" % (RULES_APART, "out" if RULES_NONE else ""))
             return
+    stop_if_cut_short(game)   # (again: it may have begun since)
     removed = remove_old(mod)
     for rel, data in (list(changed.items()) + list(new_tables.items()) + list(flag_files.items()) + list(pack_files.items()) + list(gift_files.items()) +
                       list(shop_files.items()) + list(scene_files.items())):
@@ -13196,7 +13199,8 @@ def main():
         f.write("\n".join(sorted(written)) + "\n")
     # (the check rules' file: its lines kept with the seed, and the checks they name by this writing's list. Found
     #  otherwise than at the start (a first seed, other settings): the seed is made once more, main's second go)
-    global USER_AGAIN
+    global USER_AGAIN, STAMP_PATH
+    STAMP_PATH = stamp_path
     with open(os.path.join(mod, USER_RULES_USED), "w", encoding="utf-8", newline="\n") as f:
         f.write(user_text)
     with open(os.path.join(mod, USER_RULES_FOUND), "w", encoding="utf-8", newline="\n") as f:
@@ -13222,6 +13226,7 @@ def main():
     print("where everything went: %s" % os.path.join(mod, "spoiler.txt"))
 
 
+STAMP_PATH = None    # (main's: the file that says its seed is finished)
 USER_AGAIN = False   # (the check rules' file named checks this writing's list names otherwise: main's second go)
 SECOND_GO = False    # (that go: not ended by --if-changed)
 RULES_PICK = None    # (a seed from before USER_RULES_FOUND, written again: its spoiler's lines)
@@ -13257,6 +13262,9 @@ def make():
         code, said, errors, _ = go(name)
         print("\n".join(said))
         if code:
+            if name == "second" and STAMP_PATH:   # (the first go alone lacks the named check rules: it is made again, never kept as finished)
+                with contextlib.suppress(OSError):
+                    os.remove(STAMP_PATH)
             sys.exit(errors.strip() or "the seed tool stopped (%d)" % code)
     stopped = None
     try:
