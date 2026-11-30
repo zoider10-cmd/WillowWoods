@@ -27,7 +27,9 @@ static void* window;
 float hos_aspect_ratio = 16.0f / 9;
 static std::string mode;
 static unsigned loads, inits, windows, threads, offscreen, signals, sleeps, flushes, waited, prepares;
-static std::vector<std::string> logs;
+static std::vector<std::string> logs, told;
+constexpr unsigned MB_OK = 0, MB_ICONERROR = 0x10;
+[[maybe_unused]] static int MessageBoxA(void*, const char* text, const char*, unsigned) { told.emplace_back(text); return 1; }
 void hos_discord_start() {} // Inert optional IPC startup; the fixture exercises display startup only.
 int hos_crash_helper_main(int, char**) { return -1; } // (host/hos_crash_dialog.c: not a crash window's helper, the game itself)
 
@@ -159,6 +161,8 @@ int main(int argc, char** argv) {
             require(flushes == 1 && logs.size() == 1, "startup error not logged and flushed once");
             require(logs[0].find(mode == "load_failure" ? "no SDL" : hos_sdl_error()) != std::string::npos,
                     "missing actual startup error detail");
+            require(told.size() == 1 && told[0].find("logs folder") != std::string::npos,
+                    "a startup failure was not told in a window, once");
             require(!offscreen && !signals && !sleeps && !visible_window_started,
                     "unexpected startup failure continued offscreen or signaled success");
             require(threads == (mode == "window_failure" ? 1u : 0u),
@@ -181,6 +185,7 @@ int main(int argc, char** argv) {
             require(!loads && !inits && !windows && !visible_window_started && !offscreen && !flushes,
                     "shader preparation tried to use the display");
         } else throw std::runtime_error("unknown fixture case");
+        require(status == 1 || told.empty(), "a message with nothing wrong");
         std::printf("PASS %s\n", mode.c_str());
         return 0;
     } catch (const std::exception& e) {

@@ -49,7 +49,8 @@ def main():
     loop = loop[:loop.index("    vk_window.window = window;")] + "    ++visible_window_started;\n}\n"
     app_main = function(host, "int main(int argc, char **argv)").replace("int main(", "int app_main(", 1)
     # Include the real title helper used by both initialization and window creation.
-    actual = "\n\n".join([function(display, "static const char *window_title("),
+    told = "static void say_cannot_start(const char *text)"
+    actual = "\n\n".join(([function(display, told)] if told in display else []) + [function(display, "static const char *window_title("),
                              function(display, "int hos_display_init(void)"),
                              function(display, "void hos_display_start(void)"), loop, app_main])
     flags = subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 0
