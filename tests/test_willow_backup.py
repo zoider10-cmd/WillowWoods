@@ -81,8 +81,8 @@ class Backup(unittest.TestCase):
             return answer
         return asked
 
-    def ensure(self, *answers, folder=None, closed=lambda: None, notice=lambda text: None):
-        return backup.ensure(self.game, self.ask(*answers), lambda: folder, self.said.append, closed, notice)
+    def ensure(self, *answers, folder=None, closed=lambda: None, notice=lambda text: None, page=lambda: None):
+        return backup.ensure(self.game, self.ask(*answers), lambda: folder, self.said.append, closed, notice, page)
 
     def made(self):
         root = self.dir / "backups"
@@ -326,6 +326,40 @@ class Backup(unittest.TestCase):
                         self.assertIn("No space left", text)
                         self.assertNotIn("without", tags, "not before another folder was tried too")
                         self.assertEqual("again", tags[0])
+
+    def test_the_download_page_can_be_opened_and_the_choices_are_still_there(self):
+        # (a newer version may put right what stops the backup, and the menu's own way to it comes after the backup)
+        before, opened = self.tree(), []
+        other = self.dir.parent / "another drive"
+        other.mkdir()
+        with self.full():
+            self.assertFalse(self.ensure("page", "page", "folder", "page", "close", folder=str(other), page=lambda: opened.append(self.tree())))
+        self.assertEqual([before] * 3, opened)
+        self.assertEqual((before, []), (self.tree(), [n for n in self.made() if n != "elsewhere.txt"]))
+        tags = [t for _, _, t in self.asked]
+        self.assertEqual(["again", "folder", "page", "close"], tags[0])
+        self.assertEqual((tags[0], tags[0]), (tags[1], tags[2]), "it counts as no try")
+        self.assertEqual(["again", "folder", "page", "without", "close"], tags[3])
+        self.assertEqual(tags[3], tags[4])
+        self.assertIn("No space left", self.asked[-1][1])
+
+        def fails():
+            raise OSError("no browser here")
+        with self.full():
+            self.assertFalse(self.ensure("page", "close", page=fails))
+        self.assertIn("github.com/zoider10-cmd/WillowWoods/releases", self.asked[-1][1], "its address, to open by hand")
+
+    def test_play_opens_willow_woods_own_releases_page(self):
+        ran = []
+
+        def popen(command, **more):
+            ran.append(command)
+            return mock.Mock(wait=lambda timeout=None: 0)
+        update = importlib.import_module("willow_update")
+        self.assertTrue(update.open_page("", popen))
+        self.assertEqual([["xdg-open", "https://github.com/zoider10-cmd/WillowWoods/releases"]], ran)
+        with mock.patch.object(update, "open_page", lambda tag: False), self.assertRaises(OSError):
+            play.open_releases()
 
     def test_trying_again_works_once_there_is_room(self):
         left = [2]
