@@ -2155,11 +2155,25 @@ public static class UpdateState {
         return null;
     }
 
-    // the version that finishes it: the newest release, when it was found and isn't older than this launcher; else this launcher's
-    // own, when a builder of it is ready; else "": it can't be finished now
-    public static string Target(bool online, string newest, string have, bool ready) {
-        if (online && !string.IsNullOrEmpty(newest) && !Lower(newest, have)) return newest;
-        return ready ? have : "";
+    // the newest version of these builders that are there, of those not older than have; "" when there is none
+    public static string ReadyVersion(string have, params string[] builders) {
+        string best = "";
+        foreach (string exe in builders) {
+            try {
+                if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) continue;
+                string tools = Path.Combine(Path.GetDirectoryName(exe), "tools", "version.txt");
+                string v = File.Exists(tools) ? File.ReadAllText(tools).Trim() : "";
+                if (v.Length > 0 && !Lower(v, have) && (best.Length == 0 || Lower(best, v))) best = v;
+            } catch { }
+        }
+        return best;
+    }
+
+    // the version that finishes it: the newest release, when it was found, can (it has a builder to download, or one of it is
+    // ready) and isn't older than this launcher; else a ready builder's (ReadyVersion); else "": it can't be finished now
+    public static string Target(bool online, string newest, bool can, string have, string ready) {
+        if (online && can && !string.IsNullOrEmpty(newest) && !Lower(newest, have)) return newest;
+        return ready ?? "";
     }
 
     static bool Lower(string a, string b) {
@@ -4041,7 +4055,7 @@ class LauncherForm : Form {
         updateButton.Click = OnUpdateButton;
         // (the Update button and the check at start: Willow Woods' own releases (Fork.Api_Url), never upstream Mako's, whose
         //  releases have no randomizer. Off from 2026-11-15, on again 2026-11-20: the owner's wish, for their releases)
-        if (UpdatesOn) widgets.Add(updateButton);
+        if (UpdatesOn || UpdateState.Unfinished(dir)) widgets.Add(updateButton);
         // (Continue plays the game and the save played last, without asking; the button under it opens the window to choose
         // the game (the normal one, the randomizer, Master Quest) and its save, and plays those. PlayMode, SaveSlots)
         playButton = new Btn { Text = "CONTINUE", Style = Btn.Kind.Play, R = new RectangleF(32, 504, 336, 62), Click = OnPlay,
@@ -4056,7 +4070,7 @@ class LauncherForm : Form {
         //  new seed made before its next Play is then not taken for its own)
         try {
             string had = SaveSlots.Current(dir, "save_rando");
-            if (!SaveSlots.SeedKept(dir, had) && !SaveSlots.IsEmpty(dir, "save_rando", had)) SaveSlots.SeedKeep(dir, had);
+            if (!UpdateState.Unfinished(dir) && !SaveSlots.SeedKept(dir, had) && !SaveSlots.IsEmpty(dir, "save_rando", had)) SaveSlots.SeedKeep(dir, had);
         } catch { }
         // (Mako) Master Quest's own Play, under it: its logo on the button (prompts/mq/logo.png, made by the build from the player's files)
         try {
@@ -4179,7 +4193,7 @@ class LauncherForm : Form {
             Action[] acts = { () => OpenFolder(Path.Combine(dir, "user", SaveFolder())), OnImport,
                               () => { Directory.CreateDirectory(Path.Combine(dir, "user", "save_mq")); OpenFolder(Path.Combine(dir, "user", "save_mq")); },
                               () => OpenFolder(dir), OnSendLogs, () => OpenUrl(Fork.Home + "/issues"),
-                              () => { using (var f = new SaveCopiesForm(dir, SaveFolder())) f.ShowDialog(this); } };
+                              OpenCopies };
             for (int i = 0, at = 0; i < FileRows.Length; i++) {
                 if ((i == 2 && !MasterQuestOn) || i == SendLogsRow) continue;   // (Master Quest saves; Send logs: none in Willow Woods)
                 widgets.Add(new Btn { Text = FileRows[i][0], Page = 8, Click = acts[i], R = new RectangleF(cx + at % 2 * (fw + 14), 150 + at / 2 * 112, fw, 44) });
@@ -5035,6 +5049,7 @@ class LauncherForm : Form {
 
     // (the second button: the game and the save are chosen in a window, made the ones Continue plays, and played)
     void OnChoose() {
+        if (StopForUpdate()) return;
         using (var f = new PlayChoiceForm(dir, PlayMode())) {
             var chosen = f.ShowDialog(this);
             LoadAll(); Invalidate();   // (a new seed made in the window for the save in the game is the one set now)
@@ -5052,6 +5067,7 @@ class LauncherForm : Form {
     // (the saves of one game, to choose the one played; the Save buttons read the name again after it)
     public bool SlotsChanged;
     void OpenSlots(string saveFolder) {
+        if (StopForUpdate()) return;
         using (var f = new SaveSlotsForm(dir, saveFolder)) f.ShowDialog(this);
         LoadAll();   // (a randomizer's save chosen brings its own seed and settings: SaveSlots.Select)
         SlotsChanged = true; Refresh(); SlotsChanged = false;
@@ -5060,7 +5076,12 @@ class LauncherForm : Form {
 
     // (Willow Woods: New seed asks which save gets it (PlayChoiceForm's seed mode), confirms the page's settings there, and
     // makes that save the one played next)
+    void OpenCopies() {
+        if (StopForUpdate()) return;
+        using (var f = new SaveCopiesForm(dir, SaveFolder())) f.ShowDialog(this);
+    }
     void OnNewSeed() {
+        if (StopForUpdate()) return;
         if (GameRunning()) { MessageBox.Show(this, "Close the game first.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         var now = new Dictionary<string, int>();
         foreach (var row in RandoRows) now[(string)row[0]] = settings[(string)row[0]].Value;
@@ -5305,7 +5326,8 @@ class LauncherForm : Form {
         if (!UpdateState.Unfinished(dir)) return false;
         MessageBox.Show(this, "An update of this game didn't finish, so some of its files may be old and some new.\n\nChoose \"" + Finish +
                         "\" in this launcher. Your saves, settings and seeds are kept.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        if (updateButton.Text != Finish && updateButton.Enabled) CheckUpdate();
+        if (!widgets.Contains(updateButton)) widgets.Add(updateButton);   // (update checks off, and it came since)
+        if (updateButton.Text != Finish) CheckUpdate();
         return true;
     }
 
@@ -5357,8 +5379,9 @@ class LauncherForm : Form {
                 }
             } catch { status = "offline"; }
             if (unfinished) {
-                bool ready = UpdateState.Ready(have, madeBy, FetchedBuilder(have)) != null;
-                target = UpdateState.Target(online, tag, have, ready);
+                string[] builders = { madeBy, FetchedBuilder(have), FetchedBuilder(tag) };
+                bool can = zip != null || UpdateState.Ready(tag, builders) != null;
+                target = UpdateState.Target(online, tag, can, have, UpdateState.ReadyVersion(have, builders));
                 status = target.Length > 0 ? "finish" : "unfinished";
                 if (target != tag) { zip = null; zipSize = 0; }   // (the release's download is another version's)
             }
@@ -5528,6 +5551,7 @@ class LauncherForm : Form {
             if (data == null || data.Length < 4096 || data[0] != 'M' || data[1] != 'Z' || (size > 0 && data.Length != size)) return "the download is not right";
             string part = Path.Combine(dir, "hookshot_vk.dll.part"), cur = Path.Combine(dir, "hookshot_vk.dll"), prev = Path.Combine(dir, "hookshot_vk.prev.dll");
             File.WriteAllBytes(part, data);
+            if (UpdateState.Unfinished(dir)) throw new Exception("an update of the game didn't finish: choose Check again");   // (since the look)
             if (File.Exists(cur)) {
                 if (File.Exists(prev)) File.Delete(prev);
                 File.Move(cur, prev);

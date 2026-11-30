@@ -67,8 +67,7 @@ static void load_message_box(void) {
    for the builder's --prepare-shaders or a game without one (HOS_HEADLESS), which nobody may be there to close */
 static int update_unfinished(int argc, char **argv) {
     if (!hos_update_unfinished()) return 0;
-    const char *headless = getenv("HOS_HEADLESS");
-    int quiet = headless && *headless && strcmp(headless, "0");
+    int quiet = hos_update_headless();   /* (HOS_HEADLESS) */
     for (int i = 1; i < argc; i++) quiet |= !strcmp(argv[i], "--prepare-shaders");
     if (quiet) {
         fprintf(stderr, "Willow Woods: %s\n", HOS_UPDATE_UNFINISHED);

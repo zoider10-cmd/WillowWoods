@@ -104,14 +104,17 @@ def main():
           "the game does not read the normal game's saves from user\\save and Master Quest's from user\\save_mq with the randomizer off")
     # ---- the launcher changes the saves only from a button ----
     # (every call that moves, renames, deletes or writes a save is in a handler of a window's button; the one made when the
-    #  launcher opens keeps a seed for a randomizer's save that has progress, which a player of the release has not)
+    #  launcher opens keeps a seed for a randomizer's save that has progress, which a player of the release has not, and
+    #  none where an update was cut short: tests/test_launcher_finish.py)
     calls = [m.start() for m in re.finditer(r"SaveSlots\.(Select|Rename|Delete|Add|Copy|Move|SeedSet|SeedIn|SeedKeep|Free)\(", launcher)]
     opening = [at for at in calls if "static " not in launcher[launcher.rfind("\n", 0, at):at] and
                launcher.rfind("void On", 0, at) < launcher.rfind("public LauncherForm(", 0, at) and
                launcher.rfind("public LauncherForm(", 0, at) > launcher.rfind("\n    }\n", 0, at) - 100000 and
-               "if (!SaveSlots.SeedKept(dir, had) && !SaveSlots.IsEmpty(dir, \"save_rando\", had))" in launcher[max(0, at - 120):at + 10]]
+               "if (!UpdateState.Unfinished(dir) && !SaveSlots.SeedKept(dir, had) && !SaveSlots.IsEmpty(dir, \"save_rando\", had))"
+               in launcher[max(0, at - 160):at + 10]]
     check(len(opening) == 1, "the launcher changes saves as it opens, otherwise than for a randomizer's save with progress: %d" % len(opening))
-    check('if (!SaveSlots.SeedKept(dir, had) && !SaveSlots.IsEmpty(dir, "save_rando", had)) SaveSlots.SeedKeep(dir, had);' in launcher,
+    check('if (!UpdateState.Unfinished(dir) && !SaveSlots.SeedKept(dir, had) && !SaveSlots.IsEmpty(dir, "save_rando", had)) '
+          'SaveSlots.SeedKeep(dir, had);' in launcher,
           "the seed kept when the launcher opens is kept for a save without progress too")
     check("void OnPlay() { OnPlay(mqMode); }" in launcher and "try { mqMode = MasterQuestOn && File.ReadAllText(ModeFile).Trim() == \"mq\"; } catch { }" in launcher,
           "with no game chosen yet, Continue does not play the normal game (or the randomizer's, by its switch)")

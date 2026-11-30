@@ -101,7 +101,10 @@ def main():
     check('public static readonly string[] Folders = { "save", "save_rando", "save_mq" };' in src and
           "which.SelectedIndex = Math.Max(0, Array.IndexOf(SaveCopies.Folders, saveFolder));" in src and
           "this.saveFolder = SaveCopies.Folders[which.SelectedIndex]; Fill(null);" in src and
-          "() => { using (var f = new SaveCopiesForm(dir, SaveFolder())) f.ShowDialog(this); } };" in src,
+          "OnSendLogs, () => OpenUrl(Fork.Home + \"/issues\"),\n                              OpenCopies };" in src and
+          # (never where an update was cut short: tests/test_launcher_finish.py)
+          "void OpenCopies() {\n        if (StopForUpdate()) return;\n"
+          "        using (var f = new SaveCopiesForm(dir, SaveFolder())) f.ShowDialog(this);\n    }\n" in src,
           "the window does not choose among the normal game's, the randomizer's and Master Quest's saves")
     host = (ROOT / "host" / "oot_rando.c").read_text(encoding="utf-8")
     check('if (hos_master_quest()) return "save_mq";' in host and 'return on ? "save_rando" : "save";' in host,

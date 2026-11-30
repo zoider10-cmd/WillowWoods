@@ -5,10 +5,17 @@
    that needs image.bin, which may be missing then. Anything of that name counts, a link to nothing too.
    tests/test_update_mark_game.py */
 #pragma once
+#include <stdlib.h>
 #include <string.h>
 
 #define HOS_UPDATE_UNFINISHED "An update of this game didn't finish, so some of its files may be old and some new.\n\n" \
                               "Keep the game folder as it is, with your saves. Update the game again to finish it."
+
+/* A game without a window (HOS_HEADLESS): nobody may be there to close a message */
+static inline int hos_update_headless(void) {
+    const char *headless = getenv("HOS_HEADLESS");
+    return headless && *headless && strcmp(headless, "0");
+}
 
 #ifdef _WIN32
 #include <wchar.h>

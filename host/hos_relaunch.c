@@ -156,7 +156,8 @@ static void relaunch(void) {
     if (unfinished || hos_update_replaced()) {
         hos_log("restart: the game was updated while it was open: it only exits");
         hos_log_flush();
-        MessageBoxA(NULL, unfinished ? HOS_UPDATE_UNFINISHED : "The game was updated while it was open. Open it again.",
+        if (!hos_update_headless())
+            MessageBoxA(NULL, unfinished ? HOS_UPDATE_UNFINISHED : "The game was updated while it was open. Open it again.",
                     "Willow Woods", MB_OK | MB_ICONERROR);
         return;
     }

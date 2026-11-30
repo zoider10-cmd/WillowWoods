@@ -50,9 +50,10 @@ BAD_NAME_CHARS = frozenset('"<>|:*?\\/')   # (Windows' own: the names are shared
 
 # (in a folder while it isn't a whole game: nx2/make_game.py's UPDATE_MARK, willow_install.py's MARK)
 # (the way to finish has to stay true in later versions, which may have begun the update)
-CUT_SHORT = ((".willow-update", "update", "To finish it, run the update again with the version of Willow Woods that started it."),
-             (".willow-install", "install", "To finish it, open the Willow Woods app and choose to install, then that folder. If it "
-                                            "opens another game's menu, \"Choose another game or install\" is there."))
+# (an install first: its second try can go over a program of its own first one, and make both marks)
+CUT_SHORT = ((".willow-install", "install", "To finish it, open the Willow Woods app and choose to install, then that folder. If it "
+                                            "opens another game's menu, \"Choose another game or install\" is there."),
+             (".willow-update", "update", "To finish it, run the update again with the version of Willow Woods that started it."))
 
 
 # ---- the files ----
@@ -62,7 +63,8 @@ def cut_short(game):
     for mark, what, finish in CUT_SHORT:
         if os.path.lexists(os.path.join(game, mark)):
             return "The %s of the game in %s didn't finish, so it can't be opened yet: some of its files may be old and some " \
-                   "new, or missing. Keep the folder as it is, with its saves.\n\n%s" % (what, game, finish)
+                   "new, or missing. Keep the folder as it is, with its saves.\n\nIf it is " \
+                   "running now, wait until it ends. %s" % (what, game, finish)
     return None
 
 def read_lines(path):
@@ -450,7 +452,7 @@ def main(argv, before=None):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            tell("%s is already running, or getting ready to start." % NAME)
+            tell("%s is already running or getting ready to start, or this game is being built or updated. Wait until that ends." % NAME)
             return 1
         if running(exe):
             tell("%s is already running." % NAME)

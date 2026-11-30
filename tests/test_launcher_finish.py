@@ -92,8 +92,7 @@ def source(failed):
     check("if (UpdatesOn || UpdateState.Unfinished(dir)) CheckUpdate();" in src, "with update checks off, the mark isn't looked for")
     stop = "if (StopForUpdate()) return;"
     for name, before in (("void OnChoose() {", "new PlayChoiceForm"), ("void OnNewSeed() {", "new PlayChoiceForm"),
-                         ("void OpenSlots(string saveFolder) {", "new SaveSlotsForm"), ("void OpenCopies() {", "new SaveCopiesForm"),
-                         ("void OnImport() {", "Dialog")):
+                         ("void OpenSlots(string saveFolder) {", "new SaveSlotsForm"), ("void OpenCopies() {", "new SaveCopiesForm")):
         if name not in src:
             failed.append("there is no %s" % name)
             continue
@@ -119,6 +118,10 @@ def source(failed):
     check("if (!unfinished && (tag.Length == 0 || tag == have || Older(tag, have))) status = \"current\";" in look,
           "a launcher of the newest version says it is up to date with the mark there")
     check("if (!unfinished && manifest != null && dll != null)" in look, "a small graphics update is offered with the mark there")
+    check(ordered(look, "if (unfinished) {", "string[] builders = { madeBy, FetchedBuilder(have), FetchedBuilder(tag) };",
+                  "bool can = zip != null || UpdateState.Ready(tag, builders) != null;",
+                  "target = UpdateState.Target(online, tag, can, have, UpdateState.ReadyVersion(have, builders));"),
+          "a release with no builder to download, and none of it on the PC, can be chosen to finish with")
     check(ordered(look, "} catch { status = \"offline\"; }", "if (unfinished) {", "UpdateState.Target(", "BeginInvoke("),
           "what finishes it isn't decided after the look online, also when that fails")
     button = block(src, "void OnUpdateButton() {")

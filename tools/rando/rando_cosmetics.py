@@ -966,6 +966,15 @@ def remove_old(mod):
     return n
 
 
+def stop_if_cut_short(game):
+    """Nothing is written in a game folder whose update didn't finish (nx2/make_game.py's UPDATE_MARK): its tools and tables may
+    be of two versions, and a launcher from before the mark runs this before the game, which doesn't start there
+    (host/update_mark.h). Seen here first, so a run keeps its seed"""
+    if os.path.lexists(os.path.join(game, ".willow-update")):
+        sys.exit("An update of this game didn't finish, so nothing was changed. Keep the game folder as it is, with your saves. "
+                 "Update the game again to finish it.")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("romfs")
@@ -983,6 +992,7 @@ def main():
     a = p.parse_args()
     romfs = os.path.abspath(a.romfs)
     game = os.path.abspath(a.game) if a.game else os.path.dirname(romfs)
+    stop_if_cut_short(game)
     mod = os.path.join(game, "mods", MOD)
     chosen = settings(game)
     for name, _, label, _, _, _ in COSMETICS:

@@ -670,6 +670,7 @@ def romfs_from_build(other, out, stamp, romfs, kept, exefs):
         # the .nup can still be read, which says for itself when it can't)
         print("linking the game files from %s stopped (%s): this .nup is read" % (other, e.strerror or e), flush=True)
         return False
+    close_to_games(out)   # (an open game reads these)
     with contextlib.suppress(FileNotFoundError):   # (a new romfs: what was said about the old one goes with it)
         os.remove(os.path.join(out, ".hookshot_romfs"))
     for staged, final in ((staged_romfs, romfs), (staged_kept, kept)):
@@ -1554,7 +1555,7 @@ def seed_pipelines(out):
     except OSError:
         pass
     shutil.copyfile(seed, dst + ".part")   # (whole or not at all: only its first bytes are looked at above)
-    os.replace(dst + ".part", dst)
+    patient(lambda: os.replace(dst + ".part", dst), 40)   # (a held file here would leave the game shut)
     print("the shipped pipeline list: %d KB, built before the first title" % (os.path.getsize(seed) >> 10), flush=True)
 
 
@@ -2720,6 +2721,10 @@ FINISH_FOLDERS = ("texts", "prompts", "wheel", "maps", "ngx", os.path.join("mods
 _GAME_HELD = {}   # (hold_game's and close_to_games' open files, by their paths)
 
 
+# (what the build runs on. LINUX is what the game is built for: a Windows game can be built on Linux (CROSS), by Linux's rules)
+ON_WINDOWS = os.name == "nt"
+
+
 def write_whole(path, text):
     """text at path, whole or not at all: written beside it, on the drive, then swapped in"""
     with open(path + ".new", "w", encoding="utf-8", newline="\n") as f:
@@ -2735,7 +2740,7 @@ def patient(do, tries):
         try:
             return do()
         except PermissionError:
-            if LINUX or not left:
+            if not ON_WINDOWS or not left:
                 raise
             time.sleep(0.25)
 
@@ -2744,15 +2749,15 @@ def sync_path(path):
     """what is written at path (a file, or a folder's names) on the drive, so that a power cut keeps the order. A drive that
     can't do it for folders still updates, less safe from a power cut. Windows has no such thing for a folder, and wants a
     handle that can write for a file: one that is read-only or stays held is left to Windows, and said"""
-    if not LINUX and os.path.isdir(path):
+    if ON_WINDOWS and os.path.isdir(path):
         return
     os.stat(path)   # (one that is gone is an error of its own, never a read-only file)
     try:
-        if not LINUX and not os.access(path, os.W_OK):
+        if ON_WINDOWS and not os.access(path, os.W_OK):
             raise PermissionError(errno.EACCES, "read-only")
-        fd = patient(lambda: os.open(path, os.O_RDONLY if LINUX else os.O_RDWR | getattr(os, "O_BINARY", 0)), 4)
+        fd = patient(lambda: os.open(path, os.O_RDONLY if not ON_WINDOWS else os.O_RDWR | getattr(os, "O_BINARY", 0)), 4)
     except PermissionError as e:
-        if LINUX:
+        if not ON_WINDOWS:
             raise
         print("%s could not be written out to the drive at once (%s): Windows does it in its own time" % (path, e.strerror), flush=True)
         return
@@ -2825,7 +2830,7 @@ def hold_game(out):
     the same temporary folder, as with another account, don't see each other)"""
     out = os.path.abspath(out)
     why = "Another build is changing the game in %s. Wait for it to end, then retry." % out
-    if LINUX:
+    if not ON_WINDOWS:
         hold_path(out, os.O_RDONLY, why)
         return
     # (a folder can't be locked: a file for it, beside Windows' other temporary ones, never in the game's)
@@ -3454,7 +3459,7 @@ def main(a=None):
     guarded = os.path.lexists(os.path.join(out, UPDATE_MARK)) or \
         bool(staged or old_programs) and any(os.path.isfile(p) for p in programs + [os.path.join(out, "image.bin")])
     for dst in [dst for _, dst in staged] + old_programs:   # (Windows doesn't replace one: found now, not after the program)
-        if not LINUX and os.path.isfile(dst) and not os.access(dst, os.W_OK):
+        if ON_WINDOWS and os.path.isfile(dst) and not os.access(dst, os.W_OK):
             fail("%s is read-only. Open its Properties, clear Read-only, then retry.%s" % (dst, UNCHANGED))
     for src, dst in staged:
         try:
@@ -3475,8 +3480,12 @@ def main(a=None):
         raise
     changes = sorted(((src, dst) for src, dst in staged if dst in programs), key=lambda change: not os.path.isfile(change[1]))
     changes += [(None, p) for p in old_programs]   # (the ones there are first: where there is no bin\ yet, the one at the top)
+    # (then the two tools an older launcher runs at Play, before the game: they write nothing with UPDATE_MARK there
+    # (stop_if_cut_short). Before the renderer, image.bin and their own rules: until then the old ones go together)
+    tools = [os.path.join(out, "rando", n) for n in ("rando_seed.py", "rando_cosmetics.py")]
+    changes += [(src, dst) for src, dst in staged if dst in tools]
     last_program = len(changes)
-    changes += [(src, dst) for src, dst in staged if dst not in programs]
+    changes += [(src, dst) for src, dst in staged if dst not in programs + tools]
     for done, (src, dst) in enumerate(changes, 1):
         # (tried again for up to 10 s while another program, such as an antivirus, holds it: from the first one on, the game
         # stays shut until all are in. The first is tried for 1 s: a game that is open holds it until it ends)
@@ -3575,6 +3584,8 @@ def main(a=None):
     if run(PY + [os.path.join(HERE, "map_assets.py"), "--romfs", romfs, "--out", os.path.join(out, "maps")], check=False, output=sys.stderr):
         print("the Tracker's map pictures were not made: its maps show the checks without a picture", flush=True)
     language = os.path.join(out, "language.txt")   # (the same text as host/nn_applet.c writes)
+    if a.update:   # (one the player chose since the build began)
+        a.language = folder_language(out) or a.language
     write_whole(language, "# The game's language. Change the line below to one of the codes listed here, save, and start the game again.\n\n%s\n\n"
                 % a.language + "".join("# %-8s %s\n" % l for l in LANGUAGES))
     # (which release these tools are, and where the builder that made the folder is: the launcher and the builders read it)
