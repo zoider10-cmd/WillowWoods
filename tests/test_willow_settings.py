@@ -262,19 +262,102 @@ class Settings(unittest.TestCase):
 
         def missing(*a, **k):
             raise FileNotFoundError("no python")
-        self.assertIsNone(menu.settings_window({}, ran(0, "")))
-        self.assertEqual({"a": 1}, menu.settings_window({}, ran(0, 'a word of GTK\'s\n{"a": 1}\n')))
+        up = '{"shown": true}\n'
+        self.assertIsNone(menu.settings_window({}, ran(0, up)), "cancelled")
+        self.assertEqual({"a": 1}, menu.settings_window({}, ran(0, "a word of GTK's\n" + up + '{"a": 1}\n')))
+        # (GTK prints an error in a window's start and ends as if all were well: never taken for Cancel)
+        for out in ("", "a word of GTK's\n", '{"a": 1}\n'):
+            with self.assertRaises(menu.SaveError) as failed:
+                menu.settings_window({}, ran(0, out, "AttributeError: ToolbarView"))
+            self.assertIn("libadwaita 1.5 or newer", str(failed.exception))
+            self.assertIn("ToolbarView", str(failed.exception))
         for run in (ran(1, "", "no gi"), ran(-11, '{"a": 1}\n'), missing):
             with mock.patch("sys.stderr"), self.assertRaises(menu.SaveError):
                 menu.settings_window({}, run)
         with self.assertRaises(ValueError):
-            menu.settings_window({}, ran(0, "not JSON"))
+            menu.settings_window({}, ran(0, up + "not JSON"))
 
     def test_the_window_writes_no_file(self):
         source = (ROOT / "builder" / "linux" / "willow_settings.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
         names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
         self.assertFalse(names & {"open", "subprocess", "shutil", "willow_menu", "willow_play"})
+
+
+
+@unittest.skipIf(os.name == "nt", "Linux's windows")
+class TheirStart(unittest.TestCase):
+    """each window's program, with stand-ins for GTK: no window can open"""
+
+    def start(self, script, version, fails=False):
+        """(what it exits with, what it prints) of its main(), its window a stand-in that can fail as it is made"""
+        import contextlib
+        import io
+        import runpy
+        import types
+        from unittest import mock
+        said = []
+
+        class App:
+            def __init__(self, **how):
+                self.start = None
+
+            def connect(self, _signal, start):
+                self.start = start
+
+            def get_active_window(self):
+                return None
+
+            def run(self, _args):   # (as PyGObject does: the error is printed, and the program ends with 0)
+                try:
+                    self.start(self)
+                except AttributeError as e:
+                    said.append(str(e))
+                return 0
+
+        adw, gtk = mock.MagicMock(), mock.MagicMock()
+        adw.get_major_version.return_value, adw.get_minor_version.return_value = version
+        adw.Application, adw.ApplicationWindow = App, object
+        gi = types.ModuleType("gi")
+        gi.require_version = lambda *a: None
+        gi.repository = types.ModuleType("gi.repository")
+        for name, value in (("Adw", adw), ("Gtk", gtk), ("Gdk", mock.MagicMock()), ("Gio", mock.MagicMock()), ("GLib", mock.MagicMock())):
+            setattr(gi.repository, name, value)
+        out, code = io.StringIO(), None
+        with mock.patch.dict(sys.modules, {"gi": gi, "gi.repository": gi.repository}), contextlib.redirect_stdout(out), \
+                mock.patch.object(sys, "stdin", io.StringIO("{}\n")), \
+                mock.patch.object(os, "_exit", sys.exit):   # (the install window's end: not this check's)
+            try:
+                module = runpy.run_path(str(ROOT / "builder" / "linux" / script), run_name="window")
+
+                class Window:
+                    def __init__(self, *a):
+                        if fails:
+                            raise AttributeError("ToolbarView")
+
+                    def present(self):
+                        said.append("presented")
+                module["main"].__globals__["Window"] = Window
+                code = module["main"]()
+            except SystemExit as e:
+                code = e.code
+        return code, out.getvalue(), said
+
+    def test_an_older_libadwaita_is_said_before_there_is_a_window(self):
+        for script in ("willow_settings.py", "willow_cosmetics.py", "willow_setup.py"):
+            for version in ((1, 1), (1, 4)):
+                with self.subTest(script=script, version=version):
+                    code, out, said = self.start(script, version)
+                    self.assertIn("1.5 or newer", str(code))
+                    self.assertIn("%d.%d" % version, str(code))
+                    self.assertEqual(("", []), (out, said))
+
+    def test_shown_is_said_only_once_it_is(self):
+        for script in ("willow_settings.py", "willow_cosmetics.py"):
+            for version in ((1, 5), (1, 10), (2, 0)):
+                with self.subTest(script=script, version=version):
+                    self.assertEqual((0, '{"shown": true}\n', ["presented"]), self.start(script, version))
+            self.assertEqual((0, "", ["ToolbarView"]), self.start(script, (1, 5), fails=True))
 
 
 if __name__ == "__main__":

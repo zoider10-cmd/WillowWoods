@@ -369,6 +369,17 @@ class ChecksFirst(Case):
         (self.dir / "image.bin").write_text("a picture of the player's, no game")
         self.assertEqual(str(self.dir / "new"), w.target(str(self.dir / "new")))
 
+    def test_without_its_window_the_command_it_gives_works(self):
+        import shlex
+        with mock.patch.dict(os.environ, {"APPIMAGE": "/home/a/My Games/Willow's Woods.AppImage"}), \
+                self.assertRaises(w.InstallError) as failed:
+            w.window(popen=mock.Mock(side_effect=OSError("no Python")))
+        said = str(failed.exception)
+        command = next(line for line in said.splitlines() if "--install" in line)
+        self.assertEqual(["/home/a/My Games/Willow's Woods.AppImage", "--install", "game file", "new folder"], shlex.split(command))
+        for part in ("libadwaita 1.5 or newer", "python3-gi", "gir1.2-gtk-4.0", "gir1.2-adw-1"):
+            self.assertIn(part, said)
+
     def test_a_full_drive_is_not_called_a_damaged_file(self):
         for why in ("[Errno 28] No space left on device", "[Errno 122] Disk quota exceeded"):
             said = w.words("nup.py stopped (exit code 1): OSError: %s" % why)
