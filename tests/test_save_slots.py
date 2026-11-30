@@ -133,6 +133,7 @@ function Seed($n, $text) {
     Set-Content -Path (Join-Path $dir "hookshot_options.ini") -Value ("vsync=1`r`nrando_on=1`r`nrando_seed=" + $n + "`r`nrando_chests=3`r`noptions_version=2")
     New-Item -ItemType Directory -Force (Join-Path $dir "mods\rando-seed\romfs") | Out-Null
     Set-Content -Path (Join-Path $dir "mods\rando-seed\romfs\map.txt") -Value $text -NoNewline
+    Set-Content -Path (Join-Path $dir "mods\rando-seed\rando_stamp.txt") -Value "finished" -NoNewline
 }
 function SeedNow() { ((Get-Content (Join-Path $dir "hookshot_options.ini")) -join ";") + "|" + (Get-Content -Raw (Join-Path $dir "mods\rando-seed\romfs\map.txt")) }
 Seed 111 "first seed"
@@ -155,6 +156,26 @@ Say "seedsecond" (SeedNow)
 Say "seedcopied" ([SaveSlots]::Select($dir, "save_rando", "Main on its seed"))
 Say "seedofcopy" (SeedNow)
 Say "seedhome" ([SaveSlots]::Select($dir, "save_rando", "Main"))
+# (a file of the chosen save's seed is held by another program: nothing moves, and the seed there is as it was)
+$held = [IO.File]::Open((Join-Path $dir "user\save_slots\seeds\Save 5\romfs\map.txt"), "Open", "Read", "None")
+Say "heldselect" (([SaveSlots]::Select($dir, "save_rando", "Save 5")).Length -gt 0)
+$held.Close()
+Say "heldnow" ([SaveSlots]::Current($dir, "save_rando") + "|" + (SeedNow))
+# (nor is the kept one lost when the seed there can't be copied)
+Seed 333 "third seed"
+$held = [IO.File]::Open((Join-Path $dir "mods\rando-seed\romfs\map.txt"), "Open", "Read", "None")
+$threw = "kept"
+try { [SaveSlots]::SeedKeep($dir, "Main") } catch { $threw = "threw" }
+$held.Close()
+function Kept() { ((Get-Content (Join-Path $dir "user\save_slots\seeds\Main.txt")) -join ";") + "|" + (Get-Content -Raw (Join-Path $dir "user\save_slots\seeds\Main\romfs\map.txt")) }
+Say "heldkeep" ($threw + "|" + (Kept))
+# (nor is an unfinished seed kept)
+Remove-Item (Join-Path $dir "mods\rando-seed\rando_stamp.txt")
+[SaveSlots]::SeedKeep($dir, "Main")
+Say "halfkeep" (Kept)
+[SaveSlots]::SeedIn($dir, "Main")
+Say "heldhome" (SeedNow)
+Say "heldleft" (@(Get-ChildItem -Recurse $dir | Where-Object { $_.Name -match "\.(new|old|part|was)$" }).Count)
 Say "seednormal" ((Test-Path (Join-Path $dir "user\save_slots\seeds\Save 1.txt")) -eq $false)
 # (a new seed set for a save: one that waits has it kept for its Play; the one in the game has it set at once)
 $new = New-Object 'System.Collections.Generic.List[string]'
@@ -284,9 +305,16 @@ def main():
     play = play[play.index("void OnPlay(bool masterQuest) {"):]
     play = play[:play.index("\n    }\n")]
     steps = ("string problem = RunRandomizer();", "back = own && SaveSlots.SeedPutBack(dir, played, problem != null);",
-             'Anyway("The randomizer seed could not be made", problem', "else if (rando) SaveSlots.SeedKeep(dir, played);",
+             'Anyway("The randomizer seed could not be made", problem', "try { SaveSlots.SeedKeep(dir, played); }",
              "if (!RunCosmetics()) return;")
     at = [play.find(s) for s in steps]
+    select = src.replace("\r\n", "\n")
+    select = select[select.index("public static string Select("):]
+    select = select[:select.index("\n    }\n")]
+    order = [select.find(s) for s in ("has saves waiting already", "return NotFinished(current);", "SeedKeep(dir, current);", "SeedIn(dir, names[at]);",
+                                      "Directory.Move(game, outTo);", "Write(dir, saveFolder, names[at], names);")]
+    check(-1 not in order and order == sorted(order) and "catch { }" not in select[order[1]:order[4]],
+          "a save moves before its seed is kept and the other's is there, or an error on the way isn't told: %r" % order)
     check(-1 not in at and at == sorted(at) and play.count("SaveSlots.SeedKeep(") == 1,
           "Play asks about a failed seed tool before it puts the save's kept seed back, or keeps a seed the tool failed on (bug 167): %r" % at)
     csc = Path(os.environ.get("WINDIR", "")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
@@ -371,8 +399,12 @@ def main():
           "a save without a seed of its own does not take the seed there is, or a seed changed since a save's Play is not told: %r" % got["seedtaken"])
     check(got["tagmain"] != "" and got["tagfive"] != "" and got["tagmain"] != got["tagfive"] and got["tagmain"].count(" + ") == 2 and got["tagnone"] == "",
           "two seeds do not have two tags of three words, or a save without a seed has one: %r %r" % (got["tagmain"], got["tagfive"]))
-    check("else if (rando) SaveSlots.SeedKeep(dir, played);" in src and "SaveSlots.SeedDiffers(dir, played)" in src and
-          "if (!SeedKept(dir, current)) SeedKeep(dir, current); SeedIn(dir, names[at]);" in src,
+    main = "rando_seed=111;rando_chests=3|first seed"
+    check(got["heldselect"] == "True" and got["heldnow"] == "Main|" + first, "a seed that can't be copied moves a save or a seed: %r" % got["heldnow"])
+    check(got["heldkeep"] == "threw|" + main, "a seed that can't be kept costs the one kept before, or isn't told: %r" % got["heldkeep"])
+    check(got["halfkeep"] == main and got["heldhome"] == first and got["heldleft"] == "0",
+          "an unfinished seed is kept, or something is left over: %r %r %r" % (got["halfkeep"], got["heldhome"], got["heldleft"]))
+    check("try { SaveSlots.SeedKeep(dir, played); }" in src and "SaveSlots.SeedDiffers(dir, played)" in src,
           "a save's seed is not kept at its Play, or the seed there is when another save is chosen is taken for its own")
     check(got["seedback"] == "" and got["seedfirst"] == first and got["seedagain"] == "" and got["seedsecond"] == second,
           "two of the randomizer's saves made on two seeds are not each played on its own: %r %r" % (got["seedfirst"], got["seedsecond"]))

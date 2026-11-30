@@ -204,8 +204,8 @@ class WillowPlay(unittest.TestCase):
         play = source[source.index("void OnPlay(bool masterQuest) {"):source.index("string RunRandomizer()")]
         steps = [play.index(s) for s in ("own = answer == 0;", "string problem = RunRandomizer();",
                                          "back = own && SaveSlots.SeedPutBack(dir, played, problem != null);",
-                                         "if (problem != null) {", "if (!back && SaveSlots.SeedUnfinished(dir)) {", "if (!Anyway(",
-                                         "else if (rando) SaveSlots.SeedKeep(dir, played);")]
+                                         "if (rando && !back && SaveSlots.SeedUnfinished(dir)) {", "if (problem != null) {", "if (!Anyway(",
+                                         "try { SaveSlots.SeedKeep(dir, played); }")]
         self.assertEqual(sorted(steps), steps, "put back before anything is asked, and kept as the save's only when it was made")
 
     def test_the_new_settings_chosen_are_not_held_to_the_old_seed(self):

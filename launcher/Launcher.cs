@@ -195,20 +195,66 @@ public static class SaveSlots {
         return lines;
     }
 
-    // The seed there is now kept as that save's: Play was pressed on it (the launcher), so it is the seed it is played on.
-    public static void SeedKeep(string dir, string name) {
+    // `to` made a copy of `from` (null: taken away), as builder/linux/willow_play.py replace_tree: the copy is whole before the
+    // old one goes, and the old one comes back when the new one can't take its place. beside: where the two wait
+    // meanwhile (never in mods\, whose every folder the game loads as a mod)
+    static void ReplaceTree(string from, string to, string beside) {
+        Directory.CreateDirectory(beside);
+        string part = Path.Combine(beside, Path.GetFileName(to) + ".new"), old = Path.Combine(beside, Path.GetFileName(to) + ".old");
+        if (!Directory.Exists(to) && Directory.Exists(old)) Directory.Move(old, to);   // (stopped between the two moves below)
+        if (Directory.Exists(part)) Directory.Delete(part, true);
+        if (Directory.Exists(old)) Directory.Delete(old, true);
+        if (from != null) {
+            Directory.CreateDirectory(Path.GetDirectoryName(to));
+            SaveCopies.CopyTree(from, part);
+        }
+        bool had = Directory.Exists(to);
+        if (had) Directory.Move(to, old);
         try {
-            string root = SeedRoot(dir), kept = Path.Combine(root, name);
-            Directory.CreateDirectory(root);
-            File.WriteAllLines(kept + ".txt", SeedLines(dir).ToArray());
-            if (Directory.Exists(kept)) Directory.Delete(kept, true);
-            if (Directory.Exists(SeedMod(dir))) SaveCopies.CopyTree(SeedMod(dir), kept);
-        } catch { }
+            if (from != null) Directory.Move(part, to);
+        } catch {
+            if (had) Directory.Move(old, to);
+            throw;
+        }
+        try { if (had) Directory.Delete(old, true); } catch { }
+    }
+    // (whole, or as it was)
+    static void WriteWhole(string path, string[] lines) {
+        string part = path + ".part";
+        File.WriteAllLines(part, lines, new UTF8Encoding(false));
+        if (File.Exists(path)) File.Replace(part, path, null);
+        else File.Move(part, path);
+    }
+
+    // The seed there is now kept as that save's: Play was pressed on it (the launcher), so it is the seed it is played on.
+    // Never an unfinished one. Other settings wait under another name while the files change: cut short between the two,
+    // the save has no seed of its own and takes the one there is (SeedPutBack), never one with another's settings. It
+    // throws when it can't be kept, and then the one kept before is as it was (or, at the very end, there is none).
+    public static void SeedKeep(string dir, string name) {
+        if (SeedUnfinished(dir)) return;
+        string root = SeedRoot(dir), kept = Path.Combine(root, name), text = kept + ".txt", aside = text + ".was";
+        string[] lines = SeedLines(dir).ToArray();
+        Directory.CreateDirectory(root);
+        bool other = File.Exists(text) && string.Join("\n", File.ReadAllLines(text)) != string.Join("\n", lines);
+        if (other) {
+            if (File.Exists(aside)) File.Delete(aside);
+            File.Move(text, aside);
+        }
+        try { ReplaceTree(Directory.Exists(SeedMod(dir)) ? SeedMod(dir) : null, kept, root); }
+        catch {
+            if (other) File.Move(aside, text);
+            throw;
+        }
+        WriteWhole(text, lines);
+        try { if (File.Exists(aside)) File.Delete(aside); } catch { }
     }
     // (there is a seed, without what its tool writes last)
     public static bool SeedUnfinished(string dir) {
         string mod = Path.Combine(dir, "mods", "rando-seed");
         return Directory.Exists(mod) && !File.Exists(Path.Combine(mod, "rando_stamp.txt"));
+    }
+    static string NotFinished(string name) {
+        return "The randomizer seed of \"" + name + "\" isn't finished, so nothing was changed. Choose Play first, to make it again.";
     }
     public static bool SeedKept(string dir, string name) { return File.Exists(Path.Combine(SeedRoot(dir), name) + ".txt"); }
 
@@ -279,7 +325,8 @@ public static class SaveSlots {
     // moved, the seed kept for that save is put back, with its settings. true: it was. With no list kept: never.
     // builder/linux/willow_play.py update_seed is the same.
     public static bool SeedPutBack(string dir, string name, bool failed) {
-        if (ItemsOf(Path.Combine(SeedRoot(dir), name)).Count == 0 || (!failed && !ItemsMoved(dir, name))) return false;
+        // (no settings: keeping it was cut short, and the seed there is, is the save's: SeedKeep)
+        if (!SeedKept(dir, name) || ItemsOf(Path.Combine(SeedRoot(dir), name)).Count == 0 || (!failed && !ItemsMoved(dir, name))) return false;
         SeedIn(dir, name);
         return true;
     }
@@ -335,9 +382,8 @@ public static class SaveSlots {
         if (at < 0 || at > lines.Count) at = lines.FindIndex(l => l.StartsWith("options_version=") || l.StartsWith("pad_"));
         if (at < 0) at = lines.Count;
         lines.InsertRange(at, File.ReadAllLines(kept + ".txt"));
-        File.WriteAllLines(OptionsFile(dir), lines.ToArray(), new UTF8Encoding(false));
-        if (Directory.Exists(SeedMod(dir))) Directory.Delete(SeedMod(dir), true);
-        if (Directory.Exists(kept)) SaveCopies.CopyTree(kept, SeedMod(dir));
+        ReplaceTree(Directory.Exists(kept) ? kept : null, SeedMod(dir), Path.Combine(dir, "user", "willow_stage"));
+        WriteWhole(OptionsFile(dir), lines.ToArray());
     }
 
     // (the randomizer's lines a save has: its own seed's, else the ones set now)
@@ -362,8 +408,8 @@ public static class SaveSlots {
             var keep = lines.FindAll(SeedLine);
             string root = SeedRoot(dir), kept = Path.Combine(root, name);
             Directory.CreateDirectory(root);
-            File.WriteAllLines(kept + ".txt", keep.ToArray());
-            if (Directory.Exists(kept)) Directory.Delete(kept, true);
+            if (Directory.Exists(kept)) Directory.Delete(kept, true);   // (first: never another seed's files with these settings)
+            WriteWhole(kept + ".txt", keep.ToArray());
             if (Same(Current(dir, Rando), name)) SeedIn(dir, name);   // (its files are gone with the kept ones: made at Play)
             return null;
         } catch (Exception ex) { return ex.Message; }
@@ -544,20 +590,21 @@ public static class SaveSlots {
             if (Directory.Exists(dest)) return "\"" + clean + "\" has saves waiting already. Look in:\n" + dest;
             if (Directory.Exists(part)) Directory.Delete(part, true);
             SaveCopies.CopyTree(from, part);
+            if (saveFolder == Rando) {   // (its seed first: the copy is played on the seed its save was, or isn't made)
+                string seed = Path.Combine(SeedRoot(dir), names[at]), to2 = Path.Combine(SeedRoot(dir), clean);
+                if (played && !File.Exists(seed + ".txt")) {
+                    if (SeedUnfinished(dir)) return NotFinished(names[at]);
+                    SeedKeep(dir, clean);
+                } else if (File.Exists(seed + ".txt")) {
+                    if (File.Exists(to2 + ".txt")) File.Delete(to2 + ".txt");
+                    ReplaceTree(Directory.Exists(seed) ? seed : null, to2, SeedRoot(dir));
+                    File.Copy(seed + ".txt", to2 + ".txt", true);
+                }
+            }
             Directory.Move(part, dest);   // (whole, or not there)
             // (the randomizer's record of the checks collected is copied with its save)
             string record = played ? (saveFolder == "save_rando" ? Path.Combine(dir, "rando", "collected.txt") : null) : from + ".collected.txt";
             try { if (record != null && File.Exists(record)) File.Copy(record, dest + ".collected.txt", true); } catch { }
-            if (saveFolder == Rando) {   // (and its seed: the copy is played on the seed its save was)
-                try {
-                    string seed = Path.Combine(SeedRoot(dir), names[at]), to2 = Path.Combine(SeedRoot(dir), clean);
-                    if (played && !File.Exists(seed + ".txt")) SeedKeep(dir, clean);
-                    else if (File.Exists(seed + ".txt")) {
-                        File.Copy(seed + ".txt", to2 + ".txt", true);
-                        if (Directory.Exists(seed)) SaveCopies.CopyTree(seed, to2);
-                    }
-                } catch { }
-            }
             names.Insert(at + 1, clean);
             Write(dir, saveFolder, current, names);
             return null;
@@ -638,11 +685,21 @@ public static class SaveSlots {
         string outTo = Path.Combine(root, current), from = Path.Combine(root, names[at]);
         // (the randomizer's record of the checks collected is its save's)
         string record = saveFolder == "save_rando" ? Path.Combine(dir, "rando", "collected.txt") : null;
-        bool moved = false;
+        bool moved = false, seeds = false;
         try {
             Directory.CreateDirectory(root);
+            if (HasFiles(game) && Directory.Exists(outTo)) return "\"" + current + "\" has saves waiting already, so nothing was changed. Look in:\n" + outTo;
+            // (the save that goes out keeps the seed it was last played on, kept at its Play; one never played from here, the
+            //  seed there is now. Both before any save moves: stopped after them, the save there is asked about at Play)
+            if (saveFolder == Rando) {
+                if (!SeedKept(dir, current)) {
+                    if (HasFiles(game) && SeedUnfinished(dir)) return NotFinished(current);
+                    SeedKeep(dir, current);
+                }
+                seeds = true;
+                SeedIn(dir, names[at]);
+            }
             if (HasFiles(game)) {
-                if (Directory.Exists(outTo)) return "\"" + current + "\" has saves waiting already, so nothing was changed. Look in:\n" + outTo;
                 Directory.Move(game, outTo);
                 moved = true;
             } else if (Directory.Exists(game)) Directory.Delete(game, true);
@@ -661,12 +718,13 @@ public static class SaveSlots {
                     if (File.Exists(from + ".collected.txt")) File.Move(from + ".collected.txt", record);
                 } catch { }
             }
-            // (the save that goes out keeps the seed it was last played on, kept at its Play; one never played from here, the
-            //  seed there is now)
-            if (saveFolder == Rando) { try { if (!SeedKept(dir, current)) SeedKeep(dir, current); SeedIn(dir, names[at]); } catch { } }
+            seeds = false;   // (the saves have moved: the seed stays with the one there is)
             Write(dir, saveFolder, names[at], names);
             return null;
-        } catch (Exception ex) { return ex.Message; }
+        } catch (Exception ex) {
+            try { if (seeds) SeedIn(dir, current); } catch { }   // (the save there still has its own; if not, Play asks)
+            return ex.Message;
+        }
     }
 }
 
@@ -6337,7 +6395,16 @@ class LauncherForm : Form {
             using (var ask = new SeedDiffForm(played, SaveSlots.SeedChanges(dir, played))) { ask.ShowDialog(this); answer = ask.Answer; }
             if (answer < 0) return;   // (Cancel, or the window closed)
             if (StopForUpdate()) return;   // (it can stay open long)
-            if (answer == 0) { try { SaveSlots.SeedIn(dir, played); } catch { } LoadAll(); Invalidate(); }
+            if (answer == 0) {
+                string failed = null;
+                try { SaveSlots.SeedIn(dir, played); } catch (Exception ex) { failed = ex.Message; }
+                LoadAll(); Invalidate();
+                if (failed != null) {
+                    MessageBox.Show(this, "The seed of \"" + played + "\" could not be put back, so the game was not started:\n" + failed, Fork.Name,
+                                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+            }
             own = answer == 0;
         }
         string problem = RunRandomizer();
@@ -6356,22 +6423,30 @@ class LauncherForm : Form {
         }
         const string own_back = "The save's own seed and settings were put back, as they were when you last played it. Any randomizer setting " +
                                 "changed since is undone.";
+        // (an unfinished seed is never kept or played, also when the tool says all is well: the next Play would make it again, with
+        //  its items elsewhere, under the save. One put back is what the save was played on)
+        if (rando && !back && SaveSlots.SeedUnfinished(dir)) {
+            MessageBox.Show(this, "The randomizer seed could not be made, and the one there is not finished, so the game was not started: " +
+                            "your items would be moved when it is made again. Choose Play to try again.\n\n" + problem, Fork.Name,
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
         // (a seed the tool failed on is never kept as the save's)
         if (problem != null) {
-            // (an unfinished seed is never played: the next Play would make it again, with its items elsewhere, under the save)
-            if (!back && SaveSlots.SeedUnfinished(dir)) {
-                MessageBox.Show(this, "The randomizer seed could not be made, and the one there is not finished, so the game was not started: " +
-                                "your items would be moved when it is made again. Choose Play to try again.\n\n" + problem, Fork.Name,
-                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
             if (!Anyway("The randomizer seed could not be made", problem + (back ? "\n\n" + own_back : ""))) return;
         }
         else if (back) {
             if (MessageBox.Show(this, "Making the seed of \"" + played + "\" again would have moved its items, so it was not kept. " + own_back +
                                 "\n\nStart the game?", Fork.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         }
-        else if (rando) SaveSlots.SeedKeep(dir, played);   // (the seed this save is played on, from now: SaveSlots)
+        else if (rando) {
+            try { SaveSlots.SeedKeep(dir, played); }   // (the seed this save is played on, from now: SaveSlots)
+            catch (Exception ex) {
+                MessageBox.Show(this, "The seed of \"" + played + "\" could not be kept with it, so the game was not started:\n" + ex.Message, Fork.Name,
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+        }
         if (!RunCosmetics()) return;
         if (StopForUpdate()) return;   // (and once more)
         try { Directory.CreateDirectory(Path.GetDirectoryName(PlayedFile)); File.WriteAllText(PlayedFile, PlayStamp()); } catch { }   // (what Continue compares with: PlayStamp)
