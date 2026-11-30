@@ -67,24 +67,30 @@ def check_seed():
             "00000000000000a3": FFW, water: ("WaterTemple",)}
     if got != want:
         fail("the checks that wait, with the Nocturne its lesson's: %r, not %r" % (got, want))
-    # (the Hookshot only at the Nocturne's lesson: the River's chest, whose only way asks for it, waits as that lesson does)
-    got = dict(S.check_after(lines[:7] + [line("Zora's River", "Chest", "ZoraRiver", "HS,BW", "00000000000000a6")]))
-    if got.get("00000000000000a6") != FFW:
-        fail("a check whose every way needs an item that only a waiting check gives does not wait: %r" % got)
-    got = dict(S.check_after(lines[:7] + [line("Zora's River", "Chest", "ZoraRiver", "HS/BM", "00000000000000a6")]))
-    if "00000000000000a6" in got:
-        fail("a check with a way that needs no waiting check's item waits")
-    # (the Nocturne shuffled: the Shadow Temple waits only when the check that gives it does)
+    # (bug 180: only what the game itself holds back. A check whose rule asks for an item that only such a check gives doesn't
+    #  wait: the rule asks for the item, the words said where the seed put it, and the check stayed out of logic with it in hand)
+    for rule in ("HS,BW", "HS", "HS/BM"):
+        more = dict(S.check_after(lines[:7] + [line("Zora's River", "Chest", "ZoraRiver", rule, "00000000000000a6")]))
+        if more != want:
+            fail("a check waits for where an item is (%s): %r" % (rule, more))
+    # (the Nocturne shuffled, wherever it is: the Shadow Temple's rules ask for it, and only what the game holds back waits)
     nc = S.NOCTURNE
     shuffled = [line("Kakariko Village", noct, "KakarikoVillage", "KS", "00000000000000a1", nc),
                 line("Shadow Temple", "Chest", "ShadowTemple", "NC,LT", "00000000000000a3"),
                 line("Shadow Temple", "Chest #2", "ShadowTemple", "NC/HS", "00000000000000a7")]
     got = dict(S.check_after(shuffled))
-    if got != {"00000000000000a1": FFW, "00000000000000a3": FFW}:
-        fail("with the Nocturne at its own lesson, the Shadow Temple's checks that need it do not wait as the lesson: %r" % got)
+    if got != {"00000000000000a1": FFW}:
+        fail("with the Nocturne at its own lesson, more than the lesson waits: %r" % got)
     shuffled[0] = line("Kokiri Forest", "Chest", "KokiriForest", "-", "00000000000000a1", nc)
     if S.check_after(shuffled):
         fail("with the Nocturne in a chest that waits for nothing, a check waits: %r" % S.check_after(shuffled))
+    # (whatever the seed's items are, the list is the same: it can say nothing of where they are)
+    for item in list(S.CHECK_CODES)[:12]:
+        placed = [x if x.startswith("#") or x.count("|") < 7 or nc in x else x.rsplit("|", 1)[0] + "|" + item for x in lines]
+        if item != nc and dict(S.check_after(placed)) != want:
+            fail("the list changes with the seed's items (%s)" % item)
+    if S.FIXES_VERSION < 111:
+        fail("seeds already made keep their old list: their files aren't written again")
     src = open(S.__file__, encoding="utf-8").read()
     main_src = src[src.index("\ndef main():"):]
     if "after = check_after(f.read().splitlines())" not in main_src or "os.path.join(mod, CHECK_AFTER)" not in main_src:
