@@ -286,8 +286,16 @@ bool batch_on() {
         const char* e = getenv("RX_VK_BATCH");
         // (k10) not on GCN (no stage pinned to 32 lanes, 64-lane waves): an RX 580 ran Kokiri Forest at 24 fps without and 20 with
         const bool gcn = dev.sg32_stages == 0 && dev.subgroup_size > 32;
-        const bool v = e ? atoi(e) != 0 : radv && !gcn;
-        logf("vk: batched submits %s (RX_VK_BATCH%s)", v ? "on" : "off", !e && radv ? gcn ? ", off on GCN" : ", on with RADV" : "");
+        // (Willow Woods, the idea from Triforce's batch_way and Longshot 3b39280c, ac74c482) nor on a discrete RDNA 4 card: the
+        // gaps between the batches let its clock drop. RX 9070 XT, RADV (Mesa 26.3.1), the Market, 1440p: 54-61 fps with them
+        // (at 1.5-1.7 GHz), 79 without (at 2.4-2.5). Known by the PCI ID (Navi 48, Navi 44) or the chip RADV names (GFX12xx),
+        // never by a card's name alone; an integrated GPU batches as before
+        const VkPhysicalDeviceProperties& p = p2.properties;
+        const bool rdna4 = radv && p.vendorID == 0x1002 && p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU &&
+                           (p.deviceID == 0x7550 || p.deviceID == 0x7551 || p.deviceID == 0x7590 || strstr(p.deviceName, "RADV GFX12"));
+        const bool v = e ? atoi(e) != 0 : radv && !gcn && !rdna4;
+        logf("vk: batched submits %s (RX_VK_BATCH%s)", v ? "on" : "off",
+             e || !radv ? "" : gcn ? ", off on GCN" : rdna4 ? ", off with RADV on a discrete RDNA 4 card" : ", on with RADV");
         return v;
     }();
     return on && batch_tl != VK_NULL_HANDLE;
