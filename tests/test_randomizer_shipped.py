@@ -129,9 +129,11 @@ class InTheGameFolder(unittest.TestCase):
         (self.out / "rando/rando_seed.py").write_text("old")
         (self.out / "rando/my_check_rules.txt").write_text("mine")
         (self.out / "rando/collected.txt").write_text("run")
+        self.assertFalse((self.out / make_game.UPDATE_MARK).exists(), "no game was there yet")
+        (self.out / "image.bin").write_text("a game")
         self.run_finish(update=str(self.out))
-        # (the mark of an update under way, on Linux: main() takes it away at its end, tests/test_update_mark.py)
-        self.assertEqual(make_game.LINUX, (self.out / make_game.UPDATE_MARK).is_file())
+        # (the mark of an update under way: main() takes it away at its end, tests/test_update_mark.py)
+        self.assertTrue((self.out / make_game.UPDATE_MARK).is_file())
         self.assertEqual(dict(self.source(), **{"my_check_rules.txt": b"mine", "collected.txt": b"run"}), self.files())
 
     def test_a_full_disk_part_way_leaves_the_old_one_whole(self):

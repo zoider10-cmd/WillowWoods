@@ -46,6 +46,7 @@ class FinishOutputTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
         self.addCleanup(self.clear_fixture_readonly_modes)
+        self.marked = True
         self.work, self.out = self.root / "work", self.root / "game"
         self.built = self.work / "sa" / "build"
         self.built.mkdir(parents=True)
@@ -82,8 +83,9 @@ class FinishOutputTests(unittest.TestCase):
         self.assertEqual((self.out / "image.bin").read_bytes(), b"existing synthetic image")
 
     def assert_no_staging_files(self):
+        # (over a game that was there, the mark of a build under way: main() takes it away at its end, tests/test_update_mark.py)
         self.assertEqual(sorted(path.name for path in self.out.iterdir() if path.name != make_game.INSTALLED_NOTE),
-                         ["hookshot.exe", "image.bin"])
+                         ([make_game.UPDATE_MARK] if self.marked else []) + ["hookshot.exe", "image.bin"])
 
     def stopped_output(self):
         output = io.StringIO()
@@ -123,6 +125,7 @@ class FinishOutputTests(unittest.TestCase):
     def test_first_install_without_existing_files(self):
         self.destination.unlink()
         (self.out / "image.bin").unlink()
+        self.marked = False
         self.finish()
         self.assertEqual(self.destination.read_bytes(), self.source.read_bytes())
         self.assertEqual((self.out / "image.bin").read_bytes(), self.image.read_bytes())

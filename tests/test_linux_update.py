@@ -50,11 +50,14 @@ class FolderTests(unittest.TestCase):
             for name in make_game.BESIDE:   # (a folder from a builder before the launcher: the game and its libraries in it)
                 (out / name).write_bytes(b"old " + name.encode())
             with mock.patch.dict(os.environ, {"HOOKSHOT_TOOLS": str(ROOT)}):
-                exec(finish, make_game.__dict__, {"built": str(built), "out": str(out), "work": str(work),
-                                                   "a": SimpleNamespace(fsr=False, no_fsr=False, update=None, fetch_fsr_runtime=False)})
+                # (one namespace: a comprehension there reads main()'s own names, as tests/test_finish_output.py says)
+                exec(finish, dict(make_game.__dict__, built=str(built), out=str(out), work=str(work),
+                                  a=SimpleNamespace(fsr=False, no_fsr=False, update=None, fetch_fsr_runtime=False)))
             self.assertEqual((out / "hookshot").read_bytes(), (ROOT / "builder" / "linux" / "hookshot-folder").read_bytes())
             self.assertTrue((out / "hookshot").stat().st_mode & stat.S_IXUSR)
-            self.assertEqual(sorted(p.name for p in out.iterdir()), ["bin", "image.bin", "hookshot"])
+            # (Willow Woods' randomizer goes with the game; the mark goes at main()'s end: tests/test_update_mark.py)
+            self.assertEqual(sorted(p.name for p in out.iterdir()), sorted(
+                [make_game.INSTALLED_NOTE, make_game.UPDATE_MARK, "bin", "hookshot", "image.bin", "rando"]))
             self.assertEqual(sorted(p.name for p in (out / "bin").iterdir()), sorted(make_game.BESIDE))
             self.assertEqual((out / "bin" / "hookshot").read_bytes(), b"new hookshot")
 

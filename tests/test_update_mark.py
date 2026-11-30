@@ -156,6 +156,11 @@ class UpdateMark(unittest.TestCase):
         self.assertGreater(len(seen), 3)
         self.assertTrue(all(seen), seen)
 
+        for n in self.files:   # (other files than the new ones again: nothing to change makes no mark)
+            for path in self.out.rglob(n):
+                path.write_bytes(b"old " + n.encode())
+        (self.out / make_game.INSTALLED_NOTE).unlink()
+
         def stop(*a):
             raise Stopped
         with self.assertRaises(Stopped):
@@ -254,7 +259,7 @@ class HardCases(UpdateMark):
                 order = []
 
                 def note(src, dst, *rest, order=order, **more):
-                    if str(src).endswith(".new") and Path(dst).name != make_game.INSTALLED_NOTE:
+                    if str(src).endswith(".new") and Path(dst).name in ("hookshot", "hookshot_vk.so", "image.bin"):
                         order.append(str(Path(dst).relative_to(self.out)))
                     return replace(src, dst, *rest, **more)
                 with mock.patch.object(make_game.os, "replace", note):
@@ -441,6 +446,27 @@ class HardCases(UpdateMark):
         self.update()
         self.assertEqual([b"new"] * 3, self.contents())
 
+    def test_every_program_is_on_the_drive_before_any_other_file_is_swapped(self):
+        for n in self.files:   # (from before bin/: the one at the top is replaced, and a new one comes in bin/)
+            (self.out / "bin" / n).replace(self.out / n)
+        real_sync, real_replace, log = os.fsync, os.replace, []
+
+        def fsync(fd):
+            log.append(("sync", os.readlink("/proc/self/fd/%d" % fd)))
+            return real_sync(fd)
+
+        def replace(src, dst, *a, **k):
+            real_replace(src, dst, *a, **k)
+            log.append(("replace", str(dst)))
+        with mock.patch.object(make_game.os, "fsync", fsync), mock.patch.object(make_game.os, "replace", replace):
+            self.update()
+        programs = [str(self.out / "hookshot"), str(self.out / "bin" / "hookshot")]
+        swaps = [i for i, (what, path) in enumerate(log) if what == "replace"]
+        self.assertEqual(programs, [log[i][1] for i in swaps[:2]])
+        for i, program in enumerate(programs):
+            after = {path for what, path in log[swaps[i]:swaps[i + 1]] if what == "sync"}
+            self.assertTrue({program, os.path.dirname(program)} <= after, (program, after))
+
     def test_a_game_in_the_other_layout_is_seen_too(self):
         asked = []
         with mock.patch.object(make_game, "running_games", lambda folders: asked.append(set(folders)) or []):
@@ -518,6 +544,19 @@ class Windows(UpdateMark):
         self.assertEqual(([b"old"] * 3, False), (self.contents(), os.path.lexists(self.mark)))
         self.assertEqual(0o444, stat.S_IMODE((self.out / "image.bin").stat().st_mode), "and it is never unlocked")
 
+    def test_an_open_game_in_either_layout_stops_it_before_the_first_swap(self):
+        for at in (1, 2):   # (found by the look before the copies, or by the one after the mark)
+            with self.subTest(look=at):
+                asked = []
+
+                def look(folders, at=at, asked=asked):
+                    asked.append(set(folders))
+                    return [4242] if len(asked) == at else []
+                with mock.patch.object(make_game, "end_stale_games", look), self.assertRaises(SystemExit):
+                    self.update()
+                self.assertEqual([{str(self.out), str(self.out / "bin")}] * at, asked)
+                self.assertEqual(([b"old"] * 3, False), (self.contents(), os.path.lexists(self.mark)))
+
     def test_folders_are_never_opened_to_sync_and_files_can_be_written(self):
         real, opened = os.open, []
 
@@ -572,6 +611,69 @@ class Windows(UpdateMark):
                 self.assertFalse(list(self.out.rglob("*.new")))
                 self.assertFalse(os.path.lexists(self.mark))
         self.assertTrue(self.locked)
+
+
+class BesideTheFinish(unittest.TestCase):
+    def test_the_pipeline_list_is_the_old_one_or_a_whole_new_one(self):
+        with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:
+            tools, out = Path(tmp) / "tools", Path(tmp) / "game"
+            (out / "cache").mkdir(parents=True)
+            tools.mkdir()
+            (tools / "hookshot_pipelines_seed.bin").write_bytes(b"newstamp" + b"list" * 50)
+            mine = out / "cache" / "hookshot_pipelines.bin"
+            mine.write_bytes(b"oldstamp" + b"mine")
+
+            def cut_short(src, dst, *a, **k):
+                Path(dst).write_bytes(b"newstamp" + b"li")
+                raise OSError(errno.ENOSPC, "full")
+            with mock.patch.object(make_game, "ROOT", str(tools)):
+                with mock.patch.object(make_game.shutil, "copyfile", cut_short), self.assertRaises(OSError):
+                    make_game.seed_pipelines(str(out))
+                self.assertEqual(b"oldstamp" + b"mine", mine.read_bytes())
+                make_game.seed_pipelines(str(out))
+            self.assertEqual((tools / "hookshot_pipelines_seed.bin").read_bytes(), mine.read_bytes())
+
+    def test_the_folder_is_held_and_its_game_looked_for_before_the_build_changes_it(self):
+        # (main() as it is written: what is before the finish isn't run here)
+        main = next(n for n in ast.parse(SOURCE.read_text(encoding="utf-8")).body
+                    if isinstance(n, ast.FunctionDef) and n.name == "main")
+
+        def lines(name, argument=None):
+            return [n.lineno for n in ast.walk(main) if isinstance(n, ast.Call) and
+                    getattr(n.func, "id", getattr(n.func, "attr", None)) == name and
+                    (argument is None or any(isinstance(x, ast.Name) and x.id == argument for a in n.args for x in ast.walk(a)))]
+        marks = lines("open", "FSR_MARK") + lines("open", "FAST_MARK")
+        removed = lines("rmtree", "romfs") + lines("rmtree", "kept") + lines("rmtree", "game")
+        self.assertTrue(marks and removed)
+        self.assertLess(min(lines("hold_game")), min(marks + removed))
+        replaced = min(lines("rmtree", "romfs"))
+        self.assertTrue([n for n in lines("close_to_games") if replaced - 4 <= n < replaced], "just before romfs is replaced")
+
+
+class RealLock(unittest.TestCase):
+    """lock_file() itself, on the system this runs on, and hold_game() with it: another process is refused until this lets go"""
+
+    def test_another_process_is_refused_until_it_is_let_go(self):
+        with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp, mock.patch.dict(os.environ, {"TMP": tmp, "TEMP": tmp, "TMPDIR": tmp}):
+            out = os.path.join(tmp, "a game")
+            os.mkdir(out)
+            other = "import sys; sys.path.insert(0, sys.argv[1]); import make_game as m; m.LINUX = sys.argv[3] == 'True'; m.hold_game(sys.argv[2])"
+            for linux in (False, True) if sys.platform.startswith("linux") else (False,):
+                def tries(linux=linux):
+                    return subprocess.run([sys.executable, "-I", "-B", "-c", other, str(ROOT / "nx2"), out, str(linux)],
+                                          capture_output=True, text=True, timeout=60)
+                with self.subTest(linux=linux), mock.patch.object(make_game, "LINUX", linux), mock.patch.object(tempfile, "tempdir", None):
+                    make_game.hold_game(out)
+                    self.addCleanup(make_game.release_game)
+                    refused = tries()
+                    self.assertEqual(1, refused.returncode, refused.stderr)
+                    self.assertIn("Another build", refused.stdout)
+                    make_game.hold_game(out)   # (its own again: kept, not lost)
+                    self.assertEqual(1, tries().returncode)
+                    make_game.release_game()
+                    free = tries()
+                    self.assertEqual(0, free.returncode, free.stdout + free.stderr)
+                    self.assertEqual([], os.listdir(out), "nothing is left in the game's folder")
 
 
 class ProgramFirst(UpdateMark):

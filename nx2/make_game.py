@@ -1553,7 +1553,8 @@ def seed_pipelines(out):
                 return
     except OSError:
         pass
-    shutil.copyfile(seed, dst)
+    shutil.copyfile(seed, dst + ".part")   # (whole or not at all: only its first bytes are looked at above)
+    os.replace(dst + ".part", dst)
     print("the shipped pipeline list: %d KB, built before the first title" % (os.path.getsize(seed) >> 10), flush=True)
 
 
@@ -2715,7 +2716,16 @@ UPDATE_MARK_TEXT = '{"willow_woods_update": 1}\n'
 FINISH_FILES = ("language.txt", "hookshot_version.txt", "hookshot_shaders.bin", "hookshot_pipeline_states_shipped.bin",
                 "hookshot.png", INSTALLED_NOTE, os.path.join("cache", "hookshot_pipelines.bin"))
 FINISH_FOLDERS = ("texts", "prompts", "wheel", "maps", "ngx", os.path.join("mods", "00-dump-repair"))
-_GAME_HELD = []   # (hold_game's open files)
+_GAME_HELD = {}   # (hold_game's and close_to_games' open files, by their paths)
+
+
+def write_whole(path, text):
+    """text at path, whole or not at all: written beside it, on the drive, then swapped in"""
+    with open(path + ".new", "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    patient(lambda: os.replace(path + ".new", path), 40)
 
 
 def patient(do, tries):
@@ -2735,6 +2745,7 @@ def sync_path(path):
     handle that can write for a file: one that is read-only or stays held is left to Windows, and said"""
     if not LINUX and os.path.isdir(path):
         return
+    os.stat(path)   # (one that is gone is an error of its own, never a read-only file)
     try:
         if not LINUX and not os.access(path, os.W_OK):
             raise PermissionError(errno.EACCES, "read-only")
@@ -2754,10 +2765,15 @@ def sync_path(path):
 
 
 def lock_file(f):
-    """(Windows) f locked for this process until it is closed; OSError when another has it"""
-    import msvcrt
-    f.seek(0)
-    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    """f locked for this process until it is closed; OSError when another has it. By the system this runs on, not LINUX: a
+    Windows game can be built on Linux (CROSS)"""
+    if os.name == "nt":
+        import msvcrt
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def running_games(folders):
@@ -2773,57 +2789,78 @@ def running_games(folders):
 
 def release_game():
     while _GAME_HELD:
-        held = _GAME_HELD.pop()
+        held = _GAME_HELD.popitem()[1]
         os.close(held) if isinstance(held, int) else held.close()
 
 
-def hold_game(out, game_dir):
-    """out for this build alone until release_game(), or this process ends: two builds into one folder, each with a work folder
-    of its own, took each other's .new files and mark. On Linux, not while its game or menu is open either (Windows' finish
-    looks for a game itself, end_stale_games): a game that is open reads new files with the old program, also after Restart
-    now. Play holds user/willow_play.lock (willow_play.py)"""
-    release_game()
-    closed = " Nothing in the game was changed. The compiled files are kept, so the next try is quicker."
-    if not LINUX:   # (a folder can't be locked: a file for it, beside Windows' other temporary ones, never in the game's)
-        name = hashlib.sha256(os.path.normcase(os.path.realpath(out)).encode("utf-8", "surrogatepass")).hexdigest()[:32]
-        path = os.path.join(tempfile.gettempdir(), "hookshot-build-%s.lock" % name)
-        try:
-            f = open(path, "a+b")
-        except OSError as e:
-            fail("%s could not be opened: %s.%s" % (path, e.strerror or e, closed))
-        try:
-            lock_file(f)
-        except OSError:
-            f.close()
-            fail("Another build is changing the game in %s. Wait for it to end, then retry.%s" % (out, closed))
-        _GAME_HELD.append(f)
-        return
+UNCHANGED = " No installed files were replaced. The compiled files are kept, so the next try is quicker."
+
+
+def hold_path(path, flags, why):
+    """(Linux) path open and locked until release_game(); fail(why) when another has it"""
     import fcntl
-    play = os.path.join(out, "user", "willow_play.lock")
-    for path, flags, why in ((out, os.O_RDONLY, "Another build is changing the game in %s. Wait for it to end, then retry." % out),
-                             (play, os.O_RDWR | os.O_CREAT, "The game in %s or its menu is open. Close it, then retry." % out)):
-        if path == play and not os.path.isdir(os.path.dirname(play)):
-            continue   # (never played)
-        try:
-            fd = os.open(path, flags | os.O_CLOEXEC, 0o644)
-        except OSError as e:
-            fail("%s could not be opened: %s.%s" % (path, e.strerror or e, closed))
-        _GAME_HELD.append(fd)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            release_game()
-            fail(why + closed)
-        except OSError as e:
-            if e.errno not in (errno.EINVAL, errno.ENOTSUP, errno.ENOLCK):
-                release_game()
-                fail("%s could not be locked: %s.%s" % (path, e.strerror or e, closed))
-            print("%s can't be locked on this drive: don't open the game or start another build until this one ends" % path,
-                  flush=True)
-    running = running_games([out, game_dir])
+    if path in _GAME_HELD:
+        return
+    try:
+        fd = os.open(path, flags | os.O_CLOEXEC, 0o644)
+    except OSError as e:
+        fail("%s could not be opened: %s.%s" % (path, e.strerror or e, UNCHANGED))
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        fail(why + UNCHANGED)
+    except OSError as e:
+        if e.errno not in (errno.EINVAL, errno.ENOTSUP, errno.ENOLCK):
+            os.close(fd)
+            fail("%s could not be locked: %s.%s" % (path, e.strerror or e, UNCHANGED))
+        print("%s can't be locked on this drive: don't open the game or start another build until this one ends" % path, flush=True)
+    _GAME_HELD[path] = fd
+
+
+def hold_game(out):
+    """out for this build alone until release_game(), or this process ends: two builds into one folder, each with a work folder
+    of its own, took each other's files and mark. Held from before the first change in it. (Windows: builders that don't have
+    the same temporary folder, as with another account, don't see each other)"""
+    out = os.path.abspath(out)
+    why = "Another build is changing the game in %s. Wait for it to end, then retry." % out
+    if LINUX:
+        hold_path(out, os.O_RDONLY, why)
+        return
+    # (a folder can't be locked: a file for it, beside Windows' other temporary ones, never in the game's)
+    name = hashlib.sha256(os.path.normcase(os.path.realpath(out)).encode("utf-8", "surrogatepass")).hexdigest()[:32]
+    path = os.path.join(tempfile.gettempdir(), "hookshot-build-%s.lock" % name)
+    if path in _GAME_HELD:
+        return
+    try:
+        f = open(path, "a+b")
+    except OSError as e:
+        fail("%s could not be opened: %s.%s" % (path, e.strerror or e, UNCHANGED))
+    try:
+        lock_file(f)
+    except OSError:
+        f.close()
+        fail(why + UNCHANGED)
+    _GAME_HELD[path] = f
+
+
+def close_to_games(out):
+    """No game of this folder is open, in either layout, nor (Linux) its menu, and Play can't start one until release_game(): a
+    game that is open reads new files with the old program, also after Restart now. Looked at before the copies and again
+    after the mark: one could be opened meanwhile. Play holds user/willow_play.lock (willow_play.py), which is there from
+    its first use. (A running exe can't be replaced in Windows, and it is the first file swapped)"""
+    out = os.path.abspath(out)
+    places = [out, os.path.join(out, "bin")]
+    if not LINUX:   # (one with no window is a leftover, ended; else named)
+        running = end_stale_games(places)
+    else:
+        if os.path.isdir(os.path.join(out, "user")):
+            hold_path(os.path.join(out, "user", "willow_play.lock"), os.O_RDWR | os.O_CREAT,
+                      "The game in %s or its menu is open. Close it, then retry." % out)
+        running = running_games(places)
     if running:
-        release_game()
-        fail("The game in %s is open (process %s). Close it, then retry.%s" % (out, ", ".join(map(str, running)), closed))
+        fail("Hookshot is still running from this folder (%s). Close it, then retry.%s"
+             % (", ".join("process %d" % pid for pid in running), UNCHANGED))
 
 
 def drop_mark(out):
@@ -3043,6 +3080,7 @@ def main(a=None):
     a.language = build_language(a, out)   # (now: the folder's own language.txt is still the one the player left)
     warn_slow_disk(out, work)   # (a warning, not a stop: a hard drive still builds, only much slower)
     check_writable(out)
+    hold_game(out)
     # (AMD FSR 4: the build's switch for nx2/build.py, set or cleared here, before the checks: the Vulkan back end is compiled
     # with it, and its headers are checked. One set in the shell is not taken for this build's: --fsr, or the folder's mark, decides)
     fsr = fsr_wanted(a, out)
@@ -3140,6 +3178,7 @@ def main(a=None):
                 except OSError as e:
                     print("Could not remove the incomplete extraction at %s (%s)." % (game, e), flush=True)
                 raise
+            close_to_games(out)   # (an open game reads these)
             if os.path.exists(romfs):
                 shutil.rmtree(romfs)
             shutil.move(os.path.join(game, "romfs"), romfs)
@@ -3368,22 +3407,32 @@ def main(a=None):
         src = os.path.join(built, n)
         if os.path.exists(src):
             staged.append((src, os.path.join(game_dir, n)))
+        elif n in BESIDE[:2]:   # (left out, the old one would stay, with the new image.bin)
+            fail("The new %s is missing from %s, where it was just built. An antivirus program may have removed it: look at what it "
+                 "blocked, then retry.%s" % (n, built, UNCHANGED))
     staged.append((os.path.join(work, "sa", "image", "image.bin"), os.path.join(out, "image.bin")))
     if launcher:
-        # (the first file swapped is always the program there was, which looks for UPDATE_MARK from then on (host/update_mark.h).
-        # In a folder from before bin\, that is the one at its top, which the launcher replaces: first then, else last)
-        first = not os.path.isfile(os.path.join(game_dir, BESIDE[0]))
-        staged.insert(0 if first else len(staged), (launcher, os.path.join(out, BESIDE[0])))
+        staged.append((launcher, os.path.join(out, BESIDE[0])))
     staged += staged_randomizer(out)
     # (a file the last finish put in the folder, still as it was and with the same bytes as the new one, is not copied again:
     # an update with nothing changed links the same 460 MB exe again, and its copy and swap were 4-8 s of the finish on the
     # lab, more where an antivirus reads each new exe. A file that differs is staged and swapped as before)
-    hold_game(out, game_dir)
-    # (a rebuild from the game files too, when an update before it was cut short: it makes that folder whole again)
-    guarded = bool(a.update) or os.path.lexists(os.path.join(out, UPDATE_MARK))
+    hold_game(out)
+    close_to_games(out)
     installed = read_installed(out)
     placed = [dst for _, dst in staged]
     staged = [(src, dst) for src, dst in staged if not installed_already(src, dst, out, installed)]
+    # (every program there may be, in both layouts: an older one never looks for UPDATE_MARK (host/update_mark.h), so each is
+    # replaced, or removed where this build has none, before any file it reads)
+    programs = [os.path.join(d, BESIDE[0]) for d in (out, os.path.join(out, "bin"))]
+    old_programs = [p for p in programs if p not in placed and os.path.isfile(p)]
+    # (an update and a rebuild over a game alike. Not a first build, nor one that changes none of the game's files, but one that
+    # goes on from an update cut short does: it takes that mark away at its end)
+    guarded = os.path.lexists(os.path.join(out, UPDATE_MARK)) or \
+        bool(staged or old_programs) and any(os.path.isfile(p) for p in programs + [os.path.join(out, "image.bin")])
+    for dst in [dst for _, dst in staged] + old_programs:   # (Windows doesn't replace one: found now, not after the program)
+        if not LINUX and os.path.isfile(dst) and not os.access(dst, os.W_OK):
+            fail("%s is read-only. Open its Properties, clear Read-only, then retry.%s" % (dst, UNCHANGED))
     for src, dst in staged:
         try:
             if os.path.exists(dst + ".new"):
@@ -3394,20 +3443,30 @@ def main(a=None):
                  "close any program using that file, then retry. No installed files were replaced; the compiled source is still available."
                  % (dst + ".new", src))
     PHASES.part("copying the new files in")
-    if not LINUX:   # (a copy of this game still running holds its exe: one with no window is a leftover, ended; else named)
-        shown = end_stale_games([game_dir, out])
-        if shown:
-            fail("Hookshot is still running from this folder (%s). Close it, then retry. No installed files were replaced."
-                 % ", ".join("process %d" % pid for pid in shown))
-    marked = mark_update(out, staged) if guarded else False   # (this build's own mark, and nothing swapped yet)
-    first = guarded   # (the first one swapped is the program, which looks for the mark: on the drive before the next)
-    for src, dst in staged:
+    marked = mark_update(out, staged) if guarded else False   # (this build's own mark, and nothing changed yet)
+    try:
+        close_to_games(out)
+    except SystemExit:
+        if marked:
+            drop_mark(out)
+        raise
+    changes = sorted(((src, dst) for src, dst in staged if dst in programs), key=lambda change: not os.path.isfile(change[1]))
+    changes += [(None, p) for p in old_programs]   # (the ones there are first: where there is no bin\ yet, the one at the top)
+    last_program = len(changes)
+    changes += [(src, dst) for src, dst in staged if dst not in programs]
+    for done, (src, dst) in enumerate(changes, 1):
+        # (tried again for up to 10 s while another program, such as an antivirus, holds it: from the first one on, the game
+        # stays shut until all are in. The first is tried for 1 s: a game that is open holds it until it ends)
+        tries = 4 if done == 1 else 40
         try:
-            os.replace(dst + ".new", dst)   # (linux: a running copy keeps its own file; windows: a running exe cannot be replaced)
+            if src:
+                patient(lambda: os.replace(dst + ".new", dst), tries)   # (linux: a running copy keeps its own file)
+            else:
+                patient(lambda: os.remove(dst), tries)
             marked = False
-            if first:
-                first = False
-                sync_path(dst)
+            if guarded and done <= last_program:   # (on the drive before any other file)
+                if src:
+                    sync_path(dst)
                 sync_path(os.path.dirname(dst))
         except OSError as e:
             if marked:
@@ -3415,7 +3474,7 @@ def main(a=None):
             if not isinstance(e, PermissionError):
                 raise
             fail("Could not replace %s. Close any running copy of Hookshot and check that the file and folder are writable, then retry. "
-                 "Staged replacements remain beside the installed files; the compiled source remains at %s." % (dst, src))
+                 "Staged replacements remain beside the installed files; the compiled source remains at %s." % (dst, src or built))
     if staged:
         note_installed(out, installed, staged)
     if not LINUX:   # (the WebGPU renderer's library, which builds from before the Vulkan back end was the only renderer left)
@@ -3506,9 +3565,8 @@ def main(a=None):
     if run(PY + [os.path.join(HERE, "map_assets.py"), "--romfs", romfs, "--out", os.path.join(out, "maps")], check=False, output=sys.stderr):
         print("the Tracker's map pictures were not made: its maps show the checks without a picture", flush=True)
     language = os.path.join(out, "language.txt")   # (the same text as host/nn_applet.c writes)
-    with open(language, "w", encoding="utf-8", newline="\n") as f:
-        f.write("# The game's language. Change the line below to one of the codes listed here, save, and start the game again.\n\n%s\n\n" % a.language)
-        f.writelines("# %-8s %s\n" % l for l in LANGUAGES)
+    write_whole(language, "# The game's language. Change the line below to one of the codes listed here, save, and start the game again.\n\n%s\n\n"
+                % a.language + "".join("# %-8s %s\n" % l for l in LANGUAGES))
     # (which release these tools are, and where the builder that made the folder is: the launcher and the builders read it)
     tag = ""
     for version_name in ("version.txt", "VERSION"):   # (VERSION: the AppImage, which has no version.txt)
