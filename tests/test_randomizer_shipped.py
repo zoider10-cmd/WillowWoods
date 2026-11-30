@@ -97,8 +97,9 @@ class InTheGameFolder(unittest.TestCase):
         end = source.index("    if staged:\n        note_installed(out, installed, staged)\n", start)
         self.finish = textwrap.dedent(source[start:end]) + "if staged:\n    note_installed(out, installed, staged)\n"
 
-    def run_finish(self):
+    def run_finish(self, update=None):
         names = dict(vars(make_game), out=str(self.out), game_dir=str(self.out), staged=[], end_stale_games=lambda dirs: [],
+                     a=types.SimpleNamespace(update=update),
                      PHASES=types.SimpleNamespace(part=lambda name: None))
         exec(compile(self.finish, "make_game.py's finish", "exec"), names)
 
@@ -128,7 +129,9 @@ class InTheGameFolder(unittest.TestCase):
         (self.out / "rando/rando_seed.py").write_text("old")
         (self.out / "rando/my_check_rules.txt").write_text("mine")
         (self.out / "rando/collected.txt").write_text("run")
-        self.run_finish()
+        self.run_finish(update=str(self.out))
+        # (the mark of an update under way, on Linux: main() takes it away at its end, tests/test_update_mark.py)
+        self.assertEqual(make_game.LINUX, (self.out / make_game.UPDATE_MARK).is_file())
         self.assertEqual(dict(self.source(), **{"my_check_rules.txt": b"mine", "collected.txt": b"run"}), self.files())
 
     def test_a_full_disk_part_way_leaves_the_old_one_whole(self):

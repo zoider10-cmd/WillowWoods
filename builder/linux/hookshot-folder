@@ -3,7 +3,8 @@
 # hookshot in the folder (nx2/make_game.py).
 #
 # It starts the builder= line in hookshot_version.txt (what made this game: the Hookshot Launcher, or the builder AppImage
-# for a build with --cli, which plays it) with --launch <this folder>. When that one is gone, it starts the game.
+# for a build with --cli, which plays it) with --launch <this folder>. When that one is gone, it starts the game, unless an
+# install or update of it did not finish (Willow Woods: willow_install.py's MARK, nx2/make_game.py's UPDATE_MARK).
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
@@ -23,6 +24,12 @@ run=$(builder_line || true)
 if [ -n "$run" ]; then
     exec "$run" --launch "$HERE"
 fi
+for mark in .willow-install .willow-update; do
+    if [ -e "$HERE/$mark" ] || [ -L "$HERE/$mark" ]; then
+        echo "Willow Woods: an install or update of this game didn't finish, so it can't be started yet. Open Willow Woods to finish it." >&2
+        exit 1
+    fi
+done
 if [ -x "$HERE/bin/hookshot" ]; then
     cd "$HERE"
     exec ./bin/hookshot

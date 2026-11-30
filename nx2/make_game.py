@@ -2702,6 +2702,58 @@ def staged_randomizer(out):
     return files
 
 
+# (Willow Woods, Linux) in a game folder from before an update's first swap until the last file it writes: the files are swapped
+# one by one, so a stop in between leaves old and new ones that still start as a game. A folder with it is not started
+# (builder/linux/hookshot-folder); the next update goes on and takes it away. Not willow_install.py's .willow-install: that
+# folder never had a whole game
+UPDATE_MARK = ".willow-update"
+UPDATE_MARK_TEXT = '{"willow_woods_update": 1}\n'
+
+
+def sync_path(path):
+    """what is written at path (a file, or a folder's names) on the drive, so that a power cut keeps the order"""
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def mark_update(out, staged):
+    """UPDATE_MARK in out, on the drive after the staged files' bytes and before any swap"""
+    mark = os.path.join(out, UPDATE_MARK)
+    try:
+        for _, dst in staged:
+            sync_path(dst + ".new")
+        if os.path.lexists(mark):   # (an update before this one was cut short)
+            if not stat.S_ISREG(os.lstat(mark).st_mode):
+                fail("%s is not this builder's own file. Move it away, then retry. No installed files were replaced." % mark)
+        else:
+            with open(mark, "x", encoding="utf-8", newline="\n") as f:
+                f.write(UPDATE_MARK_TEXT)
+                f.flush()
+                os.fsync(f.fileno())
+        sync_path(out)
+    except OSError as e:
+        fail("The update could not be started in %s: %s. No installed files were replaced." % (out, e.strerror or e))
+
+
+def unmark_update(out, placed):
+    """UPDATE_MARK away, once every file of the finish is there and on the drive"""
+    missing = [dst for dst in placed if not os.path.isfile(dst)]
+    if missing:
+        fail("The update isn't whole: %s is missing. Update this game again." % missing[0])
+    try:
+        for dst in placed:
+            sync_path(dst)
+        for folder in sorted({os.path.dirname(dst) for dst in placed} | {out}):
+            sync_path(folder)
+        os.remove(os.path.join(out, UPDATE_MARK))
+        sync_path(out)
+    except OSError as e:
+        fail("The update could not be finished in %s: %s. Update this game again." % (out, e.strerror or e))
+
+
 def file_sha1(path):
     h = hashlib.sha1(usedforsecurity=False)
     with open(path, "rb") as f:
@@ -3195,6 +3247,7 @@ def main(a=None):
     # an update with nothing changed links the same 460 MB exe again, and its copy and swap were 4-8 s of the finish on the
     # lab, more where an antivirus reads each new exe. A file that differs is staged and swapped as before)
     installed = read_installed(out)
+    placed = [dst for _, dst in staged]
     staged = [(src, dst) for src, dst in staged if not installed_already(src, dst, out, installed)]
     for src, dst in staged:
         try:
@@ -3211,6 +3264,8 @@ def main(a=None):
         if shown:
             fail("Hookshot is still running from this folder (%s). Close it, then retry. No installed files were replaced."
                  % ", ".join("process %d" % pid for pid in shown))
+    if LINUX and a.update:
+        mark_update(out, staged)
     for src, dst in staged:
         try:
             os.replace(dst + ".new", dst)   # (linux: a running copy keeps its own file; windows: a running exe cannot be replaced)
@@ -3336,6 +3391,8 @@ def main(a=None):
             reports, issue = _addresses.address("crash_reports"), _addresses.address("crash_issue")
             if reports.startswith("https://") and issue.startswith("https://"):
                 f.write("crash_reports=%s\ncrash_issue=%s\n" % (reports, issue))
+    if LINUX and a.update:
+        unmark_update(out, placed)
     PHASES.part("pipeline lists, icon and stamps")
     # (the game's code as read: written again by every build, so not left behind in the work folder. The translated code (sa\gen)
     # and the compiled objects stay: the next build skips the lift when nothing it reads changed (#428) and compiles only what
