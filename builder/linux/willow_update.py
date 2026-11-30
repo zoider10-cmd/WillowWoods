@@ -1,6 +1,6 @@
 """Is there a newer Willow Woods? For willow_menu.py. It asks GitHub for Willow Woods' own releases, the list the Windows
 launcher reads (launcher/Launcher.cs Fork.Api_Url), and never any other project's. It only looks: nothing is downloaded,
-installed or written (no release has a Linux game to install yet), and the one page it can open is the release's own,
+installed or written, and the one page it can open is the release's own,
 named here and not by the answer. The version compared is the game's: hookshot_version.txt, written by its build.
 user/hookshot_vk_version.txt is not read: it is the Windows renderer's, and an older folder's can name one of Mako's, whose
 number is above all of ours. tests/test_willow_update.py. Python's standard library only.

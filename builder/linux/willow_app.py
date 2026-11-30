@@ -5,7 +5,7 @@
     willow_app.py [--play | --launch] <game folder>     that one
     willow_app.py --install <game file> <folder> [<language>]   install it, in a terminal
 
-A folder whose install did not finish is never opened as a game. The choice is kept in $XDG_CONFIG_HOME/willow-woods/game.txt
+A folder whose install or update did not finish is never opened as a game: after an update, another can be chosen. The choice is kept in $XDG_CONFIG_HOME/willow-woods/game.txt
 (a name of our own: the project's ~/.local/share/hookshot and ~/Games/Hookshot are never used)."""
 import os
 import shutil
@@ -98,6 +98,10 @@ def obtain(wanted, pick, installer):
     if install.unfinished(folder):
         play.tell("The install in %s didn't finish. Choose \"Install Willow Woods\" and that folder to continue it." % folder)
         return None
+    problem = play.cut_short(folder)
+    if problem:
+        play.tell(problem)
+        return None
     if not built(folder):
         play.tell("There is no built game in %s." % folder)
         return None
@@ -143,6 +147,23 @@ def another(current, ask=play.choose, pick=pick_folder, installer=install.window
             return folder
 
 
+def instead(current, ask, pick, installer):
+    """another game than one whose update did not finish (just said), to open and remember; None to close. The current one
+    stays remembered until another is chosen"""
+    while True:
+        wanted = ask("Choose another game or install", "The game in this folder can't be opened until its update is "
+                     "finished:\n%s\n\nIt stays where it is, with its saves. Opening another one doesn't move or delete "
+                     "anything." % current,
+                     [("close", "Close"), ("pick", "Choose another game folder that is already built"),
+                      ("install", "Install another copy")])
+        if wanted not in ("install", "pick"):
+            return None
+        folder = obtain(wanted, pick, installer)
+        if folder:
+            remember(folder)
+            return folder
+
+
 def main(argv, which=shutil.which):
     shortcut.refresh()
     if argv and argv[0] == "--install":
@@ -162,6 +183,11 @@ def main(argv, which=shutil.which):
             play.tell("The install in %s didn't finish, so it can't be played yet. Open Willow Woods by itself, choose "
                       "\"Install Willow Woods\" and that folder to continue it." % folder)
             return 1
+        problem = play.cut_short(folder)
+        if problem:
+            play.tell(problem)
+            folder, code = instead(folder, play.choose, pick_folder, install.window), 1
+            continue
         following = []
 
         def others(current=folder, chosen_next=following):

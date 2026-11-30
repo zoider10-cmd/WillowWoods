@@ -521,8 +521,8 @@ def check_update(ask, updates):
         updates.wait(update.ASKED_WAIT)
     tag = updates.newer()
     if tag:
-        if ask("Update available", "Willow Woods %s is out. This game is %s.\n\nIts download is for Windows: there is no "
-               "Linux version to install yet, so nothing is downloaded or installed from here. Its page says what is new."
+        if ask("Update available", "Willow Woods %s is out. This game is %s.\n\nIts page says what is new, and whether it has a "
+               "Linux download. From here, nothing is downloaded or installed."
                % (tag, updates.have), [("open", "Open its page"), ("back", "Back")]) == "open" and not update.open_page(tag):
             play.tell("The page could not be opened. It is at:\n%s" % (update.PAGE + tag))
     elif not updates.done:

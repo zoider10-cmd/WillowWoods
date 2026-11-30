@@ -49,18 +49,20 @@ BAD_NAME_CHARS = frozenset('"<>|:*?\\/')   # (Windows' own: the names are shared
 
 
 # (in a folder while it isn't a whole game: nx2/make_game.py's UPDATE_MARK, willow_install.py's MARK)
-CUT_SHORT = ((".willow-update", "update"), (".willow-install", "install"))
+# (the way to finish has to stay true in later versions, which may have begun the update)
+CUT_SHORT = ((".willow-update", "update", "To finish it, run the update again with the version of Willow Woods that started it."),
+             (".willow-install", "install", "To finish it, open the Willow Woods app, choose \"Install Willow Woods\" and that "
+                                            "folder."))
 
 
 # ---- the files ----
 
 def cut_short(game):
     """why this folder can't be opened: an update or install of it didn't finish. None when it can"""
-    for mark, what in CUT_SHORT:
+    for mark, what, finish in CUT_SHORT:
         if os.path.lexists(os.path.join(game, mark)):
             return "The %s of the game in %s didn't finish, so it can't be opened yet: some of its files may be old and some " \
-                   "new, or missing. Keep the folder as it is, with its saves.\n\nThe %s has to be finished first." \
-                   % (what, game, what)
+                   "new, or missing. Keep the folder as it is, with its saves.\n\n%s" % (what, game, finish)
     return None
 
 def read_lines(path):

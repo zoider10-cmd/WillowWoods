@@ -26,7 +26,7 @@ if [ -n "$run" ]; then
 fi
 for mark in .willow-install .willow-update; do
     if [ -e "$HERE/$mark" ] || [ -L "$HERE/$mark" ]; then
-        echo "Willow Woods: an install or update of this game didn't finish, so it can't be started yet. Open Willow Woods to finish it." >&2
+        echo "Willow Woods: an install or update of this game didn't finish, so it can't be started yet. To finish an update, run it again with the version of Willow Woods that started it. To finish an install, open the Willow Woods app, choose Install Willow Woods and this folder." >&2
         exit 1
     fi
 done
