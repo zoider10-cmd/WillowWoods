@@ -1,0 +1,298 @@
+// The launcher's real SaveSlots on the shared cases (Cases.cs, from tests/seed_cases.py) and some of its own, with made-up files.
+// tests/test_launcher_seeds.py compiles it with the launcher. args: an empty folder
+using System; using System.Collections.Generic; using System.IO; using System.Text;
+class SeedAt { public string At, Body, Wrong; public int Number; public string[] Items; }
+class Case {
+    public string Name, Options, Do, Tool, Live, Started; public bool On, Progress, Same, HasLive;
+    public string[] Answers, MayGo, Settings, Kept, Aside; public SeedAt[] Seeds;
+}
+static class Seeds {
+    static string top, dir; static int made = 0, wrong = 0, ran = 0;
+    static bool open = false;
+    static string P(string rel) { return Path.Combine(dir, rel.Replace('/', '\\')); }
+    static void Put(string rel, string text) { Directory.CreateDirectory(Path.GetDirectoryName(P(rel))); File.WriteAllText(P(rel), text, new UTF8Encoding(false)); }
+    static void Seed(SeedAt s) {
+        Put(s.At + "/romfs/a.bin", s.Body); Put(s.At + "/romfs/b.bin", s.Body); Put(s.At + "/rando_manifest.txt", "romfs/a.bin\nromfs/b.bin\n");
+        string words = s.Wrong.StartsWith("stamp ") ? " " + s.Wrong.Substring(6) : "";
+        Put(s.At + "/rando_stamp.txt", "placement 51 seed " + s.Number + " chests 3 keys 0" + words + "\nfixes 110\n");
+        var checks = new StringBuilder();
+        for (int i = 0; i < s.Items.Length; i++) checks.Append("F|C" + i + "|F|CA|1 2 3|-|" + i.ToString("x16") + "|" + s.Items[i] + "\n");
+        Put(s.At + "/checks.txt", checks.ToString());
+        if (s.Wrong.Contains("no b")) File.Delete(P(s.At + "/romfs/b.bin"));
+        if (s.Wrong.Contains("no stamp")) File.Delete(P(s.At + "/rando_stamp.txt"));
+        if (s.Wrong.Contains("no checks")) File.Delete(P(s.At + "/checks.txt"));
+        if (s.Wrong.Contains("no list")) File.Delete(P(s.At + "/rando_manifest.txt"));
+    }
+    static void Make(Case c) {
+        dir = Path.Combine(top, (++made).ToString());
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        open = false;
+        Put("hookshot_options.ini", "dlss=3\nrando_on=" + (c.On ? 1 : 0) + "\n" + c.Options + "pad_a=1\n");
+        Put("user/save_slots/save_rando.txt", "A\n1|A\n2|B\n");
+        Directory.CreateDirectory(P("user/save_rando"));
+        if (c.Progress) Put("user/save_rando/x/progress.sav", "A's");
+        Put("rando/collected.txt", "A's record");
+        Put("user/save_slots/save_rando/B/x/progress.sav", "B's"); Put("user/save_slots/save_rando/B.collected.txt", "B's record");
+        for (int i = 0; i < c.Settings.Length; i += 2) Put("user/save_slots/seeds/" + c.Settings[i] + ".txt", c.Settings[i + 1]);
+        foreach (var s in c.Seeds) Seed(s);
+    }
+    static SortedDictionary<string, string> Tree() {
+        var t = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) t[f.Substring(dir.Length)] = Convert.ToBase64String(File.ReadAllBytes(f));
+        return t;
+    }
+    static bool SameTree(SortedDictionary<string, string> a, SortedDictionary<string, string> b) {
+        if (a.Count != b.Count) return false;
+        foreach (var e in a) { string v; if (!b.TryGetValue(e.Key, out v) || v != e.Value) return false; }
+        return true;
+    }
+    static bool Filled(string path) { return File.Exists(path) && new FileInfo(path).Length > 0; }
+    // (by this check's own look, never the launcher's)
+    static List<string> Bodies(bool whole, bool unusedOnly) {
+        var found = new List<string>();
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { P("mods/rando-seed"), P("user/save_slots/seeds/A"), P("user/save_slots/seeds/B") };
+        foreach (string a in Directory.GetFiles(dir, "a.bin", SearchOption.AllDirectories)) {
+            string romfs = Path.GetDirectoryName(a), at = Path.GetDirectoryName(romfs), b = Path.Combine(romfs, "b.bin");
+            if (whole && !(Filled(b) && File.ReadAllText(a) == File.ReadAllText(b) && Filled(Path.Combine(at, "rando_stamp.txt")) &&
+                           Filled(Path.Combine(at, "rando_manifest.txt")) && Filled(Path.Combine(at, "checks.txt")))) continue;
+            if (!unusedOnly || !used.Contains(at)) found.Add(File.ReadAllText(a));
+        }
+        found.Sort(StringComparer.Ordinal);
+        return found;
+    }
+    static string Body(string at) { return File.Exists(P(at + "/romfs/a.bin")) ? File.ReadAllText(P(at + "/romfs/a.bin")) : null; }
+    static string Told = "";
+    static List<string> Asked = new List<string>();
+    static Func<string, string, string, string> Ask(string[] answers, bool opens) {
+        var left = new Queue<string>(answers);
+        return delegate(string what, string words, string save) {
+            Asked.Add(what);
+            if (opens) { open = true; atQuestion = Tree(); }
+            return left.Count > 0 ? left.Dequeue() : "";
+        };
+    }
+    static SortedDictionary<string, string> atQuestion; static int toolRuns;
+    static Func<string> Tool(string does) {
+        return delegate {
+            toolRuns++;
+            if (does == "nothing") return null;
+            if (does == "fails") return "no zstandard";
+            int number = 0;
+            foreach (string l in File.ReadAllLines(P("hookshot_options.ini"))) if (l.StartsWith("rando_seed=")) number = int.Parse(l.Substring(11));
+            if (Directory.Exists(P("mods/rando-seed"))) Directory.Delete(P("mods/rando-seed"), true);
+            if (does == "none" || does == "gone") return does == "none" ? null : "it was killed";
+            Seed(new SeedAt { At = "mods/rando-seed", Number = number, Body = "MADE " + number, Wrong = does == "half" ? "no b, no stamp" : "",
+                              Items = does == "again" ? new[] { "Bow", "Nut", "Bomb", "Key" } : new[] { "Other", "Other", "Other", "Other" } });
+            return does == "half" ? "it was killed" : null;
+        };
+    }
+    static void Say(string what, List<string> bad) {
+        ran++;
+        if (bad.Count > 0) wrong++;
+        Console.WriteLine((bad.Count == 0 ? "RIGHT  " : "WRONG  ") + what + (bad.Count == 0 ? "" : "\n         " + string.Join("\n         ", bad.ToArray())));
+    }
+    static string S(IEnumerable<string> l) { return "[" + string.Join(", ", new List<string>(l).ToArray()) + "]"; }
+    static void Lost(List<string> before, string[] mayGo, List<string> bad) {
+        var now = Bodies(true, false);
+        foreach (string b in before) if (!now.Contains(b) && Array.IndexOf(mayGo, b) < 0) bad.Add("a whole seed was lost: " + b);
+    }
+    static string Do(Case c, bool opens) {
+        Asked.Clear(); Told = "";
+        if (c.Do == "switch") { string no = SaveSlots.Select(dir, "save_rando", "B"); return no == null ? "switched" : "refused: " + no.Split('\n')[0]; }
+        return SaveSlots.PlaySeed(dir, Ask(c.Answers, opens), delegate(string t) { Told = t; }, Tool(c.Tool)).ToString();
+    }
+    static Case Named(string name) { foreach (var c in Cases.All) if (c.Name == name) return c; throw new Exception("no case " + name); }
+    static int Main(string[] args) {
+        top = Path.Combine(args[0], "seeds");
+        SaveSlots.GameOpen = delegate { return open; };
+        Console.WriteLine("== the shared cases");
+        foreach (var c in Cases.All) {
+            var bad = new List<string>();
+            Make(c);
+            var before = Tree(); var whole = Bodies(true, false);
+            string did;
+            try { did = Do(c, false); } catch (Exception ex) { did = "error"; bad.Add("threw " + ex.GetType().Name + ": " + ex.Message); }
+            Lost(whole, c.MayGo, bad);
+            if (c.Do == "switch" && did != "switched") bad.Add(did);
+            if (c.Started != null && did != c.Started) bad.Add("started " + did + ", not " + c.Started + " | asked " + S(Asked) + " | told " + Told.Split('\n')[0]);
+            if (c.Same && !SameTree(before, Tree())) bad.Add("files changed");
+            if (c.HasLive && Body("mods/rando-seed") != c.Live) bad.Add("live is " + Body("mods/rando-seed") + ", not " + c.Live);
+            for (int i = 0; i < c.Kept.Length; i += 2)
+                if (Body("user/save_slots/seeds/" + c.Kept[i]) != c.Kept[i + 1]) bad.Add("kept " + c.Kept[i] + " is " + Body("user/save_slots/seeds/" + c.Kept[i]));
+            if (c.Aside != null && S(c.Aside) != S(Bodies(false, true))) bad.Add("aside " + S(Bodies(false, true)) + ", not " + S(c.Aside));
+            Say(c.Name, bad);
+        }
+        Console.WriteLine("== played again three times: nothing more is set aside");
+        foreach (var c in Cases.All) {
+            if (c.Do != "play" || c.Started != "True") continue;
+            var bad = new List<string>();
+            Make(c);
+            try {
+                Do(c, false);
+                string once = S(Bodies(false, true));
+                for (int i = 0; i < 3; i++) SaveSlots.PlaySeed(dir, Ask(new[] { "yes", "yes" }, false), delegate { }, Tool(c.Tool));
+                if (once != S(Bodies(false, true))) bad.Add(once + " became " + S(Bodies(false, true)));
+            } catch (Exception ex) { bad.Add("threw " + ex.Message); }
+            Say(c.Name, bad);
+        }
+        Console.WriteLine("== the game opened during the first question");
+        foreach (var c in Cases.All) {
+            if (c.Answers.Length == 0 || c.Started != "True") continue;
+            var bad = new List<string>();
+            Make(c);
+            string said = "";
+            atQuestion = null;
+            try { if (Do(c, true) == "True") bad.Add("it was started"); } catch (SaveSlots.NotNow ex) { said = ex.Message; }
+            if (!said.Contains("is open")) bad.Add("it didn't say so: " + said);
+            if (atQuestion == null || !SameTree(atQuestion, Tree())) bad.Add("files changed after it was opened");
+            Say(c.Name, bad);
+        }
+        Console.WriteLine("== the launcher's own");
+        {   // only looking
+            var bad = new List<string>();
+            Make(Named("a healthy change of save"));
+            Directory.Move(P("user/save_slots/seeds/A"), P("user/save_slots/seeds/A.old"));
+            File.Move(P("user/save_slots/seeds/B.txt"), P("user/save_slots/seeds/B.txt.was"));
+            var before = Tree();
+            foreach (string n in new[] { "A", "B" }) {
+                if (!SaveSlots.SeedKept(dir, n)) bad.Add(n + " isn't seen as kept");
+                SaveSlots.SeedDiffers(dir, n); SaveSlots.SeedState(dir, n); SaveSlots.SeedOf(dir, n); SaveSlots.SeedTag(dir, n);
+            }
+            if (!SameTree(before, Tree())) bad.Add("looking changed files");
+            Say("looking changes nothing", bad);
+        }
+        {   // the live seed under its waiting name
+            foreach (var c in Cases.All) {
+                SeedAt live = Array.Find(c.Seeds, s => s.At == "mods/rando-seed");
+                if (live == null || live.Wrong != "") continue;
+                var bad = new List<string>();
+                Make(c);
+                Directory.Move(P("mods/rando-seed"), P("mods/.o"));
+                var before = Tree(); var whole = Bodies(true, false);
+                try { Do(c, false); } catch (Exception ex) { bad.Add("threw " + ex.Message); }
+                Lost(whole, c.MayGo, bad);
+                if (c.Same && !SameTree(before, Tree())) bad.Add("files changed");
+                if (!c.Same && c.HasLive && Body("mods/rando-seed") != c.Live) bad.Add("live is " + Body("mods/rando-seed"));
+                Say("under its waiting name: " + c.Name, bad);
+            }
+        }
+        {   // nothing changed: nothing is written
+            var bad = new List<string>();
+            var c = Named("a healthy Play");
+            Make(c); Do(c, false);
+            var stamp = new Dictionary<string, DateTime>();
+            foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) { File.SetLastWriteTimeUtc(f, new DateTime(2001, 1, 1)); }
+            Do(c, false);
+            foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) if (File.GetLastWriteTimeUtc(f).Year != 2001) bad.Add("written again: " + f);
+            Say("a Play with nothing changed writes nothing", bad);
+        }
+        {   // half a seed, or one of another number, is never kept
+            foreach (string how in new[] { "no b", "no stamp", "no list", "other number" }) {
+                var bad = new List<string>();
+                Make(Named("a healthy Play"));
+                if (how == "other number") Seed(new SeedAt { At = "mods/rando-seed", Number = 6, Body = "SIX", Items = new[] { "Bow" }, Wrong = "" });
+                else Seed(new SeedAt { At = "mods/rando-seed", Number = 5, Body = "HALF", Items = new[] { "Bow" }, Wrong = how });
+                var before = Tree();
+                try { SaveSlots.SeedKeep(dir, "A"); } catch (Exception ex) { bad.Add("threw " + ex.Message); }
+                if (!SameTree(before, Tree())) bad.Add("files changed");
+                Say("never kept: " + how, bad);
+            }
+        }
+        {   // settings that can't be written (a folder is in their .part's way)
+            var bad = new List<string>();
+            Make(Named("own: another save's seed is kept already"));
+            Directory.CreateDirectory(P("hookshot_options.ini.part"));
+            var before = Tree();
+            try { SaveSlots.SeedOwn(dir, "A"); bad.Add("no error"); } catch (Exception) { }
+            if (!SameTree(before, Tree())) bad.Add("not all is back");
+            Say("settings that can't be written bring the seed back", bad);
+        }
+        {   // it can't be set aside (a file is in the folder's place)
+            foreach (var c in Cases.All) {
+                if (c.Aside == null || c.Aside.Length == 0 || c.Name.Contains("left by")) continue;
+                var bad = new List<string>();
+                Make(c);
+                Put("user/willow_seeds_set_aside", "a file");
+                string live = Body("mods/rando-seed"), did = "";
+                toolRuns = 0;
+                try { did = Do(c, false); } catch (Exception) { did = "error"; }
+                if (did == "True" || did == "switched") bad.Add("it went on");
+                if (Body("mods/rando-seed") != live) bad.Add("the seed there was is gone");
+                if (toolRuns > 0) bad.Add("the tool ran");
+                if (File.Exists(P("user/willow_switching.txt"))) bad.Add("it is locked");
+                Say("can't be set aside: " + c.Name, bad);
+            }
+        }
+        {   // new seed for a save with progress, then back out
+            var bad = new List<string>();
+            Make(Named("a healthy Play"));
+            var whole = Bodies(true, false);
+            string no = SaveSlots.SeedSet(dir, "A", new List<string> { "rando_chests=3", "rando_seed=8" });
+            if (no != null) bad.Add(no);
+            Lost(whole, new string[0], bad);
+            Say("New seed for a save with progress costs no seed", bad);
+        }
+        {   // a read-only file in the seed
+            var bad = new List<string>();
+            Make(Named("own: the only copy of the seed there is, is set aside"));
+            File.SetAttributes(P("mods/rando-seed/romfs/a.bin"), FileAttributes.ReadOnly);
+            File.SetAttributes(P("user/save_slots/seeds/A/romfs/a.bin"), FileAttributes.ReadOnly);
+            try { string no = SaveSlots.SeedOwn(dir, "A"); if (no != null) bad.Add(no); } catch (Exception ex) { bad.Add("threw " + ex.Message); }
+            if (Body("mods/rando-seed") != "FIVE" || S(Bodies(false, true)) != "[NINE]") bad.Add("live " + Body("mods/rando-seed") + ", aside " + S(Bodies(false, true)));
+            Say("read-only files are no dead end", bad);
+            foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+        }
+        {   // what counts as moved: a seed written again against the one kept (bug 166)
+            string c = "# the checks\nForest|Chest|F|CA|1 2 3|-|00000000000000aa|Bow|1 2 4\nForest|Pot|F|CA|5 2 3|-|00000000000000bb|Nut\nMarket|Shelf 1|M|CA|7 8 9|BM|-|Bomb\n",
+                   d = "Forest|Fire|The Forest|The Fire\n", b = "Gohma|Dodongo|a|b\n", pot = "# the checks\nForest|Pot|F|CA|5 2 3|-|00000000000000bb|Nut\n";
+            var moved = typeof(SaveSlots).GetMethod("Moved", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Action<string, bool, string[], string[]> one = delegate(string what, bool want, string[] kept, string[] live) {
+                var bad = new List<string>();
+                dir = Path.Combine(top, (++made).ToString());
+                for (int i = 0; i < 3; i++) {
+                    string name = new[] { "checks.txt", "entrances.txt", "boss_doors.txt" }[i];
+                    Directory.CreateDirectory(P("kept")); Directory.CreateDirectory(P("live"));
+                    if (kept[i] != null) Put("kept/" + name, kept[i]);
+                    if (live[i] != null) Put("live/" + name, live[i]);
+                }
+                if ((bool)moved.Invoke(null, new object[] { P("kept"), P("live") }) != want) bad.Add("it says " + !want);
+                Say("moved or not: " + what, bad);
+            };
+            var all = new[] { c, d, b };
+            one("nothing kept", false, new string[] { null, null, null }, all);
+            one("the same", false, all, all);
+            one("other line ends", false, all, new[] { c.Replace("\n", "\r\n"), d.Replace("\n", "\r\n"), b.Replace("\n", "\r\n") });
+            one("other words", false, all, new[] { c.Replace("Chest", "Big chest").Replace("Shelf 1", "The first shelf").Replace("|-|0", "|ZL|0"), "Forest|Fire|Another word|For it\n", b });
+            one("one check more", false, all, new[] { c + "New|Check|N|CA|1 1 1|-|00000000000000cc|Boomerang\n", d, b });
+            one("an item", true, all, new[] { c.Replace("aa|Bow", "aa|Nut"), d, b });
+            one("a shelf's item", true, all, new[] { c.Replace("-|Bomb", "-|Bow"), d, b });
+            one("a door", true, all, new[] { c, d.Replace("|Fire|", "|Water|"), b });
+            one("no doors", true, all, new[] { c, null, b });
+            one("a boss", true, all, new[] { c, d, b.Replace("|Dodongo|", "|Barinade|") });
+            one("no bosses", true, all, new[] { c, d, null });
+            one("no checks", true, all, new[] { null, d, b });
+            one("fewer than half", true, all, new[] { pot, d, b });
+            one("bosses now", true, new[] { c, d, null }, all);
+        }
+        // the copy that isn't whole gets its files from the seed there is, only when that is surely the same one; its settings stay
+        foreach (string how in new[] { "same", "number", "chests", "keys", "items", "no stamp", "empty file" }) {
+            var bad = new List<string>();
+            Make(Named("repaired with the same list and stamp"));
+            string stamp = "placement 51 seed 5 chests 3 keys 0\n", text = File.ReadAllText(P("user/save_slots/seeds/A.txt"));
+            if (how == "number") stamp = stamp.Replace("seed 5", "seed 6");
+            if (how == "chests") stamp = stamp.Replace("chests 3", "chests 1");
+            if (how == "keys") stamp = stamp.Replace("keys 0", "keys 2");
+            Put("mods/rando-seed/rando_stamp.txt", stamp);
+            if (how != "same" && how != "items") File.Delete(P("user/save_slots/seeds/A/rando_stamp.txt"));   // (so that each rule alone decides)
+            if (how == "items") Put("mods/rando-seed/checks.txt", File.ReadAllText(P("mods/rando-seed/checks.txt")).Replace("|Bow", "|Nut"));
+            if (how == "empty file") Put("user/save_slots/seeds/A/romfs/b.bin", "");
+            bool want = how == "same" || how == "no stamp" || how == "empty file";
+            if (SaveSlots.SeedRepair(dir, "A") != want) bad.Add("it says " + !want);
+            if ((Body("user/save_slots/seeds/A") == "FIVE") != want) bad.Add("its files are " + Body("user/save_slots/seeds/A"));
+            if (File.ReadAllText(P("user/save_slots/seeds/A.txt")) != text) bad.Add("its settings changed");
+            Say("repaired or not: " + how, bad);
+        }
+        Console.WriteLine(ran + " ran, " + wrong + " wrong: " + (wrong == 0 ? "ALL RIGHT" : "NOT ALL RIGHT"));
+        return wrong == 0 ? 0 : 1;
+    }
+}

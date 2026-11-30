@@ -109,7 +109,7 @@ def source(failed):
         body = block(src, name)
         check(ordered(body, stop, before) and body.index(stop) < 80, "%s can change a save or a seed where an update was cut short" % name)
     # (one look before each whole change, never in the middle of one: a save moved without its seed would be worse. So also with a
-    #  window that was open already. SeedKeep, SeedIn and SeedPutBack are parts of such changes: whoever calls them has looked)
+    #  window that was open already. SeedKeep and SeedIn are parts of such changes, and look for themselves before their first step: CheckClosed)
     slots, copies = block(src, "public static class SaveSlots {"), block(src, "public static class SaveCopies {")
     for text, names in ((slots, ("SeedSet", "Free", "Move", "Add", "Rename", "Copy", "Delete", "StartOver", "Select")),
                         (copies, ("Keep", "Update", "Restore", "Delete"))):
@@ -119,15 +119,23 @@ def source(failed):
             for at in found:
                 body = text[text.index("{", at):][:130]
                 check("{\n        if (UpdateState.Unfinished(dir)) return " in body, "%s changes a save where an update was cut short" % name)
-    for name in ("SeedKeep", "SeedIn", "SeedPutBack"):
-        at = slots.index("public static %s %s(string dir" % ("bool" if name == "SeedPutBack" else "void", name))
-        check("UpdateState" not in slots[at:at + 500].split("\n    }\n")[0], "%s can stop in the middle of a change" % name)
+    for name in ("SeedKeep", "SeedIn"):
+        at = slots.index("public static void %s(string dir" % name)
+        check("UpdateState" not in slots[at:].split("\n    }\n")[0], "%s can stop in the middle of a change" % name)
+    check("if (UpdateState.Unfinished(dir)) throw new NotNow(UpdateState.Says);" in block(slots, "public static void CheckClosed(string dir) {"),
+          "a look before a step doesn't look for an update")
+    swap = block(slots, "static void ReplaceTree(string dir, string from, string to, Action then) {")
+    check(ordered(swap, "SafeCopy(from, part);", "CheckClosed(dir);", "Directory.Move(to, old);") and swap.count("CheckClosed(dir);") == 1,
+          "a seed's swap doesn't look right before its first step, or can stop in the middle")
     check("if (UpdateState.Unfinished(dir)) {" in block(src, "class RandoSeedForm : Form {"), "a new seed's window writes its settings there")
     play = block(src, "void OnPlay(bool masterQuest) {")
-    check(ordered(play, stop, "new SeedDiffForm", stop[:0] + "if (answer < 0) return;", "if (StopForUpdate()) return;   // (it can stay open long)",
-                  "SaveSlots.SeedIn", "RunRandomizer()", "if (StopForUpdate()) return;   // (begun while the tool ran", "SaveSlots.SeedPutBack",
-                  "else if (rando && !KeepSeed(played)) return;", "RunCosmetics()", "if (StopForUpdate()) return;   // (and once more", "Process.Start"),
+    check(ordered(play, stop, "BackupMade()", "Recovered()", "SaveSlots.PlaySeed(dir, AskSeed,", "RunRandomizer);", "if (!start) return;", "RunCosmetics()",
+                  "if (StopForUpdate()) return;   // (and once more", "Process.Start"),
           "Play changes a seed, or starts the game, after a question or a tool without looking again")
+    flow = block(slots, "public static bool PlaySeed(string dir, Func<string, string, string, string> asking, Action<string> tell, Func<string> tool) {")
+    check(ordered(flow, "string answer = asking(what, words, name);\n            CheckClosed(dir);", "SeedOwn(dir, name)",
+                  "CheckClosed(dir);\n        string problem = tool();\n        CheckClosed(dir);", "SeedIn(dir, name)", "SeedKeep(dir, name)") and
+          flow.count("asking(") == 1, "Play's steps with a seed go on after a question or the tool without looking again")
     choose = block(src, "void OnChoose() {")
     check(ordered(choose, stop, "ShowDialog(this)", "if (StopForUpdate()) return;   // (it can stay open long)", "SetPlayMode("),
           "Choose game and save changes what is played after its window without looking again")
@@ -146,23 +154,27 @@ def source(failed):
           "a builder that was only partly unpacked is taken for a whole one, every time")
     check("if (v.Contains(\"-\") && !have.Contains(\"-\")) continue;" in block(state, "public static string ReadyVersion(string have, params string[] builders) {"),
           "a test's builder on the PC can be taken for a release's")
-    unfinished = "if (rando && SaveSlots.SeedUnfinished(dir)) {"
-    check(ordered(play, unfinished, "if (problem != null) {", "Anyway(", "else if (rando && !KeepSeed(played)) return;") and
-          "return;" in play[play.find(unfinished):play.find("if (problem != null) {")] and
-          play.count("catch { }") == play[play.index("if (StopForUpdate()) return;   // (and once more"):].count("catch { }") and
-          '"rando_stamp.txt"' in block(slots, "public static bool SeedUnfinished(string dir) {"),
-          "an unfinished seed can be played, and its items moved by the next Play")
+    unfinished = flow[flow.find("        if (SeedBad(dir)) {\n"):]
+    check(unfinished[:unfinished.find("\n        }\n")].endswith("return false;") and
+          ordered(flow, "        if (SeedBad(dir)) {\n", "if (problem == null) return Keeping(name, ask, delegate { SeedKeep(dir, name); });") and
+          "catch {" not in flow and "catch { }" not in play[:play.index("if (StopForUpdate()) return;   // (and once more")] and
+          "SeedWhole(LiveFind(dir)).Length == 0" in slots[slots.index("public static bool SeedBad(string dir)"):].split("\n")[0] and
+          "if (!none && !SeedOk(mod, lines)) return;" in block(slots, "public static void SeedKeep(string dir, string name) {"),
+          "an unfinished seed can be played or kept, and its items moved by the next Play")
     for form in ("PlayChoiceForm(", "SaveSlotsForm(", "SaveCopiesForm("):
         ways = [n for n in src.split("new " + form)[1:]]
         check(len(ways) == {"PlayChoiceForm(": 2, "SaveSlotsForm(": 1, "SaveCopiesForm(": 1}[form], "another way to open %s) than the ones looked at" % form)
-    check("if (!UpdateState.Unfinished(dir) && !SaveSlots.SeedKept(dir, had)" in src, "the launcher keeps a seed as it starts, where an update was cut short")
+    shown = block(src, "protected override void OnShown(EventArgs e) {\n        if (!UpdateState.Unfinished(dir)) {")
+    check(ordered(shown, "if (!UpdateState.Unfinished(dir)) {", "if (!BackupMade()) { Close(); return; }", "if (!Recovered()) {", "SaveSlots.SeedKeep(dir, had);", "SaveEnv();",
+                  "\n        }\n        base.OnShown(e);") and src.count("SaveSlots.SeedKeep(") == 1 and "SeedKeep" not in block(src, "public LauncherForm(string dir) {"),
+          "the launcher keeps a seed or writes a setting as it starts, where an update was cut short or before there is a backup")
     check("if (UpdatesOn || UpdateState.Unfinished(dir)) widgets.Add(updateButton);" in src and
           "if (!widgets.Contains(updateButton)) widgets.Add(updateButton);" in block(src, "bool StopForUpdate() {"),
           "with update checks off there is no button to finish it with")
     patch = block(src, "string InstallPatch(string url, string tag, long size) {")
     check(ordered(patch, "if (UpdateState.Unfinished(dir)) throw", "File.Move(cur, prev)") and "File.Move" not in patch[:patch.find("if (UpdateState.Unfinished(dir)) throw")],
           "a graphics update is put in a folder that got the mark while it was downloaded")
-    for name, before in (("void OnPlay(bool masterQuest) {", "RunRandomizer()"), ("void OnBench() {", "StartBench()"),
+    for name, before in (("void OnPlay(bool masterQuest) {", "SaveSlots.PlaySeed("), ("void OnBench() {", "StartBench()"),
                          ("void StartBench() {", "Directory.Delete")):
         body = block(src, name)
         check(ordered(body, stop, before) and body.index(stop) < 120, "%s doesn't stop first in a folder whose update was cut short" % name)

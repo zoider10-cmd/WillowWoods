@@ -12,8 +12,8 @@ Framework's own compiler, as launcher/build.ps1 does, and SaveSlots is run on a 
   empty (a new game); choosing the first again brings its saves back and takes the other's out;
 - each game's saves are apart (the normal game's, the randomizer's, Master Quest's);
 - the randomizer's record of the checks collected goes with its save;
-- a seed written again is told from one whose items, doors or bosses moved (ItemsMoved, bug 166), and Either age's
-  items and tunics are another seed only where doors or bosses are shuffled (bug 165). builder/linux/willow_play.py has
+- Either age's items and tunics are another seed only where doors or bosses are shuffled (bug 165; what moved, bug 166, is
+  tests/launcher_seeds/Seeds.cs's, run by test_launcher_seeds.py). builder/linux/willow_play.py has
   the same rules (tests/test_willow_play.py);
 - a name is not used twice, the save played is not deleted, a save can be renamed, played or waiting, and one deleted
   is gone with what it held.
@@ -207,93 +207,10 @@ Say "movednames" (Names "save_rando")
 Say "movedown" ([SaveSlots]::Move($dir, "save_rando", "Save 3", 1))
 Say "movetop" ([SaveSlots]::Move($dir, "save_rando", "Main", -5))
 Say "movegone" ([SaveSlots]::Move($dir, "save_rando", "nothing", 1))
-# (bug 166: the seed written again against the one kept for the save, on a folder of its own. ItemsMoved)
+# (what a Play does with a seed, what counts as moved (bugs 166 and 167), and repairs: tests/launcher_seeds/Seeds.cs)
 $dir = Join-Path $args[1] "moved"
 $kept = Join-Path $dir "user\save_slots\seeds\Run"
-$mod = Join-Path $dir "mods\rando-seed"
-New-Item -ItemType Directory -Force $kept, $mod | Out-Null
-function Put($folder, $name, $text) {
-    $p = Join-Path $folder $name
-    if ($text -eq $null) { if (Test-Path $p) { Remove-Item $p } } else { [IO.File]::WriteAllText($p, $text) }
-}
-function Moved($what, $checks, $doors, $bosses) {
-    Put $mod "checks.txt" $checks; Put $mod "entrances.txt" $doors; Put $mod "boss_doors.txt" $bosses
-    Say $what ([SaveSlots]::ItemsMoved($dir, "Run"))
-}
-$c = "# the checks`nForest|Chest|F|CA|1 2 3|-|00000000000000aa|Bow|1 2 4`nForest|Pot|F|CA|5 2 3|-|00000000000000bb|Nut`nMarket|Shelf 1|M|CA|7 8 9|BM|-|Bomb`n"
-$d = "Forest|Fire|The Forest|The Fire`n"
-$b = "Gohma|Dodongo|a|b`n"
-Moved "m_nothingkept" $c $d $b
-Put $kept "checks.txt" $c; Put $kept "entrances.txt" $d; Put $kept "boss_doors.txt" $b
-Moved "m_same" $c $d $b
-Moved "m_crlf" $c.Replace("`n", "`r`n") $d.Replace("`n", "`r`n") $b.Replace("`n", "`r`n")
-Moved "m_names" $c.Replace("Chest", "Big chest").Replace("Shelf 1", "The first shelf").Replace("|-|0", "|ZL|0") "Forest|Fire|Another word|For it`n" $b
-Moved "m_onemore" ($c + "New|Check|N|CA|1 1 1|-|00000000000000cc|Boomerang`n") $d $b
-Moved "m_item" $c.Replace("aa|Bow", "aa|Nut") $d $b
-Moved "m_shelfitem" $c.Replace("-|Bomb", "-|Bow") $d $b
-Moved "m_door" $c $d.Replace("|Fire|", "|Water|") $b
-Moved "m_nodoors" $c $null $b
-Moved "m_boss" $c $d $b.Replace("|Dodongo|", "|Barinade|")
-Moved "m_nobosses" $c $d $null
-Moved "m_nochecks" $null $d $b
-Moved "m_underhalf" "# the checks`nForest|Pot|F|CA|5 2 3|-|00000000000000bb|Nut`n" $d $b
-Put $kept "boss_doors.txt" $null
-Moved "m_bossesnow" $c $d $b
-# (bug 167: the seed tool's end. Failed, or moved something: the kept seed and its settings are back, whole; else nothing is done)
-function Ended($what, $failed, $checks) {
-    Put $kept "checks.txt" $c; Put $kept "entrances.txt" $d; Put $kept "boss_doors.txt" $b
-    Put $kept "rando_manifest.txt" "checks.txt`nentrances.txt`n"; Put $kept "rando_stamp.txt" "placement 51 seed 5 chests 3`n"
-    [IO.File]::WriteAllText($kept + ".txt", "rando_seed=5`r`nrando_fast_push=1`r`n")
-    [IO.File]::WriteAllText((Join-Path $dir "hookshot_options.ini"), "vsync=1`r`nrando_on=1`r`nrando_seed=5`r`nrando_fast_push=0`r`n")
-    Put $mod "checks.txt" $checks; Put $mod "entrances.txt" $d; Put $mod "boss_doors.txt" $b; Put $mod "extra.txt" "left"
-    $back = [SaveSlots]::SeedPutBack($dir, "Run", $failed)
-    $list = Join-Path $mod "checks.txt"
-    $whole = (Test-Path $list) -and ([IO.File]::ReadAllText($list) -ceq $c)
-    $keeps = ([IO.File]::ReadAllText((Join-Path $kept "checks.txt")) -ceq $c) -and -not (Test-Path (Join-Path $kept "extra.txt"))
-    Say $what ("" + $back + "|" + $whole + "|" + (Test-Path (Join-Path $mod "extra.txt")) + "|" + $keeps + "|" + ((Get-Content (Join-Path $dir "hookshot_options.ini")) -join ";"))
-}
-Ended "e_fine" $false $c
-Ended "e_moved" $false $c.Replace("aa|Bow", "aa|Nut")
-Ended "e_failedwhole" $true $c
-Ended "e_failedhalf" $true "# the checks`nForest|Pot|F|CA|5 2 3|-|00000000000000bb|Nut`n"
-Ended "e_failednone" $true $null
-# (a copy that isn't whole, or is another number's, never replaces the seed there is; nor is one kept over it)
-foreach ($bad in "half", "empty", "number") {
-    Ended "e_again" $true $null
-    Put $mod "checks.txt" "the seed there is"
-    if ($bad -eq "half") { Remove-Item (Join-Path $kept "entrances.txt") }
-    if ($bad -eq "empty") { Put $kept "entrances.txt" "" }
-    if ($bad -eq "number") { Put $kept "rando_stamp.txt" "placement 51 seed 9 chests 3`n" }
-    Say ("e_" + $bad) ("" + [SaveSlots]::SeedPutBack($dir, "Run", $true) + "|" + [IO.File]::ReadAllText((Join-Path $mod "checks.txt")))
-}
-# (the files a stopped change left under their old name come back)
-Ended "e_again" $true $null
-Move-Item $kept ($kept + ".old")
-Say "e_old" ("" + [SaveSlots]::SeedPutBack($dir, "Run", $true) + "|" + (Test-Path ($kept + ".old")))
-# (the copy that isn't whole gets its files from the seed there is, only when that is surely the same one; its settings stay)
-function Repair($stamp, $checks) {
-    Ended "e_again" $true $null
-    Remove-Item (Join-Path $kept "entrances.txt")
-    Put $mod "checks.txt" $checks; Put $mod "entrances.txt" $d; Put $mod "boss_doors.txt" $b
-    Put $mod "rando_manifest.txt" "checks.txt`nentrances.txt`n"; Put $mod "rando_stamp.txt" ($stamp + "`n")
-    "" + [SaveSlots]::SeedRepair($dir, "Run") + "|" + (Test-Path (Join-Path $kept "entrances.txt")) + "|" + ((Get-Content ($kept + ".txt")) -join ";")
-}
-Say "r_same" (Repair "placement 51 seed 5 chests 0 keys 0" $c)
-Say "r_number" (Repair "placement 51 seed 6 chests 0 keys 0" $c)
-Say "r_chests" (Repair "placement 51 seed 5 chests 3 keys 0" $c)
-Say "r_keys" (Repair "placement 51 seed 5 chests 0 keys 2" $c)
-Say "r_items" (Repair "placement 51 seed 5 chests 0 keys 0" $c.Replace("aa|Bow", "aa|Nut"))
-# (a seed that is gone is at risk, but not with Chests off)
-Remove-Item -Recurse $mod
-[IO.File]::WriteAllText((Join-Path $dir "hookshot_options.ini"), "rando_on=1`r`nrando_seed=5`r`nrando_chests=3`r`n")
-Remove-Item (Join-Path $kept "rando_stamp.txt")
-$gone = "" + [SaveSlots]::SeedAtRisk($dir, "Run")
-[IO.File]::WriteAllText((Join-Path $dir "hookshot_options.ini"), "rando_on=1`r`nrando_seed=5`r`nrando_chests=0`r`n")
-Say "r_gone" ($gone + "|" + [SaveSlots]::SeedAtRisk($dir, "Run"))
-New-Item -ItemType Directory -Force $mod | Out-Null
-Put $kept "checks.txt" $c
-Remove-Item (Join-Path $kept "checks.txt")
-Say "e_nolist" ([SaveSlots]::SeedPutBack($dir, "Run", $true))
+New-Item -ItemType Directory -Force $kept | Out-Null
 # (bug 165: what of Either age's counts as another seed, with each of the door settings on one side or both)
 function Differs($was, $now) {
     [IO.File]::WriteAllText($kept + ".txt", "rando_seed=5`r`n" + $was.Replace(";", "`r`n"))
@@ -352,22 +269,25 @@ def main():
     play = src.replace("\r\n", "\n")
     play = play[play.index("void OnPlay(bool masterQuest) {"):]
     play = play[:play.index("\n    }\n")]
-    steps = ("string problem = RunRandomizer();", "back = own && SaveSlots.SeedPutBack(dir, played, problem != null);",
-             'if (!Anyway(lost ? "Your items have moved" : "The randomizer seed could not be made", problem', "else if (rando && !KeepSeed(played)) return;",
-             "if (!RunCosmetics()) return;")
-    at = [play.find(s) for s in steps]
+    flow = src.replace("\r\n", "\n")
+    flow = flow[flow.index("public static bool PlaySeed("):]
+    flow = flow[:flow.index("\n    }\n")]
+    steps = ("if (!Keeping(name, ask, delegate { before = SeedGuard(dir, name, own); })) return false;", "string problem = tool();", "SeedIn(dir, name); back = true;",
+             'return ask("back",', "if (SeedBad(dir)) {", "if (problem == null) return Keeping(name, ask, delegate { SeedKeep(dir, name); });", 'string go = ask(lost ? "moved" : "failed"')
+    at = [flow.find(s) for s in steps]
+    check(-1 not in at and at == sorted(at) and flow.count("SeedKeep(") == 3 and "SaveSlots.SeedKeep(" not in play and
+          0 < play.find("SaveSlots.PlaySeed(dir, AskSeed,") < play.find("if (!start) return;") < play.find("if (!RunCosmetics()) return;"),
+          "Play asks about a failed seed tool before it puts the save's kept seed back, or keeps a seed the tool failed on (bug 167): %r" % at)
+    # (all that is copied or written is made before the plan, and there are only moves after it: tests/launcher_seeds/Changes.cs)
     select = src.replace("\r\n", "\n")
     select = select[select.index("public static string Select("):]
     select = select[:select.index("\n    }\n")]
-    order = [select.find(s) for s in ("has saves waiting already", "return NotFinished(current);", "SeedKeep(dir, current);", "!SeedRepair(dir, current)", "marked = true;", "File.WriteAllLines(Switching(dir),",
-                                      "MoveFolder(game, outTo, undo);", "undo.Add(delegate {   // (settings", "undo.Add(delegate { RemoveTree(mod); });",
-                                      "SeedIn(dir, names[at]);", "undo.Add(delegate {   // (as it was;", "Write(dir, saveFolder, names[at], names);",
-                                      "File.Delete(Switching(dir));", "UndoAll(undo)")]
-    check(-1 not in order and order == sorted(order) and "catch { }" not in select[:order[12]],
-          "a save moves before its seed is kept and the other's is there, or an error on the way isn't told: %r" % order)
-    check(-1 not in at and at == sorted(at) and play.count("SaveSlots.SeedKeep(") == 0 and play.count("KeepSeed(played)") == 2 and
-          "if (lost && !KeepSeed(played)) return;" in play and "SaveSlots.SeedRepair(dir, played);" in play[:play.index("SaveSlots.SeedIn(dir, played);")],
-          "Play asks about a failed seed tool before it puts the save's kept seed back, or keeps a seed the tool failed on (bug 167): %r" % at)
+    order = [select.find(s) for s in ("has saves waiting already", "return NotFinished(current);", "SeedKeep(dir, current);", "SeedRepair(dir, current);", "Protect(dir, mod,",
+                                      "SafeCopy(kept, copy);", "ready(OptionsFile(dir),", "ready(ListFile(dir, saveFolder),", "CheckClosed(dir);\n            plan = SavePlan.Write(",
+                                      "SavePlan.Run(dir, plan, delegate { CheckClosed(dir); });", "if (ex is NotNow)", "SavePlan.Undo(dir, plan")]
+    check(-1 not in order and order == sorted(order) and "catch { }" not in select and "MoveFolder(" not in select and
+          select[order[8]:].count("WriteWhole(") == select[order[8]:].count("SafeCopy(") == 0,
+          "a save moves before its seed is kept and all it needs is made and planned, or an error on the way isn't told: %r" % order)
     csc = Path(os.environ.get("WINDIR", "")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
     if os.name != "nt" or not csc.is_file():
         print("PASS: the launcher's saves to play (the source only: no .NET Framework compiler here)")
@@ -451,12 +371,6 @@ def main():
     check(got["tagmain"] != "" and got["tagfive"] != "" and got["tagmain"] != got["tagfive"] and got["tagmain"].count(" + ") == 2 and got["tagnone"] == "",
           "two seeds do not have two tags of three words, or a save without a seed has one: %r %r" % (got["tagmain"], got["tagfive"]))
     main = "rando_seed=111;rando_chests=3|first seed"
-    check(all(got["e_" + bad] == "False|the seed there is" for bad in ("half", "empty", "number")) and got["e_old"] == "True|False",
-          "a kept copy that isn't whole replaces the seed there is, or one under its old name is lost: %r" % [got["e_" + n] for n in ("half", "empty", "number", "old")])
-    lines = "rando_seed=5;rando_fast_push=1"
-    check(got["r_same"] == "True|True|" + lines and all(got["r_" + n] == "False|False|" + lines for n in ("number", "chests", "keys", "items")) and
-          got["r_gone"] == "True|False", "a kept copy is repaired with another seed, or not with its own, or a seed that is gone isn't at risk: %r" %
-          [got["r_" + n] for n in ("same", "number", "chests", "keys", "items", "gone")])
     check(got["heldselect"] == "True" and got["heldnow"] == "Main|" + first, "a seed that can't be copied moves a save or a seed: %r" % got["heldnow"])
     check(got["heldmark"] == "True" and got["heldlist"] == "True" and got["heldlistnow"] == "Main|" + first + "|True" and got["marked"] == "True",
           "a change of save that fails isn't all undone, or one cut short stops nothing: %r" % got["heldlistnow"])
@@ -486,20 +400,11 @@ def main():
           "the window to choose has no New seed button or no way to move a save, or the launcher does not read the settings after it")
     check(got["copywaiting"] == "" and got["copiedwaiting"] == "one" and got["copyleft"] == "False",
           "a copy of a save that waits is not made, or a half-made folder is left: %r" % got)
-    same = ("m_nothingkept", "m_same", "m_crlf", "m_names", "m_onemore")
-    moved = ("m_item", "m_shelfitem", "m_door", "m_nodoors", "m_boss", "m_nobosses", "m_nochecks", "m_underhalf", "m_bossesnow")
-    wrong = [k for k in same if got[k] != "False"] + [k for k in moved if got[k] != "True"]
-    check(not wrong, "a seed written again in place is taken for one that moved, or the other way round: %r" % wrong)
     wrong = {k: got[k] for k in got if k.startswith(("a_items_", "a_tunics_")) and got[k] != "TrueTrue"}
     check(not wrong and sum(k.startswith(("a_items_", "a_tunics_")) for k in got) == 6,
           "Either age's items or tunics changed where doors or bosses are shuffled is not another seed: %r" % wrong)
     check(got["a_items"] == got["a_tunics"] == "False" and got["a_swords"] == "FalseFalse" and got["a_old"] == "FalseTrueTrue" and
           got["a_push"] == "False", "a setting that moves no item is another seed, or the old 2 of Either age's is not: %r" % got)
-    back = "True|True|False|True|vsync=1;rando_on=1;rando_seed=5;rando_fast_push=1"
-    wrong = {k: got[k] for k in ("e_moved", "e_failedwhole", "e_failedhalf", "e_failednone") if got[k] != back}
-    check(not wrong, "after the seed tool failed or moved something, the save's kept seed and settings are not back, whole: %r" % wrong)
-    check(got["e_fine"] == "False|True|True|True|vsync=1;rando_on=1;rando_seed=5;rando_fast_push=0" and got["e_nolist"] == "False",
-          "a seed written again in place is put back, or one with no list kept is: %r %r" % (got["e_fine"], got["e_nolist"]))
     check("copy.Click += (o, e) => OnCopy();" in src and "SaveSlots.Copy(dir, SaveCopies.Folders[Mode], (string)list.SelectedItem, to);" in src and
           "SaveSlots.Copy(dir, saveFolder, from, to);" in src, "the windows have no button to copy a save")
     # (seen in play: Start with no name typed did nothing. The slot keeps its name then; and the window to choose has Rename)

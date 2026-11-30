@@ -127,10 +127,11 @@ class Base(unittest.TestCase):
                 return "no zstandard"
             number = int(play.values(play.seed_lines(game))["rando_seed"])
             shutil.rmtree(self.dir / "mods/rando-seed", ignore_errors=True)
-            if does == "none":
-                return None
-            self.seed("mods/rando-seed", (number, "MADE %d" % number, seed_cases.X if does == "again" else ("Other",) * 4, ""))
-            return None
+            if does in ("none", "gone"):
+                return None if does == "none" else "it was killed"
+            self.seed("mods/rando-seed", (number, "MADE %d" % number, seed_cases.X if does == "again" else ("Other",) * 4,
+                                          "no b, no stamp" if does == "half" else ""))
+            return "it was killed" if does == "half" else None
         return ran
 
     def do(self, c):
@@ -198,7 +199,7 @@ class Linux(Base):
                 os.rename(self.dir / "mods/rando-seed", self.dir / "mods/.o")   # (a swap stopped between its two renames)
                 whole, before = self.whole(), self.tree()
                 started = self.do(c)
-                self.assertEqual([], sorted(set(whole) - set(self.whole())))
+                self.assertEqual([], sorted(set(whole) - set(self.whole()) - set(c["may_go"])))
                 if c["want"].get("same"):
                     self.assertEqual((False, before), (started, self.tree()))
                 elif "live" in c["want"]:

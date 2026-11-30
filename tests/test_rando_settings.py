@@ -130,7 +130,7 @@ def sources(rows):
     check('lines[i] = k + "=" + randoSeed;' in launcher and 'lines.RemoveAll(l => l.StartsWith("rando_import="))' in launcher,
           "the launcher does not keep the seed, or leaves an import that would undo its settings")
     # ---- the game side ----
-    check("string problem = RunRandomizer();" in launcher and 'RunAtPlay("rando_seed.py", "rando-seed", on,' in launcher and 'Path.Combine(dir, "rando", name)' in launcher and "--if-changed" in launcher,
+    check("}, RunRandomizer);" in launcher and "string problem = tool();" in launcher and 'RunAtPlay("rando_seed.py", "rando-seed", on,' in launcher and 'Path.Combine(dir, "rando", name)' in launcher and "--if-changed" in launcher,
           "the launcher does not place the seed at Play")
     import sys
     sys.path.insert(0, str(ROOT / "nx2"))

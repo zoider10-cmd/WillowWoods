@@ -9,7 +9,8 @@ is how the checks know it, without asking the code whether a seed is whole.
   want: started, live and kept (bodies; None: none), aside (the bodies set aside, whole or not), same (no file changed)
 In every case, each whole seed there was at the start must still be whole somewhere. may_go: the ones the player chose to replace.
 tool: "nothing"; "fails"; "other": the seed of the settings now made over the one there is, its items elsewhere; "again": the
-same, its items where they were; "none": the one there is, taken away (Chests off)."""
+same, its items where they were; "none": the one there is, taken away (Chests off);
+"half" and "gone": it fails, with half a seed or none left."""
 
 ON = "rando_seed=%d\nrando_chests=3\n"
 X, Y = ("Bow", "Nut", "Bomb", "Key"), ("Nut", "Bow", "Key", "Bomb")
@@ -101,6 +102,23 @@ CASES = [
          answers=("no",), want=dict(started=False, live="FIVE", kept={"A": None}, aside=("FIVE",))),
     case("tool: after a Yes, it is the save's", live=(5, "FIVE", X, "stamp shops 1"), settings={"A": ON % 5}, tool="other",
          answers=("yes",), want=dict(started=True, live="MADE 5", kept={"A": "MADE 5"}, aside=("FIVE",))),
+    case("tool: written again with its items in place, it is kept", live=(5, "FIVE", X, ""), kept={"A": (5, "FIVE", X, "")},
+         settings={"A": ON % 5}, tool="again", may_go=("FIVE",), want=dict(started=True, live="MADE 5", kept={"A": "MADE 5"}, aside=())),
+    case("tool: it fails, and the save's own seed stays", live=(5, "FIVE", X, ""), kept={"A": (5, "FIVE", X, "")}, settings={"A": ON % 5},
+         tool="fails", want=dict(started=False, live="FIVE", kept={"A": "FIVE"}, aside=())),
+    case("tool: it fails half way, and the save's own seed is back", live=(5, "FIVE", X, ""), kept={"A": (5, "FIVE", X, "")},
+         settings={"A": ON % 5}, tool="half", want=dict(started=False, live="FIVE", kept={"A": "FIVE"}, aside=())),
+    case("tool: it fails with no seed left, and the save's own is back", live=(5, "FIVE", X, ""), kept={"A": (5, "FIVE", X, "")},
+         settings={"A": ON % 5}, tool="gone", want=dict(started=False, live="FIVE", kept={"A": "FIVE"}, aside=())),
+    case("tool: it fails, and half a copy never replaces the seed there is", live=(5, "FIVE", Y, ""), kept={"A": (5, "HALF", X, "no b")},
+         settings={"A": ON % 5}, tool="fails", want=dict(started=False, live="FIVE", kept={"A": "HALF"})),
+    case("tool: it fails, and a copy of another number never replaces it", live=(5, "FIVE", X, ""), kept={"A": (9, "NINE", Y, "")},
+         settings={"A": ON % 5}, tool="fails", want=dict(started=False, live="FIVE", kept={"A": "NINE"})),
+    case("tool: a seed that is gone is asked about", tool="other", want=dict(started=False, same=True)),
+    case("tool: but not with Chests off", options="rando_seed=5\nrando_chests=0\n", tool="none", want=dict(started=True, live=None, aside=())),
+    case("own: a copy under its old name comes back", options=ON % 9, settings={"A": ON % 5},
+         left={"user/save_slots/seeds/A.old": (5, "FIVE", X, "")}, live=(9, "NINE", Y, ""), answers=("own",),
+         want=dict(started=True, live="FIVE", kept={"A": "FIVE"}, aside=("NINE",))),
     # ---- keeping (rules 1 and 2) ----
     case("keep: never half a seed over a whole one", settings={"A": ON % 5}, kept={"A": (5, "FIVE", X, "")},
          live=(5, "HALF", X, "no b"), answers=("yes", "yes"), want=dict(started=True, live="FIVE", kept={"A": "FIVE"})),

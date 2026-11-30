@@ -107,14 +107,15 @@ def main():
     #  launcher opens keeps a seed for a randomizer's save that has progress, which a player of the release has not, and
     #  none where an update was cut short: tests/test_launcher_finish.py)
     calls = [m.start() for m in re.finditer(r"SaveSlots\.(Select|Rename|Delete|Add|Copy|Move|SeedSet|SeedIn|SeedKeep|Free)\(", launcher)]
-    opening = [at for at in calls if "static " not in launcher[launcher.rfind("\n", 0, at):at] and
-               launcher.rfind("void On", 0, at) < launcher.rfind("public LauncherForm(", 0, at) and
-               launcher.rfind("public LauncherForm(", 0, at) > launcher.rfind("\n    }\n", 0, at) - 100000 and
-               "if (!UpdateState.Unfinished(dir) && !SaveSlots.SeedKept(dir, had) && !SaveSlots.IsEmpty(dir, \"save_rando\", had))"
-               in launcher[max(0, at - 160):at + 10]]
-    check(len(opening) == 1, "the launcher changes saves as it opens, otherwise than for a randomizer's save with progress: %d" % len(opening))
-    check('if (!UpdateState.Unfinished(dir) && !SaveSlots.SeedKept(dir, had) && !SaveSlots.IsEmpty(dir, "save_rando", had)) '
-          'SaveSlots.SeedKeep(dir, had);' in launcher,
+    # (it is made once the window shows, after the backup, and after a change of save that was cut short is put right)
+    shown = launcher.index("protected override void OnShown(EventArgs e) {\n        if (!UpdateState.Unfinished(dir)) {")
+    ends = launcher.index("\n    }\n", shown)
+    made = launcher.index("public LauncherForm(")
+    opening = [at for at in calls if shown < at < ends or made < at < launcher.index("\n    }\n", made)]
+    check(len(opening) == 1 and shown < opening[0] < ends and
+          launcher.index("if (!BackupMade()) { Close(); return; }", shown) < launcher.index("if (!Recovered()) {", shown) < opening[0],
+          "the launcher changes saves as it opens, otherwise than for a randomizer's save with progress: %d" % len(opening))
+    check('if (!GameRunning() && !SaveSlots.SeedKept(dir, had) && !SaveSlots.IsEmpty(dir, "save_rando", had)) SaveSlots.SeedKeep(dir, had);' in launcher,
           "the seed kept when the launcher opens is kept for a save without progress too")
     check("void OnPlay() { OnPlay(mqMode); }" in launcher and "try { mqMode = MasterQuestOn && File.ReadAllText(ModeFile).Trim() == \"mq\"; } catch { }" in launcher,
           "with no game chosen yet, Continue does not play the normal game (or the randomizer's, by its switch)")

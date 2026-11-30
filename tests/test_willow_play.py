@@ -205,11 +205,9 @@ class WillowPlay(unittest.TestCase):
         for name, want in (("string[] DoorKeys = {", set(self.wp.DOOR_KEYS)),
                            ("DoorsRead = new HashSet<string> {", set(self.wp.DOORS_READ))):
             self.assertEqual(want, set(re.findall(r'"(rando_\w+)"', source[source.index(name):].split("}")[0])))
-        play = source[source.index("void OnPlay(bool masterQuest) {"):source.index("string RunRandomizer()")]
-        steps = [play.index(s) for s in ("own = answer == 0;", "string problem = RunRandomizer();",
-                                         "back = own && SaveSlots.SeedPutBack(dir, played, problem != null);",
-                                         "if (rando && SaveSlots.SeedUnfinished(dir)) {", "if (problem != null) {", "if (!Anyway(",
-                                         "else if (rando && !KeepSeed(played)) return;")]
+        play = source[source.index("public static bool PlaySeed("):source.index("static bool Keeping(")]
+        steps = [play.index(s) for s in ('own = answer == "own";', "string problem = tool();", "SeedIn(dir, name); back = true;", 'ask("back"', "if (SeedBad(dir)) {",
+                                         "if (problem == null) return Keeping(", 'ask(lost ? "moved" : "failed"')]
         self.assertEqual(sorted(steps), steps, "put back before anything is asked, and kept as the save's only when it was made")
 
     def test_the_new_settings_chosen_are_not_held_to_the_old_seed(self):
