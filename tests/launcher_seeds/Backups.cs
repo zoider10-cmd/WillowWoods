@@ -162,6 +162,16 @@ static class Backups {
         Say("with room for the saves alone, the seeds are left out and listed", "goes on", went, "never whole", SaveBackup.Found(dir) == "incomplete", "the seed is named", text.Contains("\nmissing user/save_slots/seeds/A/romfs/big.bin|there was no room for it\n"),
             "the save is there", File.Exists(P("backups/01/o/user/save_rando/a/progress.sav")), "no seed is", !Directory.Exists(P("backups/01/m")));
 
+        foreach (string at in new[] { "seeds/A", ".n", ".o/A", ".g/A", ".d" }) {
+            Make(); other = Path.Combine(Path.GetDirectoryName(dir), "another drive"); Directory.CreateDirectory(other);
+            string big = "user/save_slots/" + at + "/romfs/big.bin";
+            Put(big, new string('x', 40 << 20));
+            SaveBackup.Free = delegate { return 20 << 20; };
+            went = Go(other, null, "folder", "without");
+            text = File.Exists(P("backups/01/backup.txt")) ? File.ReadAllText(P("backups/01/backup.txt")) : "";
+            Say("a seed that waits never stops an incomplete one: " + at, "it stopped", went, "it isn't named", text.Contains("\nmissing " + big + "|there was no room for it\n"));
+            File.Delete(P(big));
+        }
         Make(); Go(null, null);
         string lacks = "";
         foreach (string l in File.ReadAllLines(P("backups/01/backup.txt"))) if (l.StartsWith("dir ")) {

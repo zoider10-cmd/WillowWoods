@@ -278,6 +278,9 @@ def main():
     check(-1 not in at and at == sorted(at) and flow.count("SeedKeep(") == 3 and "SaveSlots.SeedKeep(" not in play and
           0 < play.find("SaveSlots.PlaySeed(dir, AskSeed,") < play.find("if (!start) return;") < play.find("if (!RunCosmetics()) return;"),
           "Play asks about a failed seed tool before it puts the save's kept seed back, or keeps a seed the tool failed on (bug 167): %r" % at)
+    # (a damaged copy's list may be one that can't be read: only a whole copy's is looked at)
+    check("else if (!chosen && SeedWhole(kept).Length > 0 && (ItemsOf(kept).Count == 0 || Moved(kept, mod))) Protect(" in src,
+          "a damaged copy whose list can't be read stops Play")
     # (this one was after the part only Windows runs, where Linux never saw that it was out of date)
     check("return Keeping(name, ask, delegate { SeedKeep(dir, name, chosen); });" in flow and "if (own && SeedDiffers(dir, name)) {" in flow,
           "a save's seed is not kept at its Play, or the seed there is when another save is chosen is taken for its own")

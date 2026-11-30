@@ -232,6 +232,108 @@ static class Seeds {
             Lost(whole, new string[0], bad);
             Say("New seed for a save with progress costs no seed", bad);
         }
+        {   // New seed, with a file of the old one held by another program as that is cleaned up (readable, but not to be deleted)
+            var bad = new List<string>();
+            Make(Named("a healthy Play"));
+            string no;
+            using (new FileStream(P("user/save_slots/seeds/A/romfs/b.bin"), FileMode.Open, FileAccess.Read, FileShare.Read))
+                no = SaveSlots.SeedSet(dir, "A", new List<string> { "rando_chests=3", "rando_seed=8" });
+            bool eight = Array.IndexOf(File.ReadAllLines(P("hookshot_options.ini")), "rando_seed=8") >= 0;
+            // (Windows may refuse the move of a folder with an open file: then all is as it was. Either way, never one's files with the other's settings)
+            // (its first files are deleted before the held one is reached, so any part of it counts)
+            if (no == null && (!eight || Directory.Exists(P("mods/rando-seed")))) bad.Add("settings of 8: " + eight + ", and there is a live seed, or part of one");
+            if (no != null && (eight || Body("mods/rando-seed") != "FIVE" || Body("user/save_slots/seeds/A") != "FIVE" || SaveSlots.SeedState(dir, "A") != "whole"))
+                bad.Add("it failed (" + no + ") and isn't as it was");
+            if (!Bodies(true, false).Contains("FIVE")) bad.Add("FIVE is lost");
+            try { SaveSlots.SeedIn(dir, "A"); } catch (Exception ex) { bad.Add("threw " + ex.Message); }
+            if (no == null ? Directory.Exists(P("mods/rando-seed")) : Body("mods/rando-seed") != "FIVE") bad.Add("put in again, the live one isn't right");
+            Say("New seed with a file of the old one held", bad);
+        }
+        foreach (string how in new[] { "fits", "other number", "no b", "no stamp" }) {   // what a stop in New seed leaves
+            var bad = new List<string>();
+            Make(Named("a healthy Play"));
+            Directory.Delete(P("user/save_slots/seeds/A"), true);
+            Put("user/save_slots/seeds/A.txt", "rando_seed=8\nrando_chests=3\n");
+            Seed(new SeedAt { At = "user/save_slots/.g/A", Number = how == "other number" ? 7 : 8, Body = "WAITS", Items = new[] { "Bow" }, Wrong = how.StartsWith("no") ? how : "" });
+            if ((SaveSlots.SeedState(dir, "A") == "whole") != (how == "fits")) bad.Add("it is " + SaveSlots.SeedState(dir, "A"));
+            SaveSlots.SeedIn(dir, "A");
+            if (how == "fits" ? Body("mods/rando-seed") != "WAITS" : Directory.Exists(P("mods/rando-seed"))) bad.Add("live is " + Body("mods/rando-seed"));
+            if (Body("user/save_slots/.g/A") == null && Body("user/save_slots/seeds/A") == null) bad.Add("it was thrown away");
+            if (how == "other number") {   // (and the next New seed sets it aside, and clears its place)
+                string no = SaveSlots.SeedSet(dir, "A", new List<string> { "rando_chests=3", "rando_seed=9" });
+                if (no != null || !Bodies(true, true).Contains("WAITS") || Directory.Exists(P("user/save_slots/.g/A"))) bad.Add("the next one: " + no);
+            }
+            Say("New seed's old files: " + how, bad);
+        }
+        foreach (string what in new[] { "delete", "copy" }) {
+            var bad = new List<string>();
+            Make(Named("a healthy change of save"));
+            Seed(new SeedAt { At = "user/save_slots/.g/" + (what == "copy" ? "New" : "B"), Number = 6, Body = "WAITS", Items = new[] { "Bow" }, Wrong = "" });
+            string no = what == "copy" ? SaveSlots.Copy(dir, "save_rando", "A", "New") : SaveSlots.Delete(dir, "save_rando", "B");
+            if (no != null) bad.Add(no);
+            if (what == "copy" && (!Bodies(true, true).Contains("WAITS") || Body("user/save_slots/seeds/New") != "FIVE")) bad.Add("the copy has " + Body("user/save_slots/seeds/New"));
+            if (Directory.Exists(P("user/save_slots/.g/" + (what == "copy" ? "New" : "B")))) bad.Add("it is still there");
+            Say("New seed's old files, then " + what, bad);
+        }
+        // a new seed confirmed for a save that is started over: its progress goes first, and is never left on another seed
+        for (int at = 0; at <= 5; at++)
+            foreach (string what in new[] { "game", "held", "settings", "options" }) {
+                if (what != "game" && at > 0) continue;
+                var bad = new List<string>();
+                Make(Named("a healthy Play"));
+                int looks = 0, stop = at;
+                if (what == "game" && at > 0) SaveSlots.GameOpen = delegate { return ++looks >= stop; };
+                if (what == "settings") Directory.CreateDirectory(P("user/save_slots/seeds/A.txt.part"));
+                if (what == "options") Directory.CreateDirectory(P("hookshot_options.ini.part"));
+                FileStream held = what == "held" ? new FileStream(P("user/save_rando/x/progress.sav"), FileMode.Open, FileAccess.Read, FileShare.Read) : null;
+                string no = SaveSlots.SetNewSeed(dir, "A", new List<string> { "rando_chests=3", "rando_seed=8" }, true);
+                if (held != null) held.Close();
+                SaveSlots.GameOpen = delegate { return open; };
+                bool fine = what == "game" && at == 0, progress = File.Exists(P("user/save_rando/x/progress.sav"));
+                bool eight = Array.IndexOf(File.ReadAllLines(P("hookshot_options.ini")), "rando_seed=8") >= 0;
+                if ((no == null) != fine) bad.Add("it said " + no);
+                if (progress && (eight || Body("mods/rando-seed") != "FIVE" || SaveSlots.SeedState(dir, "A") != "whole" || SaveSlots.SeedDiffers(dir, "A")))
+                    bad.Add("there is progress, and its seed isn't as it was: " + SaveSlots.SeedState(dir, "A"));
+                if (what == "game" && at == 1 && !progress) bad.Add("the game was open first, and the progress is gone");
+                if (what == "held" && !progress) bad.Add("the progress is gone");
+                if (fine && (progress || !eight || Body("mods/rando-seed") != null)) bad.Add("done, but progress " + progress + ", live " + Body("mods/rando-seed"));
+                if (!progress && !fine && (eight || Body("mods/rando-seed") != "FIVE")) bad.Add("the old seed isn't the one it has: " + Body("mods/rando-seed"));
+                if (!Bodies(true, false).Contains("FIVE")) bad.Add("FIVE is lost");
+                Say("started over on a new seed: " + what + " " + at, bad);
+            }
+        {   // Copy save keeps a save's progress, its seed and its record, for when it is started over
+            var bad = new List<string>();
+            Make(Named("a healthy Play"));
+            string no = SaveSlots.Copy(dir, "save_rando", "A", "Kept") ?? SaveSlots.SetNewSeed(dir, "A", new List<string> { "rando_chests=3", "rando_seed=8" }, true) ??
+                        SaveSlots.Select(dir, "save_rando", "Kept");
+            if (no != null) bad.Add(no);
+            if (!File.Exists(P("user/save_rando/x/progress.sav")) || File.ReadAllText(P("user/save_rando/x/progress.sav")) != "A's") bad.Add("its progress isn't there");
+            if (Body("mods/rando-seed") != "FIVE" || Array.IndexOf(File.ReadAllLines(P("hookshot_options.ini")), "rando_seed=5") < 0) bad.Add("its seed is " + Body("mods/rando-seed"));
+            if (File.ReadAllText(P("rando/collected.txt")) != "A's record") bad.Add("its record isn't there");
+            Say("Copy save, then started over: the copy has its progress and its seed", bad);
+        }
+        foreach (bool both in new[] { false, true })   // (where a stop left a kept seed: the newest place first)
+            foreach (string place in new[] { ".o/A", "seeds/A.old" }) {
+                if (both && place != ".o/A") continue;
+                var bad = new List<string>();
+                Make(Named("a healthy Play"));
+                Directory.Delete(P("user/save_slots/seeds/A"), true);
+                Seed(new SeedAt { At = "user/save_slots/" + place, Number = 5, Body = "WAITS", Items = new[] { "Bow" }, Wrong = "" });
+                if (both) Seed(new SeedAt { At = "user/save_slots/seeds/A.old", Number = 5, Body = "OLDER", Items = new[] { "Nut" }, Wrong = "" });
+                if (SaveSlots.SeedState(dir, "A") != "whole") bad.Add("it is " + SaveSlots.SeedState(dir, "A"));
+                SaveSlots.SeedIn(dir, "A");
+                if (Body("mods/rando-seed") != "WAITS" || Body("user/save_slots/seeds/A") != "WAITS") bad.Add("live is " + Body("mods/rando-seed"));
+                Say("found where a stop left it: " + place + (both ? ", with an older one" : ""), bad);
+            }
+        foreach (var c in Cases.All) {   // a kept seed that can't be set aside (a file is in the folder's place) is never replaced
+            if (!c.Name.StartsWith("keep:") || c.Aside == null || Array.IndexOf(c.Aside, "FIVE") < 0 || Array.Exists(c.Seeds, x => x.At.Contains(".o"))) continue;
+            var bad = new List<string>();
+            Make(c);
+            Put("user/willow_seeds_set_aside", "a file");
+            try { if (SaveSlots.PlaySeed(dir, Ask(new[] { "no" }, false), delegate { }, Tool(c.Tool))) bad.Add("it was started"); } catch (Exception ex) { bad.Add("threw " + ex.Message); }
+            if (Body("user/save_slots/seeds/A") != "FIVE") bad.Add("kept is " + Body("user/save_slots/seeds/A"));
+            Say("never replaced when it can't be set aside: " + c.Name, bad);
+        }
         {   // an old seed in mods\.o is set aside and taken away before the tool runs
             var bad = new List<string>();
             var c = Array.Find(Cases.All, x => x.Name.StartsWith("an old seed that waits in mods never"));

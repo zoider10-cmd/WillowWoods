@@ -276,6 +276,9 @@ public static class SaveSlots {
         if (File.Exists(list)) foreach (string l in File.ReadAllLines(list)) if (Same(l.Substring(l.LastIndexOf('|') + 1).Trim(), name)) return true;
         return File.Exists(seed) || File.Exists(seed + ".was") || Directory.Exists(waits) || File.Exists(waits + ".collected.txt");
     }
+    // Where SeedSet lets a save's old kept files wait while it writes the new settings. A stop or a held file can leave them
+    // there beside settings that aren't theirs, so they are the save's only when they fit those (SeedFind)
+    static string NewSeedsOld(string dir, string name) { return Path.Combine(dir, "user", Folder, ".g", name); }
     // where an old one that a stop left can be: where it waits now, and for a kept one X.old (until 2026-11-30), when that is no save's
     static List<string> OldLeft(string dir, string to) {
         var found = new List<string> { SwapNames(dir, to)[1] };
@@ -496,6 +499,7 @@ public static class SaveSlots {
         files = kept;
         try {
             if (!Directory.Exists(kept)) foreach (string left in OldLeft(dir, kept)) if (files == kept && Directory.Exists(left)) files = left;
+            if (files == kept && !Directory.Exists(kept) && KeptOkAt(NewSeedsOld(dir, name), text)) files = NewSeedsOld(dir, name);
             if (!File.Exists(text) && File.Exists(text + ".was") && SeedOk(files, File.ReadAllLines(text + ".was"))) text += ".was";
         } catch { }
     }
@@ -551,10 +555,12 @@ public static class SaveSlots {
         foreach (string end in new[] { ".txt", ".txt.was", ".txt.part", ".txt.back" }) if (File.Exists(kept + end)) File.Delete(kept + end);
         RemoveTree(kept);   // (asked for: the save goes with its seed. Never X.old's, when that is a save)
         foreach (string left in OldLeft(dir, kept)) RemoveTree(left);
+        RemoveTree(NewSeedsOld(dir, name));
     }
     static bool SeedLeft(string dir, string name) {
         string kept = Path.Combine(SeedRoot(dir), name);
-        return File.Exists(kept + ".txt") || File.Exists(kept + ".txt.was") || Directory.Exists(kept) || OldLeft(dir, kept).Exists(Directory.Exists);
+        return File.Exists(kept + ".txt") || File.Exists(kept + ".txt.was") || Directory.Exists(kept) || OldLeft(dir, kept).Exists(Directory.Exists) ||
+            Directory.Exists(NewSeedsOld(dir, name));
     }
     // The seed there is now kept as that save's: it is the one it is played on from now. Only a whole one of these settings, or
     // rightly none. Other settings wait under another name while the files change: cut short between the two, the save has
@@ -578,7 +584,7 @@ public static class SaveSlots {
             return;
         }
         if (none) Protect(dir, kept, "Chests were turned off for \"" + name + "\".", KeptLines(dir, name), false);   // (nothing takes its place)
-        else if (!chosen && (ItemsOf(kept).Count == 0 || Moved(kept, mod))) Protect(dir, kept, "Another seed was made for \"" + name + "\".", KeptLines(dir, name), false);
+        else if (!chosen && SeedWhole(kept).Length > 0 && (ItemsOf(kept).Count == 0 || Moved(kept, mod))) Protect(dir, kept, "Another seed was made for \"" + name + "\".", KeptLines(dir, name), false);
         if (other) {
             if (File.Exists(aside)) File.Delete(aside);
             File.Move(text, aside);
@@ -883,14 +889,16 @@ public static class SaveSlots {
             string root = SeedRoot(dir), kept = Path.Combine(root, name);
             Directory.CreateDirectory(root);
             // (the files go aside first, whole: never another seed's files with these settings, nor half of them with the old)
-            string gone = SwapNames(dir, kept)[1];
+            string gone = NewSeedsOld(dir, name);
             CheckClosed(dir);
             SeedSettle(dir, name);
-            foreach (string left in OldLeft(dir, kept)) Protect(dir, left, "It was left by a change that was stopped.", null, true);
+            var lefts = OldLeft(dir, kept);
+            lefts.Add(gone);
+            foreach (string left in lefts) Protect(dir, left, "It was left by a change that was stopped.", null, true);
             Protect(dir, kept, "A new seed was made for \"" + name + "\".", KeptLines(dir, name), false);   // (an empty save's too)
             if (Same(Current(dir, Rando), name)) Protect(dir, LiveSettle(dir), "A new seed was made for \"" + name + "\".", null, false);
             CheckClosed(dir);
-            foreach (string left in OldLeft(dir, kept)) RemoveTree(left);
+            foreach (string left in lefts) RemoveTree(left);
             Directory.CreateDirectory(Path.GetDirectoryName(gone));
             bool had = Directory.Exists(kept);
             if (had) Directory.Move(kept, gone);
@@ -905,6 +913,16 @@ public static class SaveSlots {
         } catch (Exception ex) { return ex.Message; }
     }
 
+    // A new seed confirmed for that save (New seed's window). startOver: its progress goes first, so that none is ever left on
+    // another seed. Returns null, or what went wrong
+    public static string SetNewSeed(string dir, string name, List<string> lines, bool startOver) {
+        if (startOver) {
+            string error = StartOver(dir, Rando, name, true);
+            if (error != null) return error + "\n\nThe save's seed and its settings were not changed, but some of its progress may be gone already.";
+        }
+        string no = SeedSet(dir, name, lines);
+        return no == null || !startOver ? no : no + "\n\nThe save's old progress is gone, but its new seed could not be set.";
+    }
     // A save for a new game: the first that holds nothing and has no seed of its own, else one more (NewName). null: it
     // could not be made.
     public static string Free(string dir, string saveFolder) {
@@ -1100,6 +1118,7 @@ public static class SaveSlots {
                 if (SeedLeft(dir, clean)) {   // (of a save that is gone)
                     var of = OldLeft(dir, Path.Combine(SeedRoot(dir), clean));
                     of.Add(Path.Combine(SeedRoot(dir), clean));
+                    of.Add(NewSeedsOld(dir, clean));
                     foreach (string files in of)
                         Protect(dir, files, "It was kept for \"" + clean + "\", a save that is gone.", KeptLines(dir, clean), false);
                     SeedRemove(dir, clean);
@@ -1511,7 +1530,7 @@ public static class SaveBackup {
     static readonly string[][] Areas = { new[] { "s", "user/save_slots" }, new[] { "c", "user/save_copies" }, new[] { "m", "mods/rando-seed" },
                                          new[] { "a", "user/willow_seeds_set_aside" } };
     // (a seed, or what is made from one: left out of an incomplete backup when there is no room for it)
-    static readonly string[] Big = { "user/save_slots/seeds/", "user/save_slots/.n/", "user/save_slots/.d/", "user/willow_seeds_set_aside/", "user/willow_stage", "mods/" };
+    static readonly string[] Big = { "user/save_slots/seeds/", "user/save_slots/.n/", "user/save_slots/.o/", "user/save_slots/.g/", "user/save_slots/.d/", "user/willow_seeds_set_aside/", "user/willow_stage", "mods/" };
     static readonly string[] Trees = { "user/save", "user/save.old", "user/save_rando", "user/save_rando.old", "user/save_mq", "user/save_mq.old",
         "user/save_slots", "user/save_copies", "user/willow_seeds_set_aside", "mods/rando-seed", "mods/.n", "mods/.o", "mods/.d", "mods/.s" };
     static readonly string[] Written = { "hookshot_options.ini", "hookshot_cosmetics.ini", "hookshot_env.txt", "language.txt", "rando_last_settings.txt",
@@ -2454,7 +2473,7 @@ class RandoSeedForm : Form {
     // settings used)
     internal static string LastFile(string dir) { return Path.Combine(dir, "rando_last_settings.txt"); }
 
-    public RandoSeedForm(string dir, string save, string shown, Dictionary<string, int> initial = null) {
+    public RandoSeedForm(string dir, string save, string shown, Dictionary<string, int> initial = null, bool startOver = false) {
         this.dir = dir; this.save = save;
         Text = "New seed: " + shown;
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
@@ -2607,7 +2626,7 @@ class RandoSeedForm : Form {
             }
             try { File.WriteAllLines(LastFile(dir), lines.ToArray()); } catch { }   // (before the seed's number: settings only)
             lines.Add("rando_seed=" + LauncherForm.NewSeed());
-            string error = SaveSlots.SeedSet(dir, save, lines);
+            string error = SaveSlots.SetNewSeed(dir, save, lines, startOver);
             if (error != null) { MessageBox.Show(this, error, "Saves", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             DialogResult = DialogResult.OK; Close();
         };
@@ -2798,12 +2817,8 @@ class PlayChoiceForm : Form {
                 n = made;
             }
         }
-        using (var f = new RandoSeedForm(dir, n, SaveSlots.Shown(n, empty.Contains(n)).Replace(":  empty", "")))
+        using (var f = new RandoSeedForm(dir, n, SaveSlots.Shown(n, empty.Contains(n)).Replace(":  empty", ""), null, startOver))
             if (f.ShowDialog(this) != DialogResult.OK) { Fill(n); return; }
-        if (startOver) {
-            string error = SaveSlots.StartOver(dir, SaveCopies.Folders[Mode], n, true);
-            if (error != null) { MessageBox.Show(this, error, "Saves", MessageBoxButtons.OK, MessageBoxIcon.Warning); Fill(n); return; }
-        }
         Save = n;   // (Create and start: the window closes as Play does, and the launcher plays this save)
         DialogResult = DialogResult.OK; Close();
     }
@@ -2856,11 +2871,7 @@ class PlayChoiceForm : Form {
             }
             if (answer != 1) return;
         } else if (!SaveNameForm.Ask(this, dir, folder, ref n)) return;   // (an empty slot is named first)
-        using (var f = new RandoSeedForm(dir, n, n, seedSettings)) if (f.ShowDialog(this) != DialogResult.OK) { Fill(n); return; }
-        if (startOver) {   // (only now: a Cancel above changes nothing)
-            string error = SaveSlots.StartOver(dir, folder, n, true);
-            if (error != null) { MessageBox.Show(this, error, "Saves", MessageBoxButtons.OK, MessageBoxIcon.Warning); Fill(n); return; }
-        }
+        using (var f = new RandoSeedForm(dir, n, n, seedSettings, startOver)) if (f.ShowDialog(this) != DialogResult.OK) { Fill(n); return; }
         string chosen = SaveSlots.Select(dir, folder, n);
         if (chosen != null) { MessageBox.Show(this, chosen, "Saves", MessageBoxButtons.OK, MessageBoxIcon.Warning); Fill(n); return; }
         Save = n;

@@ -52,10 +52,14 @@ def main():
     check('a.gate_open = ini["rando_letter"] == 2' in seed and '(" gate open" if a.gate_open else "")' in seed, "Kakariko's gate Open is not the seed's")
     check(S.BOWLING_FREE == ("bowling_bag", "bowling_heart") and "gifts.update((h, g._replace(need=CHILD)) for h, g in list(gifts.items()) if g.key in BOWLING_FREE)" in seed,
           "Bombchu Bowling still asks for bombs")
-    # (the launcher: New seed's "Use this save" starts the save over once the seed is made, its new seed kept)
+    # (the launcher: New seed's "Use this save" and "Start it over" start the save over once the seed is confirmed, before it is
+    #  set: SetNewSeed, which tests/launcher_seeds/Seeds.cs runs. Until then nothing is deleted)
     launcher = read("launcher", "Launcher.cs")
     check("public static string StartOver(string dir, string saveFolder, string name, bool keepSeed = false)" in launcher and
-          "if (saveFolder == Rando && !keepSeed)" in launcher and "SaveSlots.StartOver(dir, SaveCopies.Folders[Mode], n, true)" in launcher and
+          "if (saveFolder == Rando && !keepSeed)" in launcher and launcher.count("SaveSlots.StartOver(") == 0 and
+          "string error = SaveSlots.SetNewSeed(dir, save, lines, startOver);" in launcher and
+          '.Replace(":  empty", ""), null, startOver))' in launcher and "new RandoSeedForm(dir, n, n, seedSettings, startOver)" in launcher and
+          launcher.count("new RandoSeedForm(") == 2 and "bool startOver = !empty.Contains(n);" in launcher and
           "startOver = answer == 1;" in launcher, "New seed's Use this save keeps the save's old progress")
     print("FAIL" if failed else "PASS: each overworld check by its own rule")
     return 1 if failed else 0
