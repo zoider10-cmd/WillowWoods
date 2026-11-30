@@ -7975,6 +7975,15 @@ TEMPLE_BOSSES = {"ForestTemple": "Forest Temple Phantom Ganon Heart", "FireTempl
                  "SpiritTemple": "Spirit Temple Twinrova Heart"}
 
 
+def shut_door(rule, progression):
+    """a check's rule with the Door of Time shut: a way that takes the stones' items (the Bomb Bag and the Boomerang) takes the
+    Silver Scale too, where it gates. The Sapphire needs Ruto's Letter, got by diving, and the tables count it as held
+    (too much for a child's way that takes both, never too little)"""
+    if rule is None or SSC not in progression:
+        return rule
+    return each(lambda way: frozenset(way) | {SSC} if frozenset((BB, BM)) <= frozenset(way) else way, rule)
+
+
 def castle_keys(rule, key_sets):
     """a check of Ganon's Castle with the small keys anywhere: the other dungeons' keys too ({a dungeon: its keys}). Its bridge
     waits on temples, whose keys could be behind it (too much where fewer temples open it, never too little)"""
@@ -11518,6 +11527,8 @@ def main():
             return time_late(hh, d, made, PROGRESSION) if late else made
         if late:
             needs = {h: time_late(h, spots[h][0], n, PROGRESSION) if h in spots else n for h, n in needs.items()}
+        if not a.open_door and not a.door_song:
+            needs = {h: shut_door(n, PROGRESSION) for h, n in needs.items()}
         nuts = gift_hash("scrub_nuts")   # (its grotto is blasted open, by the tables; its own line left that out. Too much, if it's open here)
         if needs.get(nuts) is not None:
             needs[nuts] = each(lambda way: frozenset(way) | {BB}, needs[nuts])
