@@ -215,6 +215,35 @@ class Whole(unittest.TestCase):
         self.assertIn("nothing to shuffle", done.stdout)
         self.assertFalse(os.path.lexists(self.mod))
 
+    def test_settings_that_cant_be_trusted_never_take_the_seed_away(self):
+        options = self.game / "hookshot_options.ini"
+        (self.game / "romfs").mkdir(parents=True)
+        bad = {"a Chests value there isn't": b"rando_on=1\nrando_chests=99\n", "a negative one": b"rando_on=1\nrando_chests=-1\n",
+               "none": b"rando_on=1\nrando_chests=\n", "words": b"rando_on=1\nrando_chests=all\n", "on in words": b"rando_on=yes\nrando_chests=3\n",
+               "a seed in words": b"rando_on=1\nrando_seed=abc\nrando_chests=3\n", "a folder": None}
+        for name, data in bad.items():
+            with self.subTest(name):
+                self.put()
+                if data is None:   # (there, but it can't be read: on Windows, another program can hold it)
+                    options.unlink()
+                    options.mkdir()
+                else:
+                    options.write_bytes(data)
+                done = subprocess.run([sys.executable, "-I", "-B", str(TOOL), str(self.game / "romfs"), "--if-changed"], cwd=self.game, text=True,
+                                      capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
+                self.assertNotEqual(0, done.returncode, done.stdout)
+                self.assertIn("Nothing written", done.stderr)
+                self.assertNotIn("Traceback", done.stderr)
+                self.assertTrue(self.there("rando_stamp.txt") and self.there("romfs/a.zs"))
+        options.rmdir()
+        for start in (b"\xef\xbb\xbf", b""):
+            for end in (b"\n", b"\r\n"):
+                options.write_bytes(start + end.join((b"rando_chests=3", b"rando_on=1", b"rando_seed=12", b"")))
+                got = seed.settings(str(self.game))
+                self.assertEqual((3, 1, 12), tuple(got[k] for k in ("rando_chests", "rando_on", "rando_seed")))
+        options.unlink()
+        self.assertEqual(0, seed.settings(str(self.game))["rando_on"], "no file: off, as before")
+
 
 if __name__ == "__main__":
     unittest.main()
