@@ -6,6 +6,12 @@
 - Dodongo's Cavern behind the Spirit Temple's door (either age): being an adult is no way to the Desert Colossus. From placement
   51; a seed made before keeps its rules, and so its items.
 - Child dungeons with Songs off: the Shadow Temple's door isn't one of those that move, and the tool stopped with a KeyError.
+- From placement 51 too, each of these only asks for more than before:
+  - the songs that the tables' rules name gate when they are shuffled (the Sun's Song, the Minuet and the Bolero counted as
+    being at their own lessons), and a Gold Skulltula is never given one
+  - with the Songs off and the Door of Time open, what needs the Song of Time asks for what the three stones ask for
+  - what the story holds back until a temple is done asks for what finishing that temple takes
+  - a dear shelf's wallet goes through the progressive step (the first wallet found is always the smaller one)
 
 It doesn't check that a seed can be finished.
 
@@ -54,6 +60,39 @@ def main():
     check("            ins = either_ways(door, ins, grown_way, placement)\n" in source, "main doesn't use it")
     check('if NOCTURNE not in PROGRESSION and "ShadowTemple" in door_access:' in source,
           "with Songs off, Child dungeons reads a door that doesn't move")
+    check(source.count("placement >= FINISH_FROM") == 3 and seed.FINISH_FROM == 51, "a seed made before would take the new rules")
+    named = set()
+    for name in ("overworld_rules.json", "dungeon_rules.json", "dungeon_rules_25.json"):
+        text = (ROOT / "tools" / "rando" / name).read_text(encoding="utf-8")
+        named |= {item for (song, _), item in seed.DUNGEON_AP_ITEMS.items() if item in seed.SONG_ITEMS and '"%s"' % song in text}
+    check(named <= seed.SONG_GATES | seed.SONG_MORE and seed.SONG_MORE == {seed.SUN, seed.MINUET, seed.BOLERO},
+          "the tables name a song that doesn't gate: %s" % sorted(named - seed.SONG_GATES - seed.SONG_MORE))
+    check(source.count("(tuple(SONG_GATES | SONG_MORE) if a.songs else ())") == 2 and "tuple(SONG_GATES)" not in source,
+          "a Gold Skulltula can be given a song")
+
+    table, progression = seed.dungeon_table(), frozenset(seed.ADULT | {seed.SSC, seed.BOW, seed.HAM})
+    stones = seed.ADULT | {seed.SSC}
+    song = next(h for h, e in table.items() if e[0] and all("Song of Time" in way for way in e[0]))
+    free = next(h for h, e in table.items() if e[0] and not any("Song of Time" in way for way in e[0]))
+    either = next(h for h, e in table.items() if e[0] and any("Song of Time" in way for way in e[0]) and
+                  not all("Song of Time" in way for way in e[0])) if any(
+        any("Song of Time" in way for way in e[0]) and not all("Song of Time" in way for way in e[0]) for e in table.values() if e[0]) else None
+    bow = frozenset((seed.BOW,))
+    for h, area, want in ((song, "ForestTemple", bow | stones), (song, "FireTemple", bow | stones), (free, "ForestTemple", bow),
+                          (either, "ForestTemple", bow), (free, "ShadowTemple", bow | stones), (free, "GerudoTrainingGround", bow | stones),
+                          (free, "InsideGanonCastle", bow | stones), (song, "InsideTheDekuTree", bow), (song, None, bow)):
+        if h is not None:
+            check(seed.time_late(h, area, bow, progression) == want, "the Song of Time, %s" % area)
+    check(seed.time_late(song, "ForestTemple", bow, frozenset((seed.BM,))) == bow | {seed.BM}, "a stone's item that the seed doesn't gate is asked for")
+    check(seed.time_late(song, "ForestTemple", None, progression) is None, "a check with no rule gets one")
+    check(set(seed.TEMPLE_BOSSES) >= {t for temples in seed.story_waits().values() for t in temples}, "a temple that is waited for has no boss")
+    check(all(seed.boss_heart(name) for name in seed.TEMPLE_BOSSES.values()), "a temple's boss isn't known")
+    late = source[source.index("    if placement >= FINISH_FROM and logic:\n"):][:1800]
+    check("late = not a.songs and (a.open_door or a.door_song)" in late and "for h, temples in story_waits().items():" in late and
+          "*(temple_done(d) for d in temples if d in TEMPLE_BOSSES)" in late and "made = skull_door(step(made), hh, d)" in late,
+          "main doesn't ask for them")
+    shelf = source[source.index("made = None if made is None else each(lambda w: w | wallet_need(shelf_prices[h]), made)"):][:420]
+    check("placement >= FINISH_FROM" in shelf and "made = step(made)" in shelf, "a shelf's wallet misses the progressive step")
     for line in failed:
         print("FAIL: " + line)
     if failed:
