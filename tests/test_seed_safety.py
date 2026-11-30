@@ -5,8 +5,10 @@ python -I -B tests/test_seed_safety.py"""
 import errno
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -214,6 +216,114 @@ class Linux(Base):
         self.assertEqual("no zstandard", menu.new_save(self.game, menu.free_save(self.game), ["rando_seed=8", "rando_chests=3"],
                                                        self.tool("fails")))
         self.assertIn("FIVE", self.whole())
+
+    def test_the_game_opened_during_a_question_stops_every_change(self):
+        for c in seed_cases.CASES:
+            if not c["answers"] or not c["want"].get("started"):
+                continue
+            with self.subTest(c["name"]):
+                self.make(c)
+                opened, ran, at = [False], [], []
+                answer, tool = self.ask(*c["answers"]), self.tool(c["tool"])
+
+                def ask(*question):
+                    opened[0] = True   # (while it is asked)
+                    at.append(self.tree())
+                    return answer(*question)
+
+                def run(*what):
+                    ran.append(opened[0])
+                    return tool(*what)
+                with mock.patch.object(play, "game_exe", lambda game: "/there/hookshot"), \
+                        mock.patch.object(play, "running", lambda exe: opened[0]):
+                    try:
+                        self.assertFalse(play.prepare(self.game, ask, run))
+                    except OSError as e:
+                        self.assertIn("is open", str(e))
+                self.assertEqual(at[0], self.tree())
+                self.assertNotIn(True, ran)
+
+    def test_the_game_open_stops_a_change_of_save(self):
+        c = next(c for c in seed_cases.CASES if c["name"] == "a healthy change of save")
+        self.make(c)
+        before = self.tree()
+        with mock.patch.object(play, "game_exe", lambda game: "/there/hookshot"), \
+                mock.patch.object(play, "running", lambda exe: True), self.assertRaises((OSError, menu.SaveError)) as stopped:
+            menu.switch(self.game, "B")
+        self.assertIn("is open", str(stopped.exception))
+        self.assertEqual(before, self.tree())
+
+    def test_a_seed_that_cannot_be_kept_can_be_tried_again(self):
+        c = next(c for c in seed_cases.CASES if c["name"] == "a first Play keeps the seed")
+        real = shutil.copytree
+        for answers, started in ((("again", "again"), True), (("again", "no"), False), ((), False)):
+            with self.subTest(answers=answers):
+                self.make(c)
+                self.asked.clear()
+
+                def full(*args, **more):
+                    if len(self.asked) < 2:
+                        raise OSError(28, "No space left on device")
+                    return real(*args, **more)
+                with mock.patch.object(shutil, "copytree", full):
+                    self.assertEqual(started, play.prepare(self.game, self.ask(*answers), self.tool("nothing")))
+                self.assertEqual("FIVE" if started else None, self.body("user/save_slots/seeds/A"))
+
+    def test_what_cannot_be_set_aside_is_never_replaced(self):
+        real = shutil.copytree
+        for c in seed_cases.CASES:
+            if not c["want"].get("aside") or c["left"]:
+                continue
+            with self.subTest(c["name"]):
+                self.make(c)
+                live, whole, ran = self.body("mods/rando-seed"), self.whole(), []
+
+                def full(source, *args, **more):
+                    if os.path.realpath(source) == os.path.realpath(play.seed_mod(self.game)):
+                        raise OSError(28, "No space left on device")
+                    return real(source, *args, **more)
+
+                def tool(*what):
+                    ran.append(what)
+                with mock.patch.object(shutil, "copytree", full), self.assertRaises((OSError, menu.SaveError)):
+                    if c["do"] == "switch":
+                        menu.switch(self.game, "B")
+                    else:
+                        play.prepare(self.game, self.ask(*c["answers"]), tool)
+                self.assertEqual((live, whole, []), (self.body("mods/rando-seed"), self.whole(), ran))
+                self.assertFalse(os.path.lexists(play.switching(self.game)))
+
+    def test_the_seed_tool_holds_the_lock_when_its_menu_is_killed(self):
+        import fcntl
+        self.make(seed_cases.CASES[0])
+        for name, text in (("image.bin", ""), ("hookshot", ""), ("romfs/x", ""),
+                           ("rando/rando_seed.py", "import time\nopen('tool.began', 'w').close()\ntime.sleep(1.5)\nopen('tool.ended', 'w').close()\n")):
+            self.put(name, text)
+        os.chmod(self.dir / "hookshot", 0o755)
+        menu_ = subprocess.Popen([sys.executable, "-I", "-B", str(ROOT / "builder/linux/willow_play.py"), self.game, "--prepare"],
+                                 env={"PATH": "/nonexistent"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        def wait(what):
+            end = time.monotonic() + 20
+            while not what():
+                self.assertLess(time.monotonic(), end, "it never came")
+                time.sleep(0.02)
+        wait((self.dir / "tool.began").exists)
+        menu_.kill()
+        menu_.wait()
+        lock = os.open(self.dir / "user/willow_play.lock", os.O_RDWR)
+        self.addCleanup(os.close, lock)
+
+        def free():
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+            except BlockingIOError:
+                return False
+        was_free, ended = free(), (self.dir / "tool.ended").exists()
+        wait((self.dir / "tool.ended").exists)
+        self.assertEqual((False, False), (was_free, ended))
+        wait(free)   # (and it goes with the tool)
 
 
 if __name__ == "__main__":
