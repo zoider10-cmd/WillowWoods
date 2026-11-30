@@ -147,6 +147,41 @@ class Whole(unittest.TestCase):
         self.assertEqual("stamp B", (self.mod / seed.FIRST_STAMP).read_text())
         self.assertTrue(self.there("checks.txt"), "the second go finds the rules' checks by it")
 
+    def test_the_second_go_takes_away_only_what_the_first_wrote(self):
+        self.put(stamp=False)
+        (self.mod / "mine.txt").write_text("the player's")
+        if os.name != "nt":
+            (self.mod / "gone").symlink_to("nowhere")
+        locked = self.mod / "locked.txt"
+        locked.write_text("the player's")
+        locked.chmod(0o444)
+        seed.finish_seed(str(self.mod), "stamp B", "spoiler B", True)
+        seed.remove_old(str(self.mod))
+        left = {p.name for p in self.mod.iterdir()}
+        self.assertEqual({"mine.txt", "locked.txt"} | ({"gone"} if os.name != "nt" else set()), left)
+        seed.finish_seed(str(self.mod), "stamp B", "spoiler B", False)
+        self.assertEqual("stamp B", (self.mod / "rando_stamp.txt").read_text())
+        locked.chmod(0o644)
+
+    @unittest.skipIf(os.name == "nt", "Windows syncs no folder")
+    def test_a_drive_that_cant_sync_a_folder_still_gets_a_seed(self):
+        import errno
+        import stat
+        real = os.fsync
+        for number, works in ((errno.EINVAL, True), (errno.ENOTSUP, True), (errno.EIO, False)):
+            def fsync(fd):
+                if stat.S_ISDIR(os.fstat(fd).st_mode):
+                    raise OSError(number, "folder")
+                real(fd)
+            self.put(stamp=False)
+            with mock.patch.object(os, "fsync", fsync):
+                if works:
+                    seed.finish_seed(str(self.mod), "stamp B", "spoiler B", False)
+                    self.assertGreater(seed.remove_old(str(self.mod)), 0)
+                else:
+                    with self.assertRaises(OSError):
+                        seed.finish_seed(str(self.mod), "stamp B", "spoiler B", False)
+
     def test_a_stamp_counts_only_with_every_file_there(self):
         self.put()
         self.assertTrue(seed.seed_whole(str(self.mod)))
@@ -154,6 +189,9 @@ class Whole(unittest.TestCase):
             self.put()
             (self.mod / rel).unlink()
             self.assertFalse(seed.seed_whole(str(self.mod)), rel)
+            self.put()
+            (self.mod / rel).write_text("")
+            self.assertFalse(seed.seed_whole(str(self.mod)), rel + " is empty")
 
     def test_main_uses_them(self):
         source = TOOL.read_text(encoding="utf-8")
@@ -163,6 +201,7 @@ class Whole(unittest.TestCase):
         self.assertNotIn('open(stamp_path, "w"', source)
         self.assertNotIn('"spoiler.txt"), "w"', source)
         self.assertIn('was_path = os.path.join(mod, FIRST_STAMP) if SECOND_GO else stamp_path\n', source)
+        self.assertEqual(1, source.count("open(stamp_path"), "only today's stamp is compared with the finished one")
         self.assertIn("was = open(was_path, encoding", source)
         self.assertIn("if seed_whole(mod) and open(stamp_path, encoding=\"utf-8\").read() == stamp:", source)
 

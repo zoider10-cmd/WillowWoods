@@ -48,7 +48,8 @@ class WillowPlay(unittest.TestCase):
         self.put("user/save_slots/save_rando.txt", "Save 3\n1|Save 1\n2|Save 3\n")
         self.put("user/save_rando/acc/progress.sav", "progress")
         self.put("mods/rando-seed/romfs/a.bin", "seed five")
-        self.put("mods/rando-seed/rando_stamp.txt", "finished")   # (what the seed tool writes last)
+        self.put("mods/rando-seed/rando_manifest.txt", "romfs/a.bin\n")
+        self.put("mods/rando-seed/rando_stamp.txt", "placement 50 seed 5 chests 3\nfixes 1\n")   # (what the seed tool writes last)
         self.asked, self.ran = [], []
 
     def put(self, name, text):
@@ -263,7 +264,8 @@ class WillowPlay(unittest.TestCase):
                 shutil.rmtree(root, ignore_errors=True)
                 for number in ("5", "9"):   # (5 is kept; 9 is the seed there is when it is kept in its place)
                     self.put("hookshot_options.ini", "rando_on=1\nrando_seed=%s\nrando_chests=3\n" % number)
-                    for name, text in (("romfs/a.bin", "seed " + number), ("rando_stamp.txt", "finished"),
+                    for name, text in (("romfs/a.bin", "seed " + number), ("rando_manifest.txt", "romfs/a.bin\n"),
+                                       ("rando_stamp.txt", "placement 50 seed %s chests 3\n" % number),
                                        ("checks.txt", "Forest|Chest|F|CA|1 2 3|-|00000000000000aa|Item %s\n" % number)):
                         self.put("mods/rando-seed/" + name, text)
                     if number == "5":
@@ -301,6 +303,98 @@ class WillowPlay(unittest.TestCase):
                 if count[0] < fail:
                     break
             self.assertGreater(fail, 3)
+
+    KEPT = "user/save_slots/seeds/Save 3"
+
+    def live(self):
+        return {k: v for k, v in self.tree().items() if k.startswith("mods/")}
+
+    def test_a_kept_copy_that_is_not_whole_never_replaces_the_seed_there_is(self):
+        # (v0.1.10's copies could stop part way, and it hid that. Whatever the tool then does, the whole one stays)
+        for gone in ("romfs/a.bin", "rando_stamp.txt", "rando_manifest.txt"):
+            for empty in (False, True):
+                with self.subTest(gone=gone, empty=empty):
+                    self.run_on_a_seed()
+                    kept = self.game / self.KEPT / gone
+                    kept.write_text("") if empty else kept.unlink()
+                    before = self.live()
+                    self.assertTrue(self.prepare(self.ask("yes"), self.tool("no zstandard")))
+                    self.assertEqual(before, self.live())
+                    self.assertTrue(self.wp.seed_ok(str(self.game / self.KEPT), self.wp.read_lines(str(self.game / self.KEPT) + ".txt")))
+
+    def test_a_kept_copy_with_anothers_settings_never_replaces_the_seed_there_is(self):
+        self.run_on_a_seed()
+        self.put(self.KEPT + ".txt", "rando_seed=9\nrando_chests=3\n")   # (v0.1.10 wrote the settings first, then stopped)
+        self.put("hookshot_options.ini", "rando_on=1\nrando_seed=9\nrando_chests=3\n")
+        self.put("mods/rando-seed/rando_stamp.txt", "placement 42 seed 9 chests 3\n")
+        self.seed_files(self.other_seeds()[0])
+        before = self.live()
+        self.prepare(self.ask("no"), self.tool("no zstandard"))
+        self.assertEqual(before, self.live())
+
+    def test_moved_items_with_no_whole_copy_are_asked_about_and_never_kept(self):
+        self.run_on_a_seed()
+        (self.game / self.KEPT / "romfs/a.bin").unlink()
+        (self.game / "mods/rando-seed/romfs/a.bin").unlink()   # (nor is the seed there whole: nothing to keep instead)
+        before = {k: v for k, v in self.tree().items() if k.startswith(self.KEPT)}
+        self.assertFalse(self.prepare(self.ask("no"), self.writes(self.other_seeds()[0])))
+        self.assertIn("moved its items", self.asked[-1][1])
+        self.assertEqual(before, {k: v for k, v in self.tree().items() if k.startswith(self.KEPT)})
+
+    def test_an_unfinished_seed_with_no_copy_is_made_again_only_after_asking(self):
+        (self.game / "mods/rando-seed/rando_stamp.txt").unlink()
+        for answer in ("no", None):
+            self.assertFalse(self.prepare(self.ask(answer), self.tool()))
+            self.assertEqual([], self.ran, "the tool ran before the answer")
+        self.assertIn("items can move", self.asked[-1][1])
+
+        def tool(game, script, *rest):
+            self.put("mods/rando-seed/rando_stamp.txt", "placement 51 seed 5 chests 3\n")
+        self.assertTrue(self.prepare(self.ask("yes"), tool))
+
+    def test_a_save_with_none_kept_has_its_seed_kept_before_the_tool_runs(self):
+        self.seed_files(self.CHECKS)
+        before = self.live()
+        self.assertFalse(self.prepare(self.ask("no"), self.writes(self.other_seeds()[0])))
+        self.assertEqual(before, self.live())
+        self.assertEqual("seed five", self.read(self.KEPT + "/romfs/a.bin"))
+
+    def test_a_kept_seed_waiting_under_its_old_name_comes_back(self):
+        self.run_on_a_seed()
+        text, kept = self.read(self.KEPT + ".txt"), self.game / self.KEPT
+        os.rename(kept, str(kept) + ".old")
+        self.put("mods/rando-seed/romfs/a.bin", "another save's")
+        self.wp.seed_in(str(self.game), "Save 3")
+        self.assertEqual(["seed five"] * 2, [self.read("mods/rando-seed/romfs/a.bin"), self.read(self.KEPT + "/romfs/a.bin")])
+        # (and its settings, put aside before its files changed)
+        os.rename(str(kept) + ".txt", str(kept) + ".txt.was")
+        self.wp.seed_kept(str(self.game), "Save 3")
+        self.assertEqual(text, self.read(self.KEPT + ".txt"))
+        # (not beside files of another seed: those were changed already)
+        os.rename(str(kept) + ".txt", str(kept) + ".txt.was")
+        self.put(self.KEPT + "/rando_stamp.txt", "placement 50 seed 9 chests 3\n")
+        self.wp.seed_kept(str(self.game), "Save 3")
+        self.assertFalse(os.path.exists(str(kept) + ".txt"))
+
+    def test_a_copy_that_fails_leaves_nothing_behind_and_a_link_is_no_dead_end(self):
+        import shutil
+        files, target = self.game / "from", self.game / "target"
+        self.put("from/a", "new")
+
+        def half(source, new, **more):
+            os.makedirs(new)
+            raise OSError(28, "No space left on device")
+        self.put("target/a", "old")
+        with mock.patch.object(shutil, "copytree", half), self.assertRaises(OSError):
+            self.wp.replace_tree(str(files), str(target))
+        self.assertEqual(["old", False], [self.read("target/a"), os.path.lexists(str(target) + ".new")])
+        shutil.rmtree(target)
+        self.put("elsewhere/a", "the player's")
+        target.symlink_to(self.game / "elsewhere")
+        for _ in range(3):
+            self.wp.replace_tree(str(files), str(target))
+            self.assertEqual(["new", "the player's"], [self.read("target/a"), self.read("elsewhere/a")])
+            self.assertFalse(os.path.lexists(str(target) + ".old"))
 
     def test_a_seed_that_failed_is_never_kept(self):
         for answer, started in (("yes", True), ("no", False), (None, False)):
