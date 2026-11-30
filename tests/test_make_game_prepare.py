@@ -154,6 +154,47 @@ class LanguageTests(unittest.TestCase):
         os.remove(os.path.join(self.out, "language.txt"))
         self.assertEqual(make_game.build_language(a, self.out), "fr")
 
+    def test_the_folders_language_is_read_as_the_game_reads_it(self):
+        # (host/nn_applet.c: a BOM, spaces, either case, words after the code. What it can't read, such as UTF-16, is no code)
+        path = os.path.join(self.out, "language.txt")
+        for data, code in ((b"\xef\xbb\xbffr\n", "fr"), (b"FR\r\n", "fr"), (b"pt-br", "pt-BR"), (b"\t fr French\n", "fr"),
+                           (b"# caf\xe9\n\xe9\nzh-HANT\n", "zh-Hant"), (b"\xef\xbb\xbf# words\nde\n", "de"), (b"nothing\n", None),
+                           ("fr\n".encode("utf-16"), None)):
+            with self.subTest(data=data):
+                Path(path).write_bytes(data)
+                self.assertEqual(code, make_game.folder_language(self.out))
+
+    def test_a_language_file_held_for_a_moment_is_still_read(self):
+        self.folder_says("de")
+        real, left = open, [3]
+
+        def held(path, *args, **kwargs):
+            if str(path).endswith("language.txt") and left[0]:
+                left[0] -= 1
+                raise PermissionError(13, "held")
+            return real(path, *args, **kwargs)
+        with mock.patch.object(make_game, "open", held, create=True), mock.patch.object(make_game, "ON_WINDOWS", True), \
+                mock.patch.object(make_game.time, "sleep"):
+            self.assertEqual("de", make_game.folder_language(self.out))
+
+    def test_the_finish_leaves_the_right_language_file_alone(self):
+        # (so one that is held or read-only can't stop an update after its files are swapped)
+        source = Path(make_game.__file__).read_text(encoding="utf-8")
+        at = source.index("    write_whole(language, ") if "    write_whole(language, " in source else -1
+        self.assertIn("if folder_language(out) != a.language:", source[at - 200:at + 20])
+
+    def test_an_unexpected_errors_words_dont_name_the_account(self):
+        home = os.path.join(self.dir.name, "Jane Doe")
+        for text, want in ((os.path.join(home, "Games", "x"), os.path.join("~", "Games", "x")),
+                           (repr(os.path.join(home, "Games")), repr(os.path.join("~", "Games"))),
+                           (home + " Smith", home + " Smith"), (home + "son", home + "son"), ("no path", "no path")):
+            with self.subTest(text=text), mock.patch.object(make_game.os.path, "expanduser", return_value=home):
+                self.assertEqual(want, make_game.no_home(text)) if not text.startswith(home + " ") else None
+        source = Path(make_game.__file__).read_text(encoding="utf-8")
+        end = source[source.index("            import traceback\n"):]
+        self.assertIn("print(no_home(traceback.format_exc()), flush=True)", end)
+        self.assertIn("no_home(str(e))[:300]", end)
+
     def test_the_systems_language_is_the_closest_the_game_has(self):
         for name, code in (("de_DE.UTF-8", "de"), ("de-AT", "de"), ("en_GB.UTF-8", "en-GB"), ("en_AU.UTF-8", None), ("fr_CA", "fr-CA"),
                            ("fr_BE.UTF-8@euro", "fr"), ("es_ES.UTF-8", "es"), ("es", "es"), ("es_MX.UTF-8", "es-419"), ("es-419", "es-419"),
