@@ -449,14 +449,20 @@ def undo(game, part):
         pass
 
 
-def ensure(game, ask, pick, say, closed):
+def ensure(game, ask, pick, say, closed, notice=lambda text: None):
     """Whether this version may go on to change things: there is a whole backup for its STEP (made here when there is none), or the
     player chose to go on with an incomplete one. Nothing else is changed. ask: willow_play.py choose; pick(): a folder, or None;
-    say(text); closed(): raises when the game is open, and that error is this one's too"""
+    say(text); closed(): raises when the game is open, and that error is this one's too. notice(text): said as it begins (the
+    owner's 629 MB took 8 s), never waited for"""
     if found(game):
         return True
     was, home = earlier(game), root(game)
     place, other, failed = home, None, set()
+    try:
+        notice("Making a backup of your saves, seeds, Tracker records and settings, before this version first changes them. It is made "
+               "once for this version, and can take a while. The menu or game opens when it is ready.")
+    except OSError:
+        pass
 
     def made(where, partial=False):
         try:

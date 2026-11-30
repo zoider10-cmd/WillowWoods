@@ -394,13 +394,7 @@ def inform(title, text, which=shutil.which, run=subprocess.run):
         pass
 
 
-def notice(text):
-    try:
-        if shutil.which("notify-send"):
-            subprocess.Popen(["notify-send", "--app-name=" + play.NAME, play.NAME, text],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError:
-        pass
+notice = play.notice
 
 
 def choose_save(game, ask):

@@ -674,6 +674,16 @@ def choose(title, text, choices, which=shutil.which, run=subprocess.run):
     return answer if done.returncode == 0 and answer in [tag for tag, _ in choices] else None
 
 
+def notice(text):
+    """a notice that waits for nothing"""
+    try:
+        if shutil.which("notify-send"):
+            subprocess.Popen(["notify-send", "--app-name=" + NAME, NAME, text],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
 def choose_folder(which=shutil.which, run=subprocess.run):
     """a folder the player chose, or None"""
     title = "A folder for the backup"
@@ -892,7 +902,7 @@ def main(argv, before=None):
                  "Keep the game folder as it is and ask for help:\n%s\n\nWhat was being done is in:\n%s" % (HELP, switching(game)))
             return 1
         # (before anything is changed, the menu's own changes too)
-        if not willow_backup.ensure(game, choose, choose_folder, tell, lambda: check_closed(game)):
+        if not willow_backup.ensure(game, choose, choose_folder, tell, lambda: check_closed(game), notice):
             return 1
         if before and not before(game):
             return 0

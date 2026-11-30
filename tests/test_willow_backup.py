@@ -81,8 +81,8 @@ class Backup(unittest.TestCase):
             return answer
         return asked
 
-    def ensure(self, *answers, folder=None, closed=lambda: None):
-        return backup.ensure(self.game, self.ask(*answers), lambda: folder, self.said.append, closed)
+    def ensure(self, *answers, folder=None, closed=lambda: None, notice=lambda text: None):
+        return backup.ensure(self.game, self.ask(*answers), lambda: folder, self.said.append, closed, notice)
 
     def made(self):
         root = self.dir / "backups"
@@ -156,6 +156,21 @@ class Backup(unittest.TestCase):
             self.assertTrue(self.ensure())
         self.assertEqual(["01", "02"], self.made())
         self.assertEqual(first, {k: v for k, v in self.tree(self.dir / "backups", ()).items() if k.startswith("01/")})
+
+    def test_it_says_that_it_is_making_one_before_it_begins_and_only_then(self):
+        # (the owner's 629 MB took 8 s: with nothing said, it looks as if nothing happened)
+        noticed = []
+        self.assertTrue(self.ensure(notice=lambda text: noticed.append((text, self.made()))))
+        self.assertEqual([[]], [made for _, made in noticed])
+        self.assertIn("backup", noticed[0][0])
+        self.assertTrue(self.ensure(notice=noticed.append))
+        self.assertEqual(1, len(noticed), "said again at a later start")
+        # (a notice that can't be shown stops nothing)
+        shutil.rmtree(self.dir / "backups")
+
+        def fails(text):
+            raise OSError("no notices here")
+        self.assertTrue(self.ensure(notice=fails))
 
     def test_one_that_is_gone_or_wrong_does_not_count_and_is_left(self):
         def file_gone(top):
