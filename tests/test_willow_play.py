@@ -15,6 +15,21 @@ ROOT = Path(__file__).resolve().parent.parent
 RUN_ALL_SKIP = {"windows": "Linux's Play (fcntl, /proc)"}
 
 
+# (no check here can open a window, whatever it or the code does wrong: no dialog program is found, and there is no screen. It
+#  happened on 2026-11-29: a new message waited for a click, and the whole check with it)
+QUIET = mock.patch.dict(os.environ, {"PATH": "/nonexistent"})
+
+
+def setUpModule():
+    QUIET.start()
+    for name in ("DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS"):
+        os.environ.pop(name, None)
+
+
+def tearDownModule():
+    QUIET.stop()
+
+
 def load():
     spec = importlib.util.spec_from_file_location("willow_play", ROOT / "builder" / "linux" / "willow_play.py")
     module = importlib.util.module_from_spec(spec)
@@ -33,6 +48,7 @@ class WillowPlay(unittest.TestCase):
         self.put("user/save_slots/save_rando.txt", "Save 3\n1|Save 1\n2|Save 3\n")
         self.put("user/save_rando/acc/progress.sav", "progress")
         self.put("mods/rando-seed/romfs/a.bin", "seed five")
+        self.put("mods/rando-seed/rando_stamp.txt", "finished")   # (what the seed tool writes last)
         self.asked, self.ran = [], []
 
     def put(self, name, text):
@@ -188,7 +204,8 @@ class WillowPlay(unittest.TestCase):
         play = source[source.index("void OnPlay(bool masterQuest) {"):source.index("string RunRandomizer()")]
         steps = [play.index(s) for s in ("own = answer == 0;", "string problem = RunRandomizer();",
                                          "back = own && SaveSlots.SeedPutBack(dir, played, problem != null);",
-                                         "if (problem != null) { if (!Anyway(", "else if (rando) SaveSlots.SeedKeep(dir, played);")]
+                                         "if (problem != null) {", "if (!back && SaveSlots.SeedUnfinished(dir)) {", "if (!Anyway(",
+                                         "else if (rando) SaveSlots.SeedKeep(dir, played);")]
         self.assertEqual(sorted(steps), steps, "put back before anything is asked, and kept as the save's only when it was made")
 
     def test_the_new_settings_chosen_are_not_held_to_the_old_seed(self):

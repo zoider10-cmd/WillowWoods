@@ -205,6 +205,11 @@ public static class SaveSlots {
             if (Directory.Exists(SeedMod(dir))) SaveCopies.CopyTree(SeedMod(dir), kept);
         } catch { }
     }
+    // (there is a seed, without what its tool writes last)
+    public static bool SeedUnfinished(string dir) {
+        string mod = Path.Combine(dir, "mods", "rando-seed");
+        return Directory.Exists(mod) && !File.Exists(Path.Combine(mod, "rando_stamp.txt"));
+    }
     public static bool SeedKept(string dir, string name) { return File.Exists(Path.Combine(SeedRoot(dir), name) + ".txt"); }
 
     // (the randomizer's settings that move no item: changed on a save being played, its seed is written again as it was,
@@ -2173,6 +2178,18 @@ public static class UpdateState {
         return null;
     }
 
+    // the builders that were downloaded to root, whole: one that is being unpacked, or was stopped in it, is in a .part folder
+    public static string[] Fetched(string root) {
+        var all = new List<string>();
+        try {
+            foreach (string d in Directory.GetDirectories(root)) {
+                if (d.EndsWith(".part", StringComparison.OrdinalIgnoreCase)) continue;
+                all.Add(Path.Combine(d, "HookshotBuilder", "HookshotBuilder.exe"));
+            }
+        } catch { }
+        return all.ToArray();
+    }
+
     // the newest version of these builders that are there, of those not older than have; "" when there is none
     public static string ReadyVersion(string have, params string[] builders) {
         string best = "";
@@ -2181,6 +2198,7 @@ public static class UpdateState {
                 if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) continue;
                 string tools = Path.Combine(Path.GetDirectoryName(exe), "tools", "version.txt");
                 string v = File.Exists(tools) ? File.ReadAllText(tools).Trim() : "";
+                if (v.Contains("-") && !have.Contains("-")) continue;   // (a test's, such as v0.1.999-test: never for a release)
                 if (v.Length > 0 && !Lower(v, have) && (best.Length == 0 || Lower(best, v))) best = v;
             } catch { }
         }
@@ -5341,7 +5359,7 @@ class LauncherForm : Form {
     // every builder that can be on this PC for this folder: the one that made it, and all that were downloaded here
     string[] Builders() {
         var all = new List<string> { MadeBy() };
-        try { foreach (string d in Directory.GetDirectories(FetchedRoot())) all.Add(Path.Combine(d, "HookshotBuilder", "HookshotBuilder.exe")); } catch { }
+        all.AddRange(UpdateState.Fetched(FetchedRoot()));
         return all.ToArray();
     }
 
@@ -6339,7 +6357,16 @@ class LauncherForm : Form {
         const string own_back = "The save's own seed and settings were put back, as they were when you last played it. Any randomizer setting " +
                                 "changed since is undone.";
         // (a seed the tool failed on is never kept as the save's)
-        if (problem != null) { if (!Anyway("The randomizer seed could not be made", problem + (back ? "\n\n" + own_back : ""))) return; }
+        if (problem != null) {
+            // (an unfinished seed is never played: the next Play would make it again, with its items elsewhere, under the save)
+            if (!back && SaveSlots.SeedUnfinished(dir)) {
+                MessageBox.Show(this, "The randomizer seed could not be made, and the one there is not finished, so the game was not started: " +
+                                "your items would be moved when it is made again. Choose Play to try again.\n\n" + problem, Fork.Name,
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (!Anyway("The randomizer seed could not be made", problem + (back ? "\n\n" + own_back : ""))) return;
+        }
         else if (back) {
             if (MessageBox.Show(this, "Making the seed of \"" + played + "\" again would have moved its items, so it was not kept. " + own_back +
                                 "\n\nStart the game?", Fork.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;

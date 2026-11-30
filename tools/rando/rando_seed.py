@@ -13254,17 +13254,31 @@ def go(name):
     return done.returncode, said, done.stderr, apart
 
 
+def unfinish():
+    """The first go alone lacks the named check rules: it is made again, and the launchers don't let it be played. Its spoiler
+    goes before its stamp: a spoiler without one is taken for a seed from before Major items (main). checks.txt stays: the
+    next try finds the rules' checks by it"""
+    if STAMP_PATH:
+        for path in (os.path.join(os.path.dirname(STAMP_PATH), "spoiler.txt"), STAMP_PATH):
+            with contextlib.suppress(OSError):
+                os.remove(path)
+
+
 def make():
     """main, and the goes after it: a first seed's second go; and a seed from before USER_RULES_FOUND tried with its check
     rules' lines, then with none. The first that comes out as its spoiler is written, else the nearer (a newer
     version's words differ)"""
     def last(name):
-        code, said, errors, _ = go(name)
+        try:
+            code, said, errors, _ = go(name)
+        except BaseException:
+            if name == "second":
+                unfinish()
+            raise
         print("\n".join(said))
         if code:
-            if name == "second" and STAMP_PATH:   # (the first go alone lacks the named check rules: it is made again, never kept as finished)
-                with contextlib.suppress(OSError):
-                    os.remove(STAMP_PATH)
+            if name == "second":
+                unfinish()
             sys.exit(errors.strip() or "the seed tool stopped (%d)" % code)
     stopped = None
     try:

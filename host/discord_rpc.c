@@ -354,7 +354,7 @@ static void presence_main(void) {
             }
             reread_at = now_ms() + 15000;
         }
-        if (!rx_option(HOS_OPT_DISCORD, 1)) {   /* the Insert menu's row, off */
+        if (!rx_option(HOS_OPT_DISCORD, 0)) {   /* the Insert menu's row, off; or not known yet (no renderer): nothing is sent */
             if (ipc != IPC_NONE) ipc_close(ipc), ipc = IPC_NONE;
             continue;
         }

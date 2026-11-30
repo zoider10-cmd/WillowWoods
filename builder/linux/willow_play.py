@@ -370,6 +370,11 @@ def anyway(title, problem, ask):
                [("no", "Don't start the game (recommended)"), ("yes", "Start the game anyway")]) == "yes"
 
 
+def unfinished_seed(game):
+    """there is a seed, without what its tool writes last (rando_seed.py: rando_stamp.txt)"""
+    return os.path.isdir(seed_mod(game)) and not os.path.isfile(os.path.join(seed_mod(game), "rando_stamp.txt"))
+
+
 def prepare(game, ask=choose, tool=run_tool):
     """the seed and the colours, as Play makes them. False: the game is not to be started"""
     if rando_on(game):
@@ -394,6 +399,10 @@ def prepare(game, ask=choose, tool=run_tool):
                 return False
         elif problem is None:
             seed_keep(game, name)
+        elif not put_back and unfinished_seed(game):
+            tell("The randomizer seed could not be made, and the one there is not finished, so the game was not started: your "
+                 "items would be moved when it is made again. Choose Play to try again.\n\n" + problem)
+            return False
         elif not anyway("The randomizer seed could not be made", problem, ask):
             return False
     problem = tool(game, "rando_cosmetics.py", "cosmetics", cosmetics_on(game), "last_cosmetics.txt")

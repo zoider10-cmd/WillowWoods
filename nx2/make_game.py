@@ -1533,7 +1533,7 @@ def drop_stale_objects(work):
 
 
 def swap_optional(new, dst):
-    """new in dst's place. A list the game runs without: one that stays held is left as it was, since a stop here, after the
+    """new in dst's place; whether it is. A list the game runs without: one that stays held is left as it was, since a stop here, after the
     game's files are in, would leave the game shut"""
     try:
         patient(lambda: os.replace(new, dst), 40)
@@ -1541,6 +1541,8 @@ def swap_optional(new, dst):
         print("%s was left as it was: %s" % (dst, e.strerror or e), flush=True)
         with contextlib.suppress(OSError):
             os.remove(new)
+        return False
+    return True
 
 
 def seed_pipelines(out):
@@ -1571,7 +1573,8 @@ def seed_pipelines(out):
     except OSError:
         pass
     shutil.copyfile(seed, dst + ".part")   # (whole or not at all: only its first bytes are looked at above)
-    swap_optional(dst + ".part", dst)
+    if not swap_optional(dst + ".part", dst):
+        return
     print("the shipped pipeline list: %d KB, built before the first title" % (os.path.getsize(seed) >> 10), flush=True)
 
 
@@ -1603,7 +1606,8 @@ def ship_state_list(out):
     if not same:
         with open(dst + ".new", "wb") as f:
             f.write(data)
-        swap_optional(dst + ".new", dst)
+        if not swap_optional(dst + ".new", dst):
+            return
     print("the shipped pipeline state list: %d pipelines" % len(recs), flush=True)
 
 
@@ -1721,12 +1725,13 @@ def prepare_shaders(cmd, folder=None, silence=PREPARE_SILENCE):
 def folder_language(out):
     """the language a game folder was built in: the code line of its language.txt"""
     try:
-        with open(os.path.join(out, "language.txt"), encoding="utf-8") as f:
+        # (an old encoding's letters, in its comments, are no reason to lose the code: the game reads it, host/nn_applet.c)
+        with open(os.path.join(out, "language.txt"), encoding="utf-8", errors="replace") as f:
             for line in f:
                 line = line.strip()
                 if line and not line.startswith("#") and any(line == code for code, _ in LANGUAGES):
                     return line
-    except (OSError, UnicodeError):   # (saved in another encoding: as if there were none)
+    except OSError:
         pass
     return None
 
@@ -3712,7 +3717,7 @@ def cli():
                 say("error", drive_error(e))
                 sys.exit(1)
             say("error", "The builder stopped on an error it did not expect: %s: %s. Please send the text under Show details to the "
-                "Hookshot issues page." % (type(e).__name__, str(e)[:300]))
+                "Willow Woods issues page (it can name your account and folders: read it first)." % (type(e).__name__, str(e)[:300]))
             sys.exit(1)
 
 

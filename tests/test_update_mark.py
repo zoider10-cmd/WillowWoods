@@ -730,7 +730,7 @@ class BesideTheFinish(unittest.TestCase):
                             mock.patch.object(pipeline_states, "pack", lambda recs: b"new list"), \
                             mock.patch("builtins.print", lambda *a, **k: said.append(str(a[0]))):
                         getattr(make_game, what)(os.path.join(tmp, "game"))
-                    self.assertEqual((tries == 999, tries != 999), (any("left as it was" in s for s in said), any("shipped" in s for s in said)))
+                    self.assertEqual((tries == 999, tries != 999), (any("left as it was" in s for s in said), any(s.startswith("the shipped ") for s in said)))
                     self.assertEqual(tries == 999, mine.read_bytes() == b"old")
                     self.assertEqual([mine.name], [f.name for f in mine.parent.iterdir() if f.is_file() and f.name.startswith(mine.name)])
 
