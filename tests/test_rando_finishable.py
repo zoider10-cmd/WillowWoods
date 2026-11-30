@@ -13,6 +13,7 @@
     round Zelda's Letter or to the sticks: its warp is an adult's in the tables, and young Link's way on from there isn't shown
   - with the Songs off and the Door of Time open, what needs the Song of Time asks for what the three stones ask for
   - what the story holds back until a temple is done asks for what finishing that temple takes
+  - with the Door of Time shut, a way that takes the stones' items takes the Silver Scale too, for Ruto's Letter (which counted as held)
   - with the small keys anywhere, what is in Ganon's Castle asks for the other dungeons' keys: its bridge waits on temples
   - a dear shelf's wallet goes through the progressive step (the first wallet found is always the smaller one)
 
@@ -100,11 +101,18 @@ def main():
     check(seed.time_late(song, "ForestTemple", None, progression) is None, "a check with no rule gets one")
     check(set(seed.TEMPLE_BOSSES) >= {t for temples in seed.story_waits().values() for t in temples}, "a temple that is waited for has no boss")
     check(all(seed.boss_heart(name) for name in seed.TEMPLE_BOSSES.values()), "a temple's boss isn't known")
-    late = source[source.index("    if placement >= FINISH_FROM and logic:\n"):][:1800]
+    late = source[source.index("    if placement >= FINISH_FROM and logic:\n"):][:2300]
     check("late = not a.songs and (a.open_door or a.door_song)" in late and "for h, temples in story_waits().items():" in late and
           "*(temple_done(d) for d in temples if d in TEMPLE_BOSSES)" in late and "made = skull_door(step(made), hh, d)" in late,
           "main doesn't ask for them")
     check('nuts = gift_hash("scrub_nuts")' in late and "frozenset(way) | {BB}" in late, "the Lost Woods' nut scrub doesn't ask for his grotto's bombs")
+    grown, child = frozenset((seed.BB, seed.BM, seed.BOW)), frozenset((seed.BB, seed.SL))
+    made = seed.shut_door(seed.Either((grown, child)), frozenset((seed.SSC,)))
+    check({frozenset(w) for w in made} == {grown | {seed.SSC}, child}, "a way of an adult asks for no Silver Scale, or a child's does")
+    check(seed.shut_door(grown, frozenset()) == grown and seed.shut_door(None, frozenset((seed.SSC,))) is None,
+          "the Silver Scale is asked for where it doesn't gate, or a check with no rule gets one")
+    check("if not a.open_door and not a.door_song:" in late and "needs = {h: shut_door(n, PROGRESSION) for h, n in needs.items()}" in late,
+          "main doesn't use shut_door")
     castle = [["an item"], seed.Either((frozenset(("one",)), frozenset(("two",))))]
     sets = {"ForestTemple": frozenset(("f1", "f2")), "SpiritTemple": frozenset(("s1",)), "InsideGanonCastle": frozenset(("g1",))}
     check(seed.castle_keys(frozenset(castle[0]), sets) == {"an item", "f1", "f2", "s1"}, "the castle doesn't ask for the temples' keys, or asks for its own")
