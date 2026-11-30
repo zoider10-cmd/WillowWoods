@@ -271,7 +271,7 @@ class Settings(unittest.TestCase):
                 menu.settings_window({}, ran(0, out, "AttributeError: ToolbarView"))
             self.assertIn("libadwaita 1.5 or newer", str(failed.exception))
             self.assertIn("ToolbarView", str(failed.exception))
-        for run in (ran(1, "", "no gi"), ran(-11, '{"a": 1}\n'), missing):
+        for run in (ran(1, "", "no gi"), ran(-11, up + '{"a": 1}\n'), ran(1, up), missing):
             with mock.patch("sys.stderr"), self.assertRaises(menu.SaveError):
                 menu.settings_window({}, run)
         with self.assertRaises(ValueError):

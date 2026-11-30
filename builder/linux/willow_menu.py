@@ -154,6 +154,8 @@ def _bytes(path):
 
 
 def _put_back(path, data):
+    if _bytes(path) == data:   # (as it was: a full drive couldn't write it again)
+        return
     if data is None:
         if os.path.lexists(path):
             os.remove(path)
@@ -239,12 +241,19 @@ def switch(game, name, new_seed=None):
             names = names + [name]
         write(list_file(game), [name] + ["%d|%s" % (slots[n.lower()], n) if n.lower() in slots else n for n in names])
     except BaseException as e:
-        try:
-            for step in reversed(undo):
+        # (the copy of the chosen seed that isn't whole first: on a full drive, its room is what the rest needs. Never the
+        #  stage's other folders: the seed and the save that were played are there)
+        shutil.rmtree(os.path.join(stage, os.path.basename(play.seed_mod(game)) + ".new"), ignore_errors=True)
+        again = None
+        for step in reversed(undo):   # (every one, whichever fails: the saves go back even when a file can't be written)
+            try:
                 step()
-        except OSError as again:   # (the marker stays: nothing is started or changed until it is looked at)
+            except (OSError, shutil.Error) as failed:
+                again = again or failed
+        if again:   # (the marker stays: nothing is started or changed until it is looked at)
             raise SaveError("Changing the save failed (%s), and it could not all be put back (%s).\n\nNothing more will be "
-                            "changed. Keep the game folder as it is and ask for help." % (e, again)) from e
+                            "changed. Keep the game folder as it is, with all its saves, and ask for help:\n%s"
+                            % (e, again, play.HELP)) from e
         os.remove(marker)
         raise
     os.remove(marker)
@@ -461,6 +470,9 @@ def play_off(game, ask, window, tool):
     return from_choice(game, ask, window, tool, picked)
 
 
+SHOWN = json.dumps({"shown": True})   # (a window's first line, once it is up)
+
+
 def show_window(script, what, state, run):
     """a window's answer, None when it was cancelled; SaveError when it could not be shown. what: its name, in words"""
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON") and k != "LD_LIBRARY_PATH"}
@@ -471,11 +483,12 @@ def show_window(script, what, state, run):
     except OSError as e:
         raise SaveError("The %s window could not be opened, so nothing was changed:\n\n%s" % (what, e)) from e
     print(done.stderr, end="", file=sys.stderr)
-    if done.returncode:
-        raise SaveError("The %s window stopped, so nothing was changed. It needs GTK 4, libadwaita and PyGObject.\n\n%s"
-                        % (what, done.stderr.strip()[-600:]))
     said = done.stdout.strip().splitlines()
-    return json.loads(said[-1]) if said else None
+    if done.returncode or SHOWN not in said:
+        raise SaveError("The %s window could not be shown, or stopped, so nothing was changed. It needs %s.\n\n%s"
+                        % (what, play.WINDOWS_NEED, done.stderr.strip()[-600:]))
+    said = said[said.index(SHOWN) + 1:]
+    return json.loads(said[-1]) if said and said[-1] != SHOWN else None
 
 
 def settings_window(state, run=subprocess.run):

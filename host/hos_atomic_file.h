@@ -1,8 +1,8 @@
 /* (hookshot) A settings file written whole or not at all: the one helper every write of a setting goes through.
 
-   The settings (language.txt, mouse_sens.txt, saves-moved.txt) were written with fopen "w", which empties the file
+   The settings (language.txt, mouse_sens.txt) were written with fopen "w", which empties the file
    before it writes it, and a settings file was put in place by a copy made at its final name (the options' one-time copy into
-   the user folder, host/options_path.c; the files the saves' move copies, host/hos_main.c): a kill, a crash or a power cut in
+   the user folder, host/options_path.c): a kill, a crash or a power cut in
    the middle left an empty file or a part of one, and the next start took it for the player's settings. Now the file is written
    beside itself as "<path>.hosnew", flushed to the disk, and moved over the old one in one step: a kill leaves the old file or
    the new one, never a mixture.

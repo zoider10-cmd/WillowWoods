@@ -80,7 +80,7 @@ def check_game(cc, failed):
 
 
 def check_starter(failed):
-    for dialog in ("kdialog", "zenity", "notify-send", None):
+    for dialog, screen in (("kdialog", ":test"), ("zenity", ":test"), ("notify-send", ":test"), (None, ":test"), ("kdialog", "")):
         with tempfile.TemporaryDirectory() as tmp:
             game, tools = Path(tmp) / "a game é", Path(tmp) / "tools"
             (game / "bin").mkdir(parents=True)
@@ -94,11 +94,13 @@ def check_starter(failed):
             starter = game / "hookshot"
             shutil.copyfile(ROOT / "builder" / "linux" / "hookshot-folder", starter)
             starter.chmod(0o755)
-            done = subprocess.run([str(starter)], env={"PATH": str(tools)}, capture_output=True, text=True, timeout=30)
+            done = subprocess.run([str(starter)], env={"PATH": str(tools), "DISPLAY": screen}, capture_output=True, text=True, timeout=30)
             ran = (Path(tmp) / "ran").read_text() if (Path(tmp) / "ran").exists() else ""
-            shown = ran if dialog else done.stderr
+            shown = ran if dialog and screen else done.stderr
+            if ran and not screen:
+                failed.append("the starter asked for a window with no screen: %r" % ran)
             if "THE GAME" in ran or not done.returncode or "Willow Woods app" not in shown or "Willow Woods app" not in done.stderr or \
-                    (dialog and not ran.startswith(dialog + ":")):
+                    (dialog and screen and not ran.startswith(dialog + ":")):
                 failed.append("the starter with its app gone and %s: exit %d, ran %r, said %r" % (dialog, done.returncode, ran, done.stderr))
 
 

@@ -19,6 +19,7 @@ import os
 import platform
 import queue
 import re
+import shlex
 import shutil
 import signal
 import stat
@@ -82,15 +83,39 @@ def folder_state(folder):
     return "other" if os.listdir(folder) else "empty"
 
 
+def is_game(folder):
+    """a game's folder, built or not finished (image.bin alone can be anything)"""
+    def there(name):
+        return os.path.lexists(os.path.join(folder, name))
+    return there("hookshot_version.txt") or there(MARK) or there("image.bin") and there("romfs")
+
+
+def game_around(folder):
+    """the outermost game folder that this one is in, or is; None when there is none"""
+    found, here = None, os.path.abspath(folder)
+    while True:
+        if is_game(here):
+            found = here
+        if os.path.dirname(here) == here:
+            return found
+        here = os.path.dirname(here)
+
+
 def target(chosen):
-    """the game folder for a folder chosen: itself when it can be one, else a new one in it"""
+    """the game folder for a folder chosen: itself when it can be one, else a new one in it. Never one in another game's
+    folder, which would go with it when that one is deleted, saves and all: then one beside that game"""
     chosen = os.path.realpath(chosen)
     try:
-        if folder_state(chosen) != "other":
+        if not game_around(os.path.dirname(chosen)) and folder_state(chosen) != "other":
             return chosen
+        around = game_around(chosen)
+        place, name, number = os.path.join(os.path.dirname(around) if around else chosen, NAME), NAME, 1
+        while folder_state(place) not in ("new", "empty") or is_game(place):
+            number += 1
+            place = os.path.join(os.path.dirname(place), "%s %d" % (name, number))
+        return place
     except OSError:
         return chosen
-    return os.path.join(chosen, NAME)
 
 
 def existing(folder):
@@ -138,6 +163,10 @@ def folder_problem(folder):
         return "Choose another folder: this one's name can't be used."
     except OSError as e:
         return "The folder %s can't be read: %s." % (folder, e.strerror or e)
+    around = game_around(os.path.dirname(os.path.realpath(folder)))
+    if around:
+        return "%s is inside another game's folder (%s). If that game were deleted, this one and its saves would go with it. " \
+               "Choose a folder somewhere else. Nothing was changed." % (folder, around)
     if state == "other":
         return "%s has other files in it. Choose a new or empty folder. Nothing in it was changed." % folder
     if os.path.lexists(os.path.join(folder, WORK)) and (os.path.islink(os.path.join(folder, WORK)) or
@@ -309,6 +338,9 @@ def awake(run=subprocess.run):
 
 def words(error):
     """make_game.py's error without what is the project's own builder's"""
+    if re.search(r"No space left on device|Disk quota exceeded", error):
+        return "The drive is full, so the game couldn't be built. Free some space on it, then choose the same folder to " \
+               "continue.\n\nDetails: " + error[:400].replace("Hookshot", NAME)
     read = re.match(r"(?:nup|nx)\.py stopped \([^)]*\): (.*)", error, re.S)
     if read and "the system stopped it" not in error:
         error = "Your game file couldn't be read. It may be damaged, incomplete or of another kind, or its drive may have a " \
@@ -600,11 +632,13 @@ def add_shortcut():
 
 def window(popen=subprocess.Popen, session=Session):
     """the folder installed, None when none was; InstallError when the window can't be shown"""
+    sys.path.insert(0, HERE)
+    import willow_play as play
     known, language = languages()
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON") and k != "LD_LIBRARY_PATH"}
-    no_window = "The install window can't be shown. It needs Python, PyGObject, GTK 4 and libadwaita 1.5 or newer, from your " \
-                "system's packages (Ubuntu 22.04's and Debian 12's are too old).\n\nYou can also install from a terminal:\n\n" \
-                "%s --install <game file> <new folder>" % (os.environ.get("APPIMAGE") or "./WillowWoods-Linux-x86_64.AppImage")
+    no_window = "The install window can't be shown. It needs %s.\n\nYou can also install from a terminal, with your own game " \
+                "file and folder between the quotes:\n\n%s --install 'game file' 'new folder'" \
+                % (play.WINDOWS_NEED, shlex.quote(os.environ.get("APPIMAGE") or "./WillowWoods-Linux-x86_64.AppImage"))
     try:
         process = popen([SYSTEM_PYTHON, "-I", "-B", os.path.join(HERE, "willow_setup.py")], stdin=subprocess.PIPE,
                         stdout=subprocess.PIPE, text=True, encoding="utf-8", env=env)

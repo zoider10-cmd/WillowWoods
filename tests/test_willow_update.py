@@ -40,7 +40,7 @@ class WillowWoodsAlone(unittest.TestCase):
         for path in sorted((ROOT / "builder" / "linux").glob("willow_*.py")):
             text = path.read_text(encoding="utf-8")
             for link in re.findall(r"https?://[^\s\"']+", text):
-                self.assertRegex(link, r"^https://(api\.github\.com/repos|github\.com)/zoider10-cmd/WillowWoods/releases", path.name)
+                self.assertRegex(link, r"^https://(api\.github\.com/repos|github\.com)/zoider10-cmd/WillowWoods/(releases|issues$)", path.name)
             names = set()
             for node in ast.walk(ast.parse(text)):
                 if isinstance(node, ast.Import):

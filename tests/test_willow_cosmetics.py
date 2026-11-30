@@ -223,7 +223,7 @@ class Cosmetics(unittest.TestCase):
             self.assertEqual({values[key]} if key.startswith(looks.MODEL) else set(numbers[1:]), seen[key], key)
 
     def test_the_window_that_stops_is_told_about_and_writes_no_file(self):
-        with mock.patch("sys.stderr"), self.assertRaisesRegex(menu.SaveError, "cosmetics window stopped"):
+        with mock.patch("sys.stderr"), self.assertRaisesRegex(menu.SaveError, "cosmetics window could not be shown, or stopped"):
             menu.cosmetics_window({}, lambda *a, **k: SimpleNamespace(returncode=1, stdout="", stderr="no gi"))
         names = {n.id for n in ast.walk(ast.parse((ROOT / "builder/linux/willow_cosmetics.py").read_text(encoding="utf-8")))
                  if isinstance(n, ast.Name)}

@@ -7,7 +7,7 @@ tests/settings_atomic_test.c repeats those writes over the helper with a kill po
 runs it once to count the steps, then once per step with the process killing itself there (SIGKILL; TerminateProcess on
 Windows), and looks at the folder:
 
-- write: hos_atomic_write over a settings file (language.txt, mouse_sens.txt, saves-moved.txt are written so): after
+- write: hos_atomic_write over a settings file (language.txt, mouse_sens.txt are written so): after
   each kill the file is the old one or the new one, whole (every word one generation, the size of that generation), and after the
   next start's clean-up (hos_atomic_remove_stale) no ".hosnew" is left; the next write after the kill, with the stand-in still
   there, gives the new file. A first write (no file yet, language.txt's template): absent or whole.
@@ -17,7 +17,7 @@ Windows), and looks at the folder:
 - in place: a settings file that is a link, or sits in a folder nobody can make a file in (the file itself still writable), is
   written where it is, as before: the link stays a link, the setting is saved.
 - control: the old ways (fopen "w", a copy made at the final name) torn at some kill steps, so the checks can see a tear.
-- the sources: the writers of language.txt, mouse_sens.txt and saves-moved.txt, the options' one-time copy and the
+- the sources: the writers of language.txt and mouse_sens.txt, the options' one-time copy and the
   saves' move go through the helper and not through fopen "w" or CopyFileA, and the start removes the stand-ins
   (tests/test_options_path.py kills the options' copy at each of its steps and runs the start's clean-up).
 
@@ -238,7 +238,6 @@ def sources():
     sites = {
         "host/nn_hid.c": ("static void mouse_sens_save(void) {", "hos_atomic_write("),
         "host/nn_applet.c": ("static const char *desired_language(void) {", "hos_atomic_write("),
-        "host/hos_main.c": ("static int copy_tree(const char *from, const char *to) {", "hos_atomic_copy_file("),
         "gpu/vk/vk_menu_i18n.cpp": ("bool set_game_language(int index) {", "hos_atomic_write("),
     }
     for rel, (marker, call) in sites.items():

@@ -296,6 +296,7 @@ class WillowPlay(unittest.TestCase):
         shown = next(a for a in command if a.startswith("--text="))[7:]
         self.assertEqual(text, shown.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace("\\\\", "\\"))
         self.assertNotRegex(shown, r"&(?!lt;|gt;|amp;)|[<>]")
+        self.assertEqual(2 * text.count("\\"), shown.count("\\"), "each backslash twice")
         self.assertNotIn("--no-markup", command)
         self.assertEqual(["--", "-hard mode", "-hard mode & <more>", "b", "B"], command[command.index("--"):], "names that look like options")
 

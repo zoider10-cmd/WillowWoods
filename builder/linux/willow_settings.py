@@ -16,6 +16,11 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
+# (before anything of it is used: an error in a window's start is only printed, and the program ends as if all were well)
+if (Adw.get_major_version(), Adw.get_minor_version()) < (1, 5):
+    sys.exit("This window needs libadwaita 1.5 or newer. This system has %d.%d."
+             % (Adw.get_major_version(), Adw.get_minor_version()))
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import willow_ids as ids  # noqa: E402  (same folder; python -I leaves it off the path)
 import willow_layout as layout  # noqa: E402
@@ -241,7 +246,11 @@ class Window(Adw.ApplicationWindow):
 def main():
     state, answer = json.loads(sys.stdin.readline()), []
     app = Adw.Application(application_id="io.github.zoider10_cmd.WillowWoods.Settings")
-    app.connect("activate", lambda a: (a.get_active_window() or Window(a, state, answer)).present())
+
+    def activate(a):
+        (a.get_active_window() or Window(a, state, answer)).present()
+        print(json.dumps({"shown": True}), flush=True)   # (willow_menu.py: without it, this failed and wasn't cancelled)
+    app.connect("activate", activate)
     code = app.run([])
     if answer:
         print(json.dumps(answer[0]), flush=True)

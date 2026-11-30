@@ -366,6 +366,11 @@ class ChecksFirst(Case):
                 (games / "Willow Woods 2").mkdir()
                 (games / "Willow Woods 2" / "x").write_text("x")
                 self.assertEqual(str(games / "Willow Woods 3"), w.target(str(first / "user")))
+        outer, inner = self.dir / "two" / "Outer", self.dir / "two" / "Outer" / "Inner"
+        inner.mkdir(parents=True)
+        for game in (outer, inner):   # (one made inside another by an older version)
+            (game / "hookshot_version.txt").write_text("x")
+        self.assertEqual(str(self.dir / "two" / "Willow Woods"), w.target(str(inner / "new")))
         (self.dir / "image.bin").write_text("a picture of the player's, no game")
         self.assertEqual(str(self.dir / "new"), w.target(str(self.dir / "new")))
 
@@ -584,7 +589,7 @@ class TheWindowsRequests(Case):
                 return subprocess.Popen([sys.executable, "-c", code], **how)
             with self.assertRaisesRegex(w.InstallError, "GTK 4 and libadwaita 1.5"):
                 w.window(popen)
-        with self.assertRaisesRegex(w.InstallError, "--install <game file>"):
+        with self.assertRaisesRegex(w.InstallError, "--install 'game file'"):
             w.window(mock.Mock(side_effect=FileNotFoundError("no python3")))
 
     def test_a_window_that_is_only_closed_is_no_error(self):

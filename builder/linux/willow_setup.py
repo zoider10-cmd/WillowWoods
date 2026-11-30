@@ -18,6 +18,11 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
+# (before anything of it is used: an error in a window's start is only printed, and the program ends as if all were well)
+if (Adw.get_major_version(), Adw.get_minor_version()) < (1, 5):
+    sys.exit("This window needs libadwaita 1.5 or newer. This system has %d.%d."
+             % (Adw.get_major_version(), Adw.get_minor_version()))
+
 TITLE = "Install Willow Woods"
 # (willow_install.py's AFTER)
 AFTER = "\n\nChoose Play, and the menu helps you make your first randomizer seed. The first start also prepares the " \

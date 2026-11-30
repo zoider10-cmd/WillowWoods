@@ -28,6 +28,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import willow_ids  # noqa: E402  (same folder; python -I leaves it off the path)
 
 NAME = "Willow Woods"
+WINDOWS_NEED = "Python, PyGObject, GTK 4 and libadwaita 1.5 or newer, from your system's packages (on Ubuntu, Mint and Debian: " \
+               "python3-gi, gir1.2-gtk-4.0 and gir1.2-adw-1; Ubuntu 22.04's and Debian 12's libadwaita are too old)"
+HELP = "https://github.com/zoider10-cmd/WillowWoods/issues"
 OPTIONS = "hookshot_options.ini"
 RANDO = "save_rando"
 SLOTS = "save_slots"
@@ -302,8 +305,11 @@ def choose(title, text, choices, which=shutil.which, run=subprocess.run):
         for tag, words in choices:
             command += [tag, words]
     elif which("zenity"):
-        command = ["zenity", "--list", "--title=" + title, "--text=" + text, "--no-markup", "--hide-header", "--width=620",
-                   "--height=420", "--column=tag", "--column=words", "--hide-column=1", "--print-column=1"]
+        # (a list's text is read as markup after C's escapes, whatever --no-markup says: one & or < made all of it blank)
+        for letter, shown in (("\\", "\\\\"), ("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")):
+            text = text.replace(letter, shown)
+        command = ["zenity", "--list", "--title=" + title, "--text=" + text, "--hide-header", "--width=620",
+                   "--height=420", "--column=tag", "--column=words", "--hide-column=1", "--print-column=1", "--"]
         for tag, words in choices:
             command += [tag, words]
     else:
@@ -472,7 +478,7 @@ def main(argv, before=None):
             return 1
         if os.path.lexists(switching(game)):
             tell("Changing the save was cut short, so nothing is changed or started: the saves may be in the wrong places.\n\n"
-                 "Keep the game folder as it is and ask for help. What was being done is in:\n%s" % switching(game))
+                 "Keep the game folder as it is and ask for help:\n%s\n\nWhat was being done is in:\n%s" % (HELP, switching(game)))
             return 1
         if before and not before(game):
             return 0

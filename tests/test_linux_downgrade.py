@@ -1,6 +1,8 @@
 """Game-free: a game folder's hookshot starts the program that made the game (its builder= line: the launcher, or a 2.x
-builder AppImage, which plays it), and the game itself when that program is gone."""
+builder AppImage, which plays it), and says what to do when that program is gone: it never starts the game by itself
+(tests/test_linux_saves_stay.py)."""
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
@@ -12,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "actual POSIX folder launcher")
 class FolderDispatch(unittest.TestCase):
-    def test_recorded_builder_owns_its_game_with_a_game_fallback(self):
+    def test_recorded_builder_owns_its_game(self):
         with tempfile.TemporaryDirectory(prefix="builder-dispatch-") as folder:
             root = Path(folder)
             game = root / "Authored 'game % folder"
@@ -28,16 +30,17 @@ class FolderDispatch(unittest.TestCase):
             stamp = game / "hookshot_version.txt"
             stamp.write_text("version=v2.1.0-rc.3\nbuilder=" + str(recorded) + "\n")
             def run(expected):
-                ran = subprocess.run([str(script)], capture_output=True, text=True, timeout=10)
-                self.assertEqual(ran.returncode, 0, ran.stderr)
-                self.assertEqual(ran.stdout.splitlines(), [expected, "--launch", str(game)] if expected != "game" else ["game"])
+                env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}   # (no window)
+                ran = subprocess.run([str(script)], capture_output=True, text=True, timeout=10, env=env)
+                self.assertEqual(ran.returncode, 0 if expected else 1, ran.stderr)
+                self.assertEqual(ran.stdout.splitlines(), [expected, "--launch", str(game)] if expected else [])
             run("recorded")
             recorded.chmod(0o600)
-            run("game")
+            run(None)
             recorded.unlink()
-            run("game")
+            run(None)
             stamp.unlink()
-            run("game")
+            run(None)
 
 
 if __name__ == "__main__":
