@@ -11,6 +11,7 @@
     being at their own lessons), and a Gold Skulltula is never given one
   - with the Songs off and the Door of Time open, what needs the Song of Time asks for what the three stones ask for
   - what the story holds back until a temple is done asks for what finishing that temple takes
+  - with the small keys anywhere, what is in Ganon's Castle asks for the other dungeons' keys: its bridge waits on temples
   - a dear shelf's wallet goes through the progressive step (the first wallet found is always the smaller one)
 
 It doesn't check that a seed can be finished.
@@ -60,7 +61,7 @@ def main():
     check("            ins = either_ways(door, ins, grown_way, placement)\n" in source, "main doesn't use it")
     check('if NOCTURNE not in PROGRESSION and "ShadowTemple" in door_access:' in source,
           "with Songs off, Child dungeons reads a door that doesn't move")
-    check(source.count("placement >= FINISH_FROM") == 3 and seed.FINISH_FROM == 51, "a seed made before would take the new rules")
+    check(source.count("placement >= FINISH_FROM") == 4 and seed.FINISH_FROM == 51, "a seed made before would take the new rules")
     named = set()
     for name in ("overworld_rules.json", "dungeon_rules.json", "dungeon_rules_25.json"):
         text = (ROOT / "tools" / "rando" / name).read_text(encoding="utf-8")
@@ -92,6 +93,14 @@ def main():
           "*(temple_done(d) for d in temples if d in TEMPLE_BOSSES)" in late and "made = skull_door(step(made), hh, d)" in late,
           "main doesn't ask for them")
     check('nuts = gift_hash("scrub_nuts")' in late and "frozenset(way) | {BB}" in late, "the Lost Woods' nut scrub doesn't ask for his grotto's bombs")
+    castle = [["an item"], seed.Either((frozenset(("one",)), frozenset(("two",))))]
+    sets = {"ForestTemple": frozenset(("f1", "f2")), "SpiritTemple": frozenset(("s1",)), "InsideGanonCastle": frozenset(("g1",))}
+    check(seed.castle_keys(frozenset(castle[0]), sets) == {"an item", "f1", "f2", "s1"}, "the castle doesn't ask for the temples' keys, or asks for its own")
+    made = seed.castle_keys(castle[1], sets)
+    check({frozenset(w) for w in made} == {frozenset(("one", "f1", "f2", "s1")), frozenset(("two", "f1", "f2", "s1"))}, "not each way of it does")
+    check(seed.castle_keys(None, sets) is None, "a check of the castle with no rule gets one")
+    check('if area == "InsideGanonCastle" and placement >= FINISH_FROM:\n                    needs[h] = castle_keys(needs[h], key_sets)' in source,
+          "main doesn't use castle_keys")
     shelf = source[source.index("made = None if made is None else each(lambda w: w | wallet_need(shelf_prices[h]), made)"):][:420]
     check("placement >= FINISH_FROM" in shelf and "made = step(made)" in shelf, "a shelf's wallet misses the progressive step")
     for line in failed:
