@@ -301,6 +301,57 @@ static class Seeds {
                 if (!Bodies(true, false).Contains("FIVE")) bad.Add("FIVE is lost");
                 Say("started over on a new seed: " + what + " " + at, bad);
             }
+        // a seed whose list or stamp can't be read (held by another program) is never taken away as a damaged one
+        foreach (string file in new[] { "rando_manifest.txt", "rando_stamp.txt" })
+            foreach (string what in new[] { "another seed", "Chests off", "Chests off, chosen", "the tool", "own", "New seed", "a change of save", "copy over an old one" }) {
+                var bad = new List<string>();
+                string off = "rando_seed=5\nrando_chests=0\n", on5 = "rando_seed=5\nrando_chests=3\n", at = "user/save_slots/seeds/A";
+                Make(Named("a healthy change of save"));
+                Action<string> options = delegate(string lines) { Put("hookshot_options.ini", "dlss=3\nrando_on=1\n" + lines + "pad_a=1\n"); };
+                Put("user/save_slots/seeds/A.txt", on5);
+                if (what == "another seed" || what == "Chests off") { Directory.Delete(P("user/save_rando"), true); Directory.CreateDirectory(P("user/save_rando")); }
+                if (what == "another seed" || what.StartsWith("Chests")) Directory.Delete(P("mods/rando-seed"), true);
+                if (what.StartsWith("Chests")) options(off);
+                if (what == "another seed") options("rando_seed=9\nrando_chests=3\n");
+                if (what == "copy over an old one") {
+                    at = "user/save_slots/seeds/New";
+                    Directory.Move(P("user/save_slots/seeds/B"), P("user/save_slots/seeds/B2"));
+                    Seed(new SeedAt { At = at, Number = 5, Body = "ONLY", Items = new[] { "Bow", "Bow", "Bow", "Bow" }, Wrong = "" });
+                } else if (what == "the tool" || what == "own" || what == "a change of save") {
+                    at = "mods/rando-seed";
+                    Seed(new SeedAt { At = at, Number = 5, Body = "ONLY", Items = new[] { "Bow", "Bow", "Bow", "Bow" }, Wrong = "" });
+                    if (what == "own") {
+                        Put("user/save_slots/seeds/A.txt", "rando_seed=9\nrando_chests=3\n");
+                        Seed(new SeedAt { At = "user/save_slots/seeds/A", Number = 9, Body = "KEPT", Items = new[] { "Nut" }, Wrong = "" });
+                    }
+                } else Seed(new SeedAt { At = at, Number = 5, Body = "ONLY", Items = new[] { "Bow", "Bow", "Bow", "Bow" }, Wrong = "" });
+                bool went = false;
+                toolRuns = 0;
+                using (new FileStream(P(at + "/" + file), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) {
+                    try {
+                        if (what == "New seed") went = SaveSlots.SeedSet(dir, "A", new List<string> { "rando_chests=3", "rando_seed=8" }) == null;
+                        else if (what == "a change of save") went = SaveSlots.Select(dir, "save_rando", "B") == null;
+                        else if (what == "copy over an old one") went = SaveSlots.Copy(dir, "save_rando", "A", "New") == null;
+                        else went = SaveSlots.PlaySeed(dir, Ask(what == "own" ? new[] { "own", "no" } : what.EndsWith("chosen") ? new[] { "new", "no", "no" } : new[] { "no" }, false),
+                                                       delegate { }, Tool(what.StartsWith("Chests") ? "none" : what == "another seed" ? "other" : "again"));
+                    } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                }
+                if (went) bad.Add("it went on");
+                if (what == "the tool" && toolRuns > 0) bad.Add("the tool ran");
+                if (Body(at) != "ONLY" || !Bodies(true, false).Contains("ONLY")) bad.Add("the only copy is gone: " + Body(at));
+                if (File.Exists(P("user/willow_switching.txt"))) bad.Add("it is locked");
+                Say("can't be read (" + file + "): " + what, bad);
+            }
+        foreach (string how in new[] { "no list", "no stamp", "no b" }) {   // (one that is damaged but can be read stops nothing)
+            var bad = new List<string>();
+            Make(Named("keep: an empty save's whole seed is set aside before another's takes its place"));
+            Seed(new SeedAt { At = "user/save_slots/seeds/A", Number = 5, Body = "HALF", Items = new[] { "Bow" }, Wrong = how });
+            try { if (!SaveSlots.PlaySeed(dir, Ask(new string[0], false), delegate { }, Tool("other"))) bad.Add("it stopped"); } catch (Exception ex) { bad.Add("threw " + ex.Message); }
+            if (Body("user/save_slots/seeds/A") != "MADE 9") bad.Add("kept is " + Body("user/save_slots/seeds/A"));
+            string no = SaveSlots.SeedSet(dir, "A", new List<string> { "rando_chests=3", "rando_seed=8" });
+            if (no != null) bad.Add("New seed: " + no);
+            Say("damaged, but it can be read: " + how, bad);
+        }
         {   // Copy save keeps a save's progress, its seed and its record, for when it is started over
             var bad = new List<string>();
             Make(Named("a healthy Play"));
