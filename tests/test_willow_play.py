@@ -306,6 +306,77 @@ class WillowPlay(unittest.TestCase):
         self.assertEqual("--user %s/user\n%s/hookshot_options.ini\n" % (real, real), self.read("started.txt"))
 
 
+@unittest.skipIf(os.name == "nt", "Linux's Play")
+class CutShort(unittest.TestCase):
+    """a folder whose update (nx2/make_game.py's UPDATE_MARK) or install didn't finish: the app and the desktop shortcut both
+    open a game through willow_play.main()"""
+
+    def setUp(self):
+        self.play = load()
+        self.tmp = tempfile.TemporaryDirectory(prefix="willow-cut-short-")
+        self.addCleanup(self.tmp.cleanup)
+        self.game = Path(self.tmp.name)
+        (self.game / "hookshot").write_text("")
+        (self.game / "hookshot").chmod(0o755)
+        (self.game / "image.bin").write_text("")
+        self.told, self.did = [], []
+
+    def open(self, before=None, prepare=lambda game: True):
+        def started(*a):
+            self.did.append("started")
+            raise OSError("the game, started here")
+        with mock.patch.object(self.play, "tell", self.told.append), mock.patch.object(self.play, "prepare", prepare), \
+                mock.patch.object(self.play.os, "execve", started), mock.patch.object(self.play.os, "chdir"):
+            return self.play.main([str(self.game)], before)
+
+    def test_nothing_is_opened_asked_or_changed(self):
+        for name in (".willow-update", ".willow-install"):
+            for kind in ("file", "link", "folder"):
+                for exe in (True, False):   # (and it says so, not that there is no game, when that is gone too)
+                    with self.subTest(mark=name, kind=kind, exe=exe):
+                        mark = self.game / name
+                        {"file": lambda: mark.write_text("{}"), "link": lambda: mark.symlink_to("nowhere"),
+                         "folder": mark.mkdir}[kind]()
+                        (self.game / "hookshot").chmod(0o755 if exe else 0o644)
+                        self.told.clear()
+                        self.did.clear()
+                        before = sorted(os.listdir(self.game))
+                        try:
+                            self.assertEqual(1, self.open(lambda game: self.did.append("menu"),
+                                                          lambda game: self.did.append("seed")))
+                            self.assertEqual(([], before), (self.did, sorted(os.listdir(self.game))))
+                            self.assertEqual(1, len(self.told))
+                            self.assertIn("didn't finish", self.told[0])
+                            self.assertIn("update" if name == ".willow-update" else "install", self.told[0])
+                        finally:
+                            mark.rmdir() if kind == "folder" else mark.unlink()
+        (self.game / "hookshot").chmod(0o755)
+        self.did.clear()
+        self.open()
+        self.assertEqual(["started"], self.did, "without a mark it starts")
+
+    def test_one_that_comes_while_the_menu_or_the_seed_is_at_work_stops_the_start(self):
+        def update(game):
+            (self.game / ".willow-update").write_text("{}")
+            return True
+        for how in (dict(before=update), dict(prepare=update)):
+            with self.subTest(at=list(how)):
+                self.told.clear()
+                self.did.clear()
+                try:
+                    self.assertEqual(1, self.open(**how))
+                    self.assertEqual([], self.did)
+                    self.assertIn("didn't finish", self.told[0])
+                finally:
+                    (self.game / ".willow-update").unlink()
+
+    def test_the_marks_are_the_installers_and_the_updates(self):
+        source = (ROOT / "nx2/make_game.py").read_text(encoding="utf-8")
+        self.assertIn('UPDATE_MARK = "%s"\n' % ".willow-update", source)
+        source = (ROOT / "builder/linux/willow_install.py").read_text(encoding="utf-8")
+        self.assertIn('MARK, WORK = "%s",' % ".willow-install", source)
+
+
 class UpdateCheck(unittest.TestCase):
     def test_the_games_update_check_asks_willow_woods_alone(self):
         source = (ROOT / "host" / "hos_update.c").read_text(encoding="utf-8")
