@@ -737,6 +737,13 @@ def choose_folder(which=shutil.which, run=subprocess.run):
     return folder if done.returncode == 0 and os.path.isabs(folder) else None
 
 
+def open_releases():
+    """Willow Woods' own page of releases, in the browser. OSError: it could not be opened"""
+    import willow_update
+    if not willow_update.open_all():
+        raise OSError("the browser could not be opened")
+
+
 def tell(text, which=shutil.which, run=subprocess.run):
     print(text, file=sys.stderr)
     try:
@@ -953,7 +960,7 @@ def main(argv, before=None):
             check_closed(game)
 
         def backup():   # (before anything is changed, the menu's own changes too)
-            return willow_backup.ensure(game, choose, choose_folder, tell, closed, notice)
+            return willow_backup.ensure(game, choose, choose_folder, tell, closed, notice, open_releases)
         if os.path.lexists(switching(game)) and not willow_plan.recover(game, choose, tell, closed, backup):
             return 1
         if not backup():

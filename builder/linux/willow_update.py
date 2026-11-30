@@ -16,6 +16,7 @@ import urllib.request
 
 RELEASES = "https://api.github.com/repos/zoider10-cmd/WillowWoods/releases?per_page=5"
 PAGE = "https://github.com/zoider10-cmd/WillowWoods/releases/tag/"
+ALL = "https://github.com/zoider10-cmd/WillowWoods/releases"   # (the page of them all)
 AGENT = "WillowWoods-launcher"   # (as on Windows: nothing about the player or the PC)
 TIMEOUT = 5        # seconds, of each wait for the network
 ASKED_WAIT = 8     # seconds at most, when the player asks
@@ -107,12 +108,20 @@ class Check:
 
 
 def open_page(tag, popen=subprocess.Popen):
-    """False when the release's page could not be opened. The browser is not the menu's: it stays when the game starts"""
-    if number(tag) is None:
-        return False
+    """False when the release's page could not be opened"""
+    return number(tag) is not None and open_address(PAGE + tag, popen)
+
+
+def open_all(popen=subprocess.Popen):
+    """False when the page of all the releases could not be opened"""
+    return open_address(ALL, popen)
+
+
+def open_address(address, popen):
+    """(one of the two above.) The browser is not the menu's: it stays when the game starts"""
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON") and k != "LD_LIBRARY_PATH"}
     try:
-        opener = popen(["xdg-open", PAGE + tag], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        opener = popen(["xdg-open", address], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, env=env, start_new_session=True)
     except OSError:
         return False

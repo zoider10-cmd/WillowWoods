@@ -354,11 +354,11 @@ class Backup(unittest.TestCase):
 
         def popen(command, **more):
             ran.append(command)
-            return mock.Mock(wait=lambda timeout=None: 0)
+            return mock.Mock(poll=lambda: 0)
         update = importlib.import_module("willow_update")
-        self.assertTrue(update.open_page("", popen))
+        self.assertTrue(update.open_all(popen))
         self.assertEqual([["xdg-open", "https://github.com/zoider10-cmd/WillowWoods/releases"]], ran)
-        with mock.patch.object(update, "open_page", lambda tag: False), self.assertRaises(OSError):
+        with mock.patch.object(update, "open_all", lambda: False), self.assertRaises(OSError):
             play.open_releases()
 
     def test_trying_again_works_once_there_is_room(self):

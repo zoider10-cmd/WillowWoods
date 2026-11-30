@@ -449,11 +449,12 @@ def undo(game, part):
         pass
 
 
-def ensure(game, ask, pick, say, closed, notice=lambda text: None):
+def ensure(game, ask, pick, say, closed, notice=lambda text: None, page=None):
     """Whether this version may go on to change things: there is a whole backup for its STEP (made here when there is none), or the
     player chose to go on with an incomplete one. Nothing else is changed. ask: willow_play.py choose; pick(): a folder, or None;
     say(text); closed(): raises when the game is open, and that error is this one's too. notice(text): said as it begins (the
-    owner's 629 MB took 8 s), never waited for"""
+    owner's 629 MB took 8 s), never waited for. page(): opens the page of releases, where a newer version can put right what stops the
+    backup (the menu's own way to it comes after this). It changes nothing, and is no try"""
     if found(game):
         return True
     was, home = earlier(game), root(game)
@@ -486,7 +487,8 @@ def ensure(game, ask, pick, say, closed, notice=lambda text: None):
                    "another folder, such as one on another drive." % (play.NAME, why)
             if away:
                 text += "\n\nThe one made before was in:\n%s\nIf that drive isn't connected, connect it, then choose Try again." % away[-1]
-            choices = [("again", "Try again"), ("folder", "Put the backup in another folder")]
+            choices = [("again", "Try again"), ("folder", "Put the backup in another folder")] + \
+                ([("page", "Open the download page (a newer version may help)")] if page else [])
             if failed == {"home", "other"}:
                 text += "\n\nOr go on with an incomplete backup. It holds every save, record and setting that can be read, and " \
                         "lists what is missing. What is missing from it can't be restored if something goes wrong."
@@ -496,6 +498,13 @@ def ensure(game, ask, pick, say, closed, notice=lambda text: None):
                 if found(game):
                     return True
                 break
+            if answer == "page":
+                try:
+                    page()
+                except OSError as e:
+                    why = "The download page couldn't be opened (%s). It is at:\nhttps://github.com/zoider10-cmd/WillowWoods/releases\n\nWhat " \
+                          "stopped the backup: %s" % (said(e), why)
+                continue
             if answer == "folder":
                 folder = pick()
                 if not folder:
