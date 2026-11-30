@@ -73,7 +73,7 @@ def main():
     main_src = src[src.index("\ndef main():"):]
     for line in ("(child_temples() | (adult_finished() if placement >= ADULT_DODONGO_FROM else {\"DodongoCavern\"}))",
                  "placement >= CHILD_TEMPLES_FROM, placement >= ADULT_DODONGO_FROM) if dungeon_on else None",
-                 "if who_does(d, door) == (\"child\" if d in ENTRANCE_ADULT else \"adult\") and boss:",
+                 "if who_does(d, at_door) == (\"child\" if d in ENTRANCE_ADULT else \"adult\") and boss:",
                  "*(child_done[t] for t in ENTRANCE_NOCTURNE_WAITS if t in child_done))",
                  "done = [child_done[d] for d in (ending_of_gift.get(h),) + tuple(waits.get(h, ())) if d in child_done]"):
         check(line in main_src, "the main part lacks: %s" % line)

@@ -61,7 +61,7 @@ def main():
         check(got == want, "%s's door at placement %d, for either age: %s, not %s" % (door, placement, got, want))
     check(seed.PLACEMENT >= seed.SPIRIT_EITHER_FROM == 51, "a seed made before would take the new rule")
     source = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
-    check("            ins = either_ways(door, ins, grown_way, placement)\n" in source, "main doesn't use it")
+    check("            ins = either_ways(at_door, ins, grown_way, placement)\n" in source, "main doesn't use it")
     check('if NOCTURNE not in PROGRESSION and "ShadowTemple" in door_access:' in source,
           "with Songs off, Child dungeons reads a door that doesn't move")
     check(source.count("placement >= FINISH_FROM") == 4 and seed.FINISH_FROM == 51, "a seed made before would take the new rules")

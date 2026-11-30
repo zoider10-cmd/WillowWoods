@@ -65,8 +65,8 @@ def main():
     main_src = src[src.index("\ndef main():"):]
     for line in ("doors_exact = placement >= DOORS_FROM and not a.no_logic",
                  "moved_to = {dungeon: door for door, dungeon in behind.items() if door != dungeon} if doors_exact else {}",
-                 "door_keys[door] = key = (\"door\", door, age)",
-                 "ins = dungeon_entries(door, PROGRESSION, placement >= WELL_FROM, placement >= BOTTLE_ENTRY_FROM)[0]",
+                 "door_keys[at_door] = key = (\"door\", at_door, age)",
+                 "ins = dungeon_entries(at_door, PROGRESSION, placement >= WELL_FROM, placement >= BOTTLE_ENTRY_FROM)[0]",
                  "needs[key] = either(ins)",
                  "where = lambda h: spots[h][0] if h in spots else h[1]",
                  "door_needs = {door: needs.pop(key) for door, key in door_keys.items()}",
