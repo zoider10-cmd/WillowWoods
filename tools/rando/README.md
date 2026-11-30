@@ -96,7 +96,7 @@ restore is refused while the game runs (`SaveCopies`, launcher/Launcher.cs; `tes
 |---|---|
 | Chests | Overworld / Dungeons / All: which chests take part. Their items are shuffled among them, across areas. |
 | Gold Skulltulas | Dungeons / Overworld / All: which Gold Skulltulas take part. Their tokens change places with the chests' Deku Scrub seeds and bomb, Bombchu, nut and stick bundles (`SKULLTULA_ITEMS`): a chest gives a token, a Skulltula drops the chest's item, made a pick-up. No gating item, key or Heart Piece goes to a Skulltula: the rules do not know their places yet. From placement 12 they take part as chests do (below). Needs Chests. |
-| Dungeon keys | Off: a dungeon's small keys, Boss Key, map and compass stay in their chests. Own dungeon: shuffled among that dungeon's chests. Anywhere: as Own dungeon for now. |
+| Dungeon keys | Off: a dungeon's small keys, Boss Key, map and compass stay in their chests. Own dungeon: shuffled among that dungeon's chests without the logic, so a seed may be impossible to finish: its keys can all be behind its own locked doors. Anywhere: placed by the logic. |
 | Major items | On: the chests that start an event take part too (most of the big items), placed by the logic. The same as `--event-chests`. |
 | Open Deku Tree | On: in a new game Mido lets Link by to the Great Deku Tree without a sword and a shield. |
 | Open forest exit | On: in a new game Link can leave Kokiri Forest before the Deku Tree is done. |

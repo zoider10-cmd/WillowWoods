@@ -40,6 +40,8 @@ def main():
     for name, values in zip((p[0] for p in layout.PRESETS), windows + linux):
         check(values.get("rando_keys", 0) != 1, "a preset uses Own dungeon (%s)" % name)
     row = launcher[launcher.index('new object[] { "rando_keys", "Dungeon keys"'):][:1200]
+    table = (ROOT / "gpu" / "vk" / "oot_rando.h").read_text(encoding="utf-8")
+    check("may be impossible to finish" in table[table.index('"Small keys and Boss Keys.'):][:400], "Linux's help (oot_rando.h) doesn't say it")
     check("may be impossible to finish" in row, "Dungeon keys' help doesn't say what Own dungeon can do")
 
     adult, desert = [["being an adult"]], [["across the desert"], ["the Requiem"]]

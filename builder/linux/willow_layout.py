@@ -49,7 +49,7 @@ PRESETS = (
         "rando_skulltulas_day": 1}),
     ("Standard", {
         "rando_chests": 3, "rando_skulltulas": 3, "rando_heart_pieces": 1, "rando_quests": 1, "rando_light_arrows": 1,
-        "rando_songs": 1, "rando_shops": 1, "rando_scrubs": 1, "rando_keys": 1, "rando_major": 1, "rando_sword_shield": 1,
+        "rando_songs": 1, "rando_shops": 1, "rando_scrubs": 1, "rando_major": 1, "rando_sword_shield": 1,
         "rando_progressive": 1, "rando_open_forest": 1, "rando_open_door": 1, "rando_skip_intro": 1,
         "rando_skip_cutscenes": 1, "rando_ammo_pickups": 1, "rando_skulltulas_day": 1}),
     ("Everything shuffled", {
