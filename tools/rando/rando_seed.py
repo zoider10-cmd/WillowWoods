@@ -7541,16 +7541,23 @@ def settings(game):
            "rando_ammo_pickups": 0, "rando_rupee_fill": 0, "rando_skulltulas_day": 0,
            "rando_ganon_bridge": 0, "rando_hints": 0, "rando_ageless": 0, "rando_letter": 0, "rando_magic": 0, "rando_ageless_items": 0, "rando_ageless_tunics": 0, "rando_chest_size": 0, "rando_bridge_medallions": 0, "rando_master_sword": 0, "rando_dampe_hookshot": 0, "rando_epona_song": 0, "rando_ocarinas": 0, "rando_castle_guards": 0, "rando_free_scarecrow": 0, "rando_any_fish": 0, "rando_skull_kid_fast": 0, "rando_skip_tower": 0, "rando_fairy_prices": 0, "rando_archery_wins": 0, "rando_fast_push": 0, "rando_soil_bottle": 0, "rando_gerudo_guards": 0, "rando_house_hints": 0, "rando_maps": 0, "rando_boss_keys": 0, "rando_pots": 0}   # (ammo, rupees and the bridge: the game's side's alone, host/hos_main.c oot_pickup_qol and oot_ganon_bridge)
     try:
-        with open(os.path.join(game, "hookshot_options.ini"), encoding="utf-8", errors="replace") as f:
+        with open(os.path.join(game, "hookshot_options.ini"), encoding="utf-8-sig", errors="replace") as f:
             for line in f:
-                key, eq, value = line.partition("=")
-                if eq and key.strip() in got:
+                key, eq, value = (part.strip() for part in line.partition("="))
+                if eq and key in got:
                     try:
-                        got[key.strip()] = int(value.strip())
-                    except ValueError:
-                        pass
-    except OSError:
+                        got[key] = int(value)
+                    except ValueError:   # (read as 0, these would take the seed there is away, or make another)
+                        if key in ("rando_on", "rando_chests", "rando_seed"):
+                            sys.exit("The settings file's %s is \"%s\", which isn't a number. Choose the randomizer's settings again. "
+                                     "Nothing written." % (key, value[:40]))
+    except FileNotFoundError:
         pass
+    except OSError as e:   # (there, but another program can hold it: not the same as the randomizer off)
+        sys.exit("The settings file could not be read (%s). Nothing written." % (e.strerror or e))
+    if not 0 <= got["rando_chests"] <= 3:
+        sys.exit("The settings file's rando_chests is %d, and it can be 0 to 3. Choose the randomizer's settings again. Nothing written."
+                 % got["rando_chests"])
     return got
 
 
@@ -7558,9 +7565,9 @@ def set_option(game, key, value):
     """one line of the options file set (the others kept as they are)"""
     path = os.path.join(game, "hookshot_options.ini")
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
             lines = f.read().splitlines()
-    except OSError:
+    except FileNotFoundError:   # (any other error stops it: the others would be lost)
         lines = []
     lines = [x for x in lines if x.partition("=")[0].strip() != key] + ["%s=%d" % (key, value)]
     with open(path, "w", encoding="utf-8", newline="\n") as f:
