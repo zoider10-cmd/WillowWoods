@@ -28,6 +28,7 @@ static int version;
 static std::vector<std::string> hints;
 static int inits;
 static void hos_log(const char*, ...) {}
+[[noreturn]] static void say_cannot_start(const char*) { std::abort(); }  // (display_sdl.c's message: never in these starts)
 static int hos_sdl_load() { return version; }
 static void hos_sdl_identity(const char*, const char*) {}
 static void hos_sdl_hint(const char* name, const char* value) {

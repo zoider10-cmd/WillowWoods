@@ -92,7 +92,7 @@ def source_contract():
         "hos_relaunch.c": ["ExitProcess(0);"],
         "hos_svc.c": ["ExitProcess(0);"],
         "hos_thread.c": ["ExitProcess(3);"],  # fatal: record, not a clean end
-        "posix/display_sdl.c": ["ExitProcess(1);"],
+        "posix/display_sdl.c": ["ExitProcess(1);", "ExitProcess(1);"],   # (no window, and the renderer that did not start, each after its message)
         "windows_stop.c": ["TerminateProcess(GetCurrentProcess(), 0);",
                            "TerminateProcess(GetCurrentProcess(), STOP_TIMEOUT_EXIT);"],
         "posix/win32_posix.c": ["_exit((int)code);", "ExitProcess(code);"],  # platform implementations
