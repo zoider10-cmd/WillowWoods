@@ -260,22 +260,22 @@ static int read_one_frame(Ipc p, uint32_t *op, char *buf, size_t cap, uint64_t d
     buf[kept] = 0;
     return 1;
 }
-/* the next frame that is not a Ping (echoed as a Pong); a Close counts as broken */
+/* the Insert menu's row; not known yet (no renderer): off. Asked again before each thing that is sent: Discord can take seconds
+   to answer, and the player can turn it off meanwhile */
+static int status_on(void) { return rx_option(HOS_OPT_DISCORD, 0) != 0; }
+/* the next frame that is not a Ping (echoed as a Pong, while the status is on); a Close counts as broken */
 static int read_frame(Ipc p, uint32_t *op, char *buf, size_t cap, unsigned ms) {
     const uint64_t deadline = now_ms() + ms;
     for (;;) {
         const int r = read_one_frame(p, op, buf, cap, deadline);
         if (r != 1) return r;
         if (*op == OP_PING) {
-            if (!write_frame(p, OP_PONG, buf)) return -1;
+            if (!status_on() || !write_frame(p, OP_PONG, buf)) return -1;
             continue;
         }
         return *op == OP_CLOSE ? -1 : 1;
     }
 }
-/* the Insert menu's row; not known yet (no renderer): off. Asked again before each thing that is sent: Discord can take seconds
-   to answer, and the player can turn it off meanwhile */
-static int status_on(void) { return rx_option(HOS_OPT_DISCORD, 0) != 0; }
 static Ipc connect_client(const char *app_id) {
     for (int i = 0; i < 10 && status_on(); i++) {
         const Ipc p = ipc_connect(i);

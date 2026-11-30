@@ -7206,9 +7206,6 @@ void menu_init() {
         const char* hearts = getenv("HOS_OOT_PROTECT_HEARTS");
         protect_hearts.store(hearts && !strcmp(hearts, "1"));
     }
-    errno = 0;
-    if (FILE* probe = fopen(ini_path().c_str(), "r")) fclose(probe);
-    else if (errno != ENOENT) opts.discord = 0;   // (there, but it can't be read: a Discord status turned off in it stays off)
     if (FILE* f = fopen(ini_path().c_str(), "r")) {
         char line[4096]; // Endpoint IDs are opaque and must not be cut into multiple settings.
         bool has_resolution = false;
@@ -7297,7 +7294,7 @@ void menu_init() {
             const float started = host->aspect_ratio();
             if (started > 1.0f && started < 16.0f / 9.0f * 0.99f) opts.ultrawide = 1;
         }
-    }
+    } else if (errno != ENOENT) opts.discord = 0;   // (there, but it can't be read: a Discord status turned off in it stays off)
     first_start = !has_options;
     sync_transition_autosave();
     const char* handheld_env = getenv("HOS_HANDHELD");   // (host/nn_applet.c handheld(): the environment over the file's)

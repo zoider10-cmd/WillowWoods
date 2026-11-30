@@ -83,7 +83,7 @@ def main():
     # (every seed from placement 19; a seed made with the day-old setting keeps it by its stamp's words)
     check(S.DAMPE_HOOK_FROM == 19 <= S.PLACEMENT and
           "a.dampe_hookshot = a.dampe_hookshot or placement >= DAMPE_HOOK_FROM" in script and
-          'if " dampe hookshot 1" in open(stamp_path, encoding="utf-8").read().split(' in script and
+          'if " dampe hookshot 1" in open(was_path, encoding="utf-8").read().split(' in script and
           '(" dampe hookshot 1" if a.dampe_hookshot else "")' in script,
           "the Hookshot is not shuffled in every new seed, or a seed made with the setting does not keep it")
     check("PROGRESSION = PROGRESSION | {HOOK}" in script and

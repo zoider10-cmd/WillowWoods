@@ -53,6 +53,9 @@ typedef int Ipc;
 #define IPC_NONE (-1)
 #define OP_HANDSHAKE 0
 #define OP_FRAME 1
+#define OP_CLOSE 2
+#define OP_PING 3
+#define OP_PONG 4
 #define ANSWER_CAP 64
 #define HOS_OPT_DISCORD 7
 typedef struct DiscordSettings { char app_id[8]; } DiscordSettings;
@@ -70,9 +73,10 @@ static void sleep_ms(unsigned ms) {
 }
 static Ipc ipc_connect(int i) { did("a pipe was opened"); opened++; at(1); return i; }
 static void ipc_close(Ipc p) { (void)p; opened--; }
-static int write_frame(Ipc p, uint32_t op, const char *json) { (void)p, (void)op, (void)json; did("a handshake was sent"); sent++; at(2); at(6); return off_at != 6; }
-static int read_frame(Ipc p, uint32_t *op, char *buf, size_t cap, unsigned ms) {
-    (void)p, (void)buf, (void)cap, (void)ms; at(3); *op = OP_FRAME; return 1;
+static int write_frame(Ipc p, uint32_t op, const char *json) { (void)p, (void)json; did(op == OP_PONG ? "a pong was sent" : "a handshake was sent"); sent++; at(2); at(6); return off_at != 6; }
+static int pings;
+static int read_one_frame(Ipc p, uint32_t *op, char *buf, size_t cap, uint64_t deadline) {
+    (void)p, (void)buf, (void)cap, (void)deadline; at(3); *op = pings++ % 2 ? OP_FRAME : OP_PING; return 1;
 }
 static int send_activity(Ipc p, long long started, const DiscordSettings *s) {
     (void)p, (void)started, (void)s; did("the activity was sent"); activities++; at(4); return 1;
@@ -84,7 +88,7 @@ int main(int argc, char **argv) { off_at = argc > 1 ? atoi(argv[1]) : 0; on = of
 
 
 def thread(cc, discord, tmp):
-    parts = [block(discord, "static Ipc connect_client(const char *app_id) {"), block(discord, "static void presence_main(void) {")]
+    parts = [block(discord, "static int read_frame(Ipc p, uint32_t *op, char *buf, size_t cap, unsigned ms) {"), block(discord, "static Ipc connect_client(const char *app_id) {"), block(discord, "static void presence_main(void) {")]
     if "static int status_on(void) {" in discord:
         parts.insert(0, block(discord, "static int status_on(void) {"))
     src, exe = Path(tmp) / "thread.c", Path(tmp) / "thread.exe"
@@ -108,7 +112,7 @@ def main():
         raise SystemExit("discord_rpc.c: the row isn't asked in one place: %r" % asked)
     asked[0] = "!" + asked[0]
     menu = (ROOT / "gpu" / "vk" / "vk_menu.cpp").read_text(encoding="utf-8")
-    start = between(menu, "    const char* cheats = getenv(\"HOS_OOT_CHEATS\");", "        bool has_resolution = false;")
+    start = block(menu, "void menu_init() {")
     if not re.search(r"errno != ENOENT\)\s*opts\.discord = 0;", start):
         raise SystemExit("vk_menu.cpp: with a settings file that can't be read, a status turned off in it comes on")
     rx = between((ROOT / "host" / "rx_backend.c").read_text(encoding="utf-8"), "int rx_option(int id, int otherwise) {", "\n")
