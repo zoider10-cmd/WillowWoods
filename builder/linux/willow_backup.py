@@ -386,7 +386,8 @@ def make(game, place, closed, partial=False):
             os.mkdir(part)
             with open(os.path.join(part, MARK), "w", encoding="utf-8", errors="surrogateescape") as f:
                 f.write(mark_of(game))
-            for rel in sorted(seen.dirs):   # (the empty ones too: a change of save cut short can't be undone without them)
+            # (the empty ones too: a change of save cut short can't be undone without them. Not those of seeds that are left out)
+            for rel in sorted(seen.dirs) if not missing else ():
                 os.makedirs(os.path.join(part, short(rel)), exist_ok=True)
             digests = {}
             for n, rel in enumerate(files):

@@ -611,6 +611,7 @@ class Backup(unittest.TestCase):
         got, seeds = set(self.tree(to)), {n for n in HELD if n.startswith(backup.BIG)}
         self.assertEqual(set(HELD) - seeds, got)
         self.assertIn("user/save_rando/a/progress.sav", got)
+        self.assertFalse((self.dir / "backups/01" / backup.short("mods/rando-seed")).exists(), "an empty folder for a seed that isn't in it")
         text = (self.dir / "backups/01/backup.txt").read_text()
         for rel in seeds | {"user/save_slots/seeds/A/romfs/big.bin"}:
             self.assertIn("\nmissing %s|there was no room for it\n" % rel, text)
