@@ -278,6 +278,9 @@ def main():
     check(-1 not in at and at == sorted(at) and flow.count("SeedKeep(") == 3 and "SaveSlots.SeedKeep(" not in play and
           0 < play.find("SaveSlots.PlaySeed(dir, AskSeed,") < play.find("if (!start) return;") < play.find("if (!RunCosmetics()) return;"),
           "Play asks about a failed seed tool before it puts the save's kept seed back, or keeps a seed the tool failed on (bug 167): %r" % at)
+    # (this one was after the part only Windows runs, where Linux never saw that it was out of date)
+    check("return Keeping(name, ask, delegate { SeedKeep(dir, name); });" in flow and "if (own && SeedDiffers(dir, name)) {" in flow,
+          "a save's seed is not kept at its Play, or the seed there is when another save is chosen is taken for its own")
     # (all that is copied or written is made before the plan, and there are only moves after it: tests/launcher_seeds/Changes.cs)
     select = src.replace("\r\n", "\n")
     select = select[select.index("public static string Select("):]
@@ -377,8 +380,6 @@ def main():
     check(got["heldkeep"] == "threw|" + main, "a seed that can't be kept costs the one kept before, or isn't told: %r" % got["heldkeep"])
     check(got["halfkeep"] == main and got["heldhome"] == first and got["heldleft"] == "0",
           "an unfinished seed is kept, or something is left over: %r %r %r" % (got["halfkeep"], got["heldhome"], got["heldleft"]))
-    check("SaveSlots.SeedKeep(dir, played);" in src and "SaveSlots.SeedDiffers(dir, played)" in src,
-          "a save's seed is not kept at its Play, or the seed there is when another save is chosen is taken for its own")
     check(got["seedback"] == "" and got["seedfirst"] == first and got["seedagain"] == "" and got["seedsecond"] == second,
           "two of the randomizer's saves made on two seeds are not each played on its own: %r %r" % (got["seedfirst"], got["seedsecond"]))
     check(got["seedcopy"] == "" and got["seedcopied"] == "" and got["seedofcopy"] == first and got["seedhome"] == "" and got["seednormal"] == "True",

@@ -274,6 +274,22 @@ static class Seeds {
             one("fewer than half", true, all, new[] { pot, d, b });
             one("bosses now", true, new[] { c, d, null }, all);
         }
+        // (bug 167) after a tool that failed or moved something, the save's settings are back with its seed, and no other setting is touched
+        foreach (string does in new[] { "again", "other", "fails", "half", "gone" }) {
+            var bad = new List<string>();
+            Make(Named("a seed the tool moves, put back, is never piled up"));
+            string text = "rando_seed=5\nrando_chests=3\nrando_fast_push=1\n", ini = P("hookshot_options.ini");
+            Put("user/save_slots/seeds/A.txt", text);
+            File.WriteAllText(ini, File.ReadAllText(ini).Replace("pad_a=1", "rando_fast_push=0\npad_a=1"));
+            SaveSlots.PlaySeed(dir, Ask(new string[0], false), delegate(string t) { }, Tool(does));
+            var now = new List<string>(File.ReadAllLines(ini));
+            string push = does == "again" ? "rando_fast_push=0" : "rando_fast_push=1";
+            if (!now.Contains(push) || !now.Contains("rando_seed=5") || !now.Contains("dlss=3") || !now.Contains("pad_a=1") || !now.Contains("rando_on=1"))
+                bad.Add("the settings are " + S(now));
+            if (does != "again" && !new List<string>(File.ReadAllLines(P("user/save_slots/seeds/A.txt"))).Contains(push)) bad.Add("the save's own settings changed");
+            if (does != "again" && (Body("mods/rando-seed") != "FIVE" || Body("user/save_slots/seeds/A") != "FIVE")) bad.Add("its seed isn't back");
+            Say("the settings after the tool: " + does, bad);
+        }
         // the copy that isn't whole gets its files from the seed there is, only when that is surely the same one; its settings stay
         foreach (string how in new[] { "same", "number", "chests", "keys", "items", "no stamp", "empty file" }) {
             var bad = new List<string>();
