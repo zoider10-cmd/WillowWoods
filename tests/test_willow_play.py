@@ -237,10 +237,10 @@ class WillowPlay(unittest.TestCase):
                 if told:
                     self.assertIn("no memory", told[0])
                     self.assertIn("not finished", told[0])
-        # (no seed at all: the game's own items, as before)
+        # (no seed at all: the game's own items, once both questions are answered)
         import shutil
         shutil.rmtree(self.game / "mods/rando-seed")
-        self.assertTrue(self.wp.prepare(str(self.game), self.ask("yes"), self.tool("no memory")))
+        self.assertTrue(self.wp.prepare(str(self.game), self.ask("yes", "yes"), self.tool("no memory")))
 
     def test_an_unfinished_seed_is_never_kept_or_played_though_the_tool_says_all_is_well(self):
         self.another_seed()

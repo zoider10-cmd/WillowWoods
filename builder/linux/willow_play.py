@@ -211,17 +211,48 @@ def seed_kept(game, name):
     return text, files
 
 
-def seed_ok(files, lines):
-    """whether a seed's files are all there (its stamp, its list, and each file on that), and are the seed of these settings. An
-    older launcher's copies could stop part way, or have another seed's settings"""
+def seed_whole(files):
+    """the first line of a seed's stamp when its files are all there (its stamp, its list, and each file on that), else \"\" """
     try:
         listed = [line for line in read_lines(os.path.join(files, "rando_manifest.txt")) if line.strip()]
         if not listed or not all(os.path.getsize(os.path.join(files, rel.strip())) for rel in listed):
-            return False
-        stamp = re.search(r"\bseed (-?\d+)\b", "\n".join(read_lines(os.path.join(files, "rando_stamp.txt"))[:1]))
-        return bool(stamp) and int(stamp.group(1)) == int(values(lines).get("rando_seed", "0"))
+            return ""
+        return "".join(read_lines(os.path.join(files, "rando_stamp.txt"))[:1])
     except (OSError, ValueError):
+        return ""
+
+
+def stamp_says(stamp, word, default=None):
+    found = re.search(r"\b%s (-?\d+)\b" % word, stamp)
+    return int(found.group(1)) if found else default
+
+
+def seed_ok(files, lines):
+    """whether a seed is whole, and is the one of these settings. An older launcher's copies could stop part way, or have another
+    seed's settings"""
+    try:
+        return stamp_says(seed_whole(files), "seed") == int(values(lines).get("rando_seed", "0"))
+    except ValueError:
         return False
+
+
+def seed_repair(game, name):
+    """Whether the save's kept seed is whole, its files taken from the seed there is when they aren't and that is surely the same
+    one: its number, Chests and Dungeon keys are the kept settings', and no item is elsewhere. The kept settings stay"""
+    text, files = seed_kept(game, name)
+    lines, mod = read_lines(text), seed_mod(game)
+    if seed_ok(files, lines):
+        return True
+    stamp, was = seed_whole(mod), values(lines)
+    try:
+        same = seed_ok(mod, lines) and all(stamp_says(stamp, word, int(was.get(key, "0"))) == int(was.get(key, "0"))
+                                           for word, key in (("chests", "rando_chests"), ("keys", "rando_keys")))
+    except ValueError:
+        same = False
+    if not os.path.isfile(text) or not same or items_moved(files, mod):
+        return False
+    replace_tree(mod, files)
+    return True
 
 
 def seed_mod(game):
@@ -334,8 +365,8 @@ def items_moved(before, after):
 
 
 def update_seed(game, name, tool):
-    """(what went wrong with the seed tool or None, whether the save's own seed was put back): its seed written again by the
-    tool, kept only with everything where it was. The tool keeps it so itself since 2026-11-28 (rando_seed.py make, bug
+    """(what went wrong with the seed tool or None, whether the save's own seed was put back, or None when its items moved and
+    there was no whole one to put back): its seed written again by the tool, kept only with everything where it was. The tool keeps it so itself since 2026-11-28 (rando_seed.py make, bug
     166); this is for what it does not know of. launcher/Launcher.cs ItemsMoved is the same"""
     text, files = seed_kept(game, name)
     # (with no whole copy of it, the save's seed is kept before the tool changes it: what is there, when it is that one)
@@ -346,8 +377,8 @@ def update_seed(game, name, tool):
     if not os.path.isfile(text) or items_of(files) is None or (problem is None and not items_moved(files, seed_mod(game))):
         return problem, False
     if not seed_ok(files, read_lines(text)):   # (half a seed, or another's, never replaces the one there is)
-        return problem or "Making the seed of \"%s\" again moved its items. The copy kept for this save isn't whole, so it can't be " \
-                          "put back." % name, False
+        return (problem, False) if problem else \
+            ("Making the seed of \"%s\" again moved its items. The copy kept for this save isn't whole, so it can't be put back." % name, None)
     seed_in(game, name)
     return problem, True
 
@@ -444,15 +475,17 @@ def prepare(game, ask=choose, tool=run_tool):
         if own and seed_differs(game, name):
             answer = ask_seed(name, seed_changes(game, name), ask)
             if answer == "own":
+                seed_repair(game, name)   # (before the copy takes the place of the seed there is, the only whole one)
                 seed_in(game, name)
             elif answer != "new":
                 return False
             own = answer == "own"
-        if own and unfinished_seed(game):
+        none = not os.path.isdir(seed_mod(game)) and values(seed_lines(game)).get("rando_chests", "0") != "0"
+        if own and (none or unfinished_seed(game)):
             text, files = seed_kept(game, name)
             if not seed_ok(files, read_lines(text)) and \
                     ask("This save's seed isn't finished",
-                        "The randomizer seed of \"%s\" was cut short, and there is no whole copy of it. It has to be made again. "
+                        "The randomizer seed of \"%s\" was cut short or is gone, and there is no whole copy of it. It has to be made again. "
                         "Its items can move: places you already checked may hold something else." % name,
                         [("no", "Don't change it or start the game"), ("yes", "Make the seed again")]) != "yes":
                 return False
@@ -473,6 +506,10 @@ def prepare(game, ask=choose, tool=run_tool):
             return False
         elif problem is None:
             seed_keep(game, name)
+        elif put_back is None:
+            if not anyway("Your items have moved", problem, ask):
+                return False
+            seed_keep(game, name)   # (what it is played on from now: else this is asked each time, and another save's takes its place)
         elif not anyway("The randomizer seed could not be made", problem, ask):
             return False
     problem = tool(game, "rando_cosmetics.py", "cosmetics", cosmetics_on(game), "last_cosmetics.txt")

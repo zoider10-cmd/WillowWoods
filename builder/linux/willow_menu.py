@@ -193,6 +193,11 @@ def switch(game, name, new_seed=None):
     if play.rando_on(game) and has_files(here) and not kept(game, current) and play.unfinished_seed(game):
         raise SaveError("The randomizer seed of \"%s\" isn't finished, so nothing was changed. Choose Play first, to make it again."
                         % current)
+    # (the seed there is can be the only whole one of this save: an older launcher's copy could stop part way)
+    if has_files(here) and kept(game, current) and not play.seed_repair(game, current) and play.seed_whole(play.seed_mod(game)) and \
+            play.rando_on(game):
+        raise SaveError("The copy of the randomizer seed of \"%s\" isn't whole, and the seed there is now may not be the same one, so "
+                        "nothing was changed. Choose Play first." % current)
     if os.path.isdir(stage):   # (an old switch's leavings: that one ended well, or SWITCHING would still be there)
         shutil.rmtree(stage)
     os.makedirs(root(game), exist_ok=True)
