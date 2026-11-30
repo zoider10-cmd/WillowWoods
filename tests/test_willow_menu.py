@@ -323,6 +323,31 @@ class Saves(unittest.TestCase):
         self.assertFalse(os.path.lexists(play.switching(self.game)))
         self.assertFalse(os.path.lexists(play.stage(self.game)))
 
+    def test_changing_saves_never_costs_the_only_whole_copy_of_a_seed(self):
+        kept, mod = self.dir / "user/save_slots/seeds/Save 3", self.dir / "mods/rando-seed"
+        menu.play.seed_keep(self.game, "Save 3")
+        text = self.read("user/save_slots/seeds/Save 3.txt")
+        number = next(line for line in text.splitlines() if line.startswith("rando_seed=")).partition("=")[2]
+        chests = next((line.partition("=")[2] for line in text.splitlines() if line.startswith("rando_chests=")), "0")
+        for folder in (kept, mod):
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "rando_manifest.txt").write_text("romfs/a.bin\n")
+            (folder / "rando_stamp.txt").write_text("placement 50 seed %s chests %s\n" % (number, chests))
+        (kept / "romfs/a.bin").unlink()   # (an older launcher's copy that stopped part way)
+        whole = (mod / "romfs/a.bin").read_bytes()
+        menu.switch(self.game, "Owl")
+        self.assertEqual([whole, text], [(kept / "romfs/a.bin").read_bytes(), self.read("user/save_slots/seeds/Save 3.txt")])
+        menu.switch(self.game, "Save 3")
+        self.assertEqual(whole, (mod / "romfs/a.bin").read_bytes())
+        # (not surely the same seed: nothing moves, and both stay)
+        (kept / "romfs/a.bin").unlink()
+        (mod / "rando_stamp.txt").write_text("placement 50 seed %s chests %s\n" % (number + "9", chests))
+        before = self.tree()
+        with self.assertRaises(menu.SaveError) as stopped:
+            menu.switch(self.game, "Owl")
+        self.assertIn("Choose Play first", str(stopped.exception))
+        self.assertEqual(before, self.tree())
+
     def test_undoes_that_all_fail_stop_everything_after(self):
         real, n = os.rename, [0]
 

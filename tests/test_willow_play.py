@@ -341,6 +341,70 @@ class WillowPlay(unittest.TestCase):
         self.assertFalse(self.prepare(self.ask("no"), self.tool()))
         self.assertEqual(before, {k: v for k, v in self.tree().items() if k.startswith(self.KEPT)})
 
+    def test_its_own_seed_never_costs_the_whole_one_there_is(self):
+        # (an older launcher's copy stopped part way, then a setting was changed: "its own seed" put the half over the whole one)
+        self.run_on_a_seed()
+        kept, text = self.game / self.KEPT, self.read(self.KEPT + ".txt")
+        (kept / "romfs/a.bin").unlink()
+        self.put("hookshot_options.ini", "rando_on=1\nrando_seed=5\nrando_chests=2\n")
+        self.assertTrue(self.prepare(self.ask("own"), self.tool()))
+        self.assertEqual(["seed five"] * 2, [self.read("mods/rando-seed/romfs/a.bin"), self.read(self.KEPT + "/romfs/a.bin")])
+        self.assertEqual([text] * 2, [self.read(self.KEPT + ".txt"), self.read("hookshot_options.ini").replace("rando_on=1\n", "")])
+
+    def test_a_kept_copy_is_only_repaired_with_the_same_seed(self):
+        for stamp in ("placement 50 seed 9 chests 3", "placement 50 seed 5 chests 1", "placement 50 seed 5 chests 3 keys 2"):
+            with self.subTest(stamp=stamp):
+                self.run_on_a_seed()
+                (self.game / self.KEPT / "romfs/a.bin").unlink()
+                self.put("mods/rando-seed/rando_stamp.txt", stamp + "\n")
+                self.assertFalse(self.wp.seed_repair(str(self.game), "Save 3"))
+                self.assertFalse((self.game / self.KEPT / "romfs/a.bin").exists())
+                self.put("mods/rando-seed/rando_stamp.txt", "placement 50 seed 5 chests 3\n")
+        self.seed_files(self.other_seeds()[0])
+        self.assertFalse(self.wp.seed_repair(str(self.game), "Save 3"), "its items are elsewhere")
+        self.seed_files(self.CHECKS)
+        self.assertTrue(self.wp.seed_repair(str(self.game), "Save 3"))
+        self.assertTrue(self.wp.seed_repair(str(self.game), "Save 3"), "whole already")
+
+    def test_a_save_whose_seed_is_gone_is_asked_about(self):
+        import shutil
+        self.run_on_a_seed()
+        for kept in (True, False):
+            shutil.rmtree(self.game / self.KEPT, ignore_errors=True)
+            shutil.rmtree(self.game / "mods/rando-seed", ignore_errors=True)
+            if not kept:
+                (self.game / (self.KEPT + ".txt")).unlink()
+            self.ran.clear()
+            self.assertFalse(self.prepare(self.ask("no"), self.tool()))
+            self.assertEqual([], self.ran)
+            self.assertIn("items can move", self.asked[-1][1])
+        self.put("hookshot_options.ini", "rando_on=1\nrando_seed=5\nrando_chests=0\n")
+        self.assertTrue(self.prepare(self.ask(), self.tool()), "with Chests off there is no seed: nothing to ask")
+        self.put("hookshot_options.ini", "rando_on=1\nrando_seed=5\nrando_chests=3\n")
+        (self.game / "user/save_rando/acc/progress.sav").unlink()
+        self.assertTrue(self.prepare(self.ask(), self.tool()), "nor for a new game")
+
+    def test_moved_items_played_on_after_the_warning_are_kept(self):
+        self.run_on_a_seed()
+        (self.game / self.KEPT / "romfs/a.bin").unlink()
+        (self.game / "mods/rando-seed/rando_stamp.txt").unlink()   # (cut short, and half a copy: agreed to be made again)
+        made = self.writes(self.other_seeds()[0])
+
+        def tool(*args):
+            self.put("mods/rando-seed/rando_stamp.txt", "placement 51 seed 5 chests 3\n")
+            return made(*args)
+        self.assertTrue(self.prepare(self.ask("yes", "yes"), tool))
+        self.assertIn("moved its items", self.asked[-1][1])
+        self.assertIn("aa|Nut", self.read(self.KEPT + "/checks.txt"))
+        self.asked.clear()
+        self.assertTrue(self.prepare(self.ask(), tool), "not asked again")
+        # (but never after the tool failed)
+        before = self.read(self.KEPT + "/checks.txt")
+        (self.game / self.KEPT / "romfs/a.bin").unlink()
+        self.seed_files(self.CHECKS)
+        self.assertTrue(self.prepare(self.ask("yes"), self.tool("no memory")))
+        self.assertEqual(before, self.read(self.KEPT + "/checks.txt"))
+
     def test_moved_items_with_no_whole_copy_are_asked_about_and_never_kept(self):
         self.run_on_a_seed()
         (self.game / self.KEPT / "romfs/a.bin").unlink()
