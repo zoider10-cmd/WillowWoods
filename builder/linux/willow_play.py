@@ -48,7 +48,21 @@ DOORS_READ = frozenset(("rando_ageless_items", "rando_ageless_tunics"))
 BAD_NAME_CHARS = frozenset('"<>|:*?\\/')   # (Windows' own: the names are shared with its launcher's files)
 
 
+# (in a folder while it isn't a whole game: nx2/make_game.py's UPDATE_MARK, willow_install.py's MARK)
+CUT_SHORT = ((".willow-update", "update"), (".willow-install", "install"))
+
+
 # ---- the files ----
+
+def cut_short(game):
+    """why this folder can't be opened: an update or install of it didn't finish. None when it can"""
+    for mark, what in CUT_SHORT:
+        if os.path.lexists(os.path.join(game, mark)):
+            return "The %s of the game in %s didn't finish, so it can't be opened yet: some of its files may be old and some " \
+                   "new, or missing. Keep the folder as it is, with its saves.\n\nThe %s has to be finished first." \
+                   % (what, game, what)
+    return None
+
 def read_lines(path):
     """a text file's lines without their ends; [] when it is not there (any other error is the caller's)"""
     try:
@@ -418,6 +432,10 @@ def main(argv, before=None):
         print(__doc__)
         return 2
     game = os.path.realpath(args[0])
+    problem = cut_short(game)   # (first: nothing is made or changed in such a folder)
+    if problem:
+        tell(problem)
+        return 1
     exe = game_exe(game)
     if not exe or not os.path.isfile(os.path.join(game, "image.bin")):
         tell("No built game to start in %s." % game)
@@ -445,6 +463,10 @@ def main(argv, before=None):
             return 1
         if "--prepare" in argv:
             return 0
+        problem = cut_short(game)   # (an update may have begun since)
+        if problem:
+            tell(problem)
+            return 1
         os.set_inheritable(lock, True)
         os.chdir(game)
         sys.stdout.flush()
