@@ -44,7 +44,7 @@ const char *hos_version(void) { return HOOKSHOT_VERSION; }   /* (discord_rpc.c's
 #include <sys/syscall.h>
 #endif
 #include "update_mark.h"
-#include "hos_atomic_file.h"   /* (the files the saves' move copies, saves-moved.txt and the stand-ins' clean-up: whole or not at all) */
+#include "hos_atomic_file.h"   /* (the stand-ins' clean-up) */
 
 #ifndef _WIN32
 #include <dlfcn.h>
@@ -302,184 +302,6 @@ static void call_guest(Ctx *c, uint64_t addr, uint64_t sp, const char *what) {
     c->x[0] = c->x[1] = 0;
     call_guest_args(c, addr, sp, what);
 }
-
-#ifndef _WIN32
-/* (linux) Saves live in $XDG_DATA_HOME/hookshot (~/.local/share/hookshot), so a rebuilt game folder still finds them.
-   A user/ folder beside the executable from before is moved there the first time, entry by entry. Anything that
-   cannot be moved keeps the old place. --user still wins.
-   A symbolic link in it, to saves the player keeps elsewhere (a synced folder, another drive), is made again in the
-   new place, to the same folder, and never entered. It was moved as it stood, and one written from where it stood
-   ("../../saves") then named nothing; from another drive it was copied as the folder it names and delete_tree emptied
-   that folder, which is not Hookshot's: the next start found the link still here, kept the old place, and showed no
-   saves. A user/ that is a link itself is the player's choice of place, and is used as it is. */
-static int is_dir(const char *p) {
-    const DWORD a = GetFileAttributesA(p);
-    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
-}
-static int is_link(const char *p) {
-    struct stat st;
-    return lstat(p, &st) == 0 && S_ISLNK(st.st_mode);
-}
-static const char *move_old, *move_from, *move_new;   /* (the user folder on the move, as realpath names it and as given, and the new place) */
-static int moved_to(char *target, const char *dir) {   /* (a target under dir: named where it will be) */
-    char there[MAX_PATH];
-    const size_t n = dir && dir[0] == SEP ? strlen(dir) : 0;
-    if (!n || strncmp(target, dir, n) || target[n] != SEP) return 0;
-    snprintf(there, sizeof there, "%s%s", move_new, target + n);
-    snprintf(target, MAX_PATH, "%s", there);
-    return 1;
-}
-static int copy_link(const char *from, const char *to) {   /* (to what it names, in full; one that names nothing: as written) */
-    char target[MAX_PATH];
-    if (!realpath(from, target)) {
-        const ssize_t n = readlink(from, target, sizeof target - 1);
-        if (n < 0) return 0;
-        target[n] = 0;
-    }
-    /* (to an entry that moves too: where it will be. One whose entry went first names nothing by now, so its text is
-       checked too: else it named the old place, and only when the folder listed it before the entry) */
-    if (!moved_to(target, move_old)) moved_to(target, move_from);
-    return symlink(target, to) == 0;
-}
-static int has_link(const char *p) {
-    if (is_link(p)) return 1;
-    if (!is_dir(p)) return 0;
-    char pattern[MAX_PATH];
-    snprintf(pattern, sizeof pattern, "%s" SEP_S "*", p);
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(pattern, &fd);
-    int found = 0;
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
-            char a[MAX_PATH];
-            snprintf(a, sizeof a, "%s" SEP_S "%s", p, fd.cFileName);
-            found = has_link(a);
-        } while (!found && FindNextFileA(h, &fd));
-        FindClose(h);
-    }
-    return found;
-}
-static int copy_tree(const char *from, const char *to) {
-    if (is_link(from)) return copy_link(from, to);
-    if (!is_dir(from)) {
-        return hos_atomic_copy_file(from, to);   /* (each file whole under its name, or not there) */
-    }
-    if (!CreateDirectoryA(to, NULL) && !is_dir(to)) return 0;
-    char pattern[MAX_PATH];
-    snprintf(pattern, sizeof pattern, "%s" SEP_S "*", from);
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(pattern, &fd);
-    int ok = 1;
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
-            char a[MAX_PATH], b[MAX_PATH];
-            snprintf(a, sizeof a, "%s" SEP_S "%s", from, fd.cFileName);
-            snprintf(b, sizeof b, "%s" SEP_S "%s", to, fd.cFileName);
-            ok = copy_tree(a, b);
-        } while (ok && FindNextFileA(h, &fd));
-        FindClose(h);
-    }
-    return ok;
-}
-static void delete_tree(const char *p) {
-    if (!is_dir(p) || is_link(p)) {   /* (a link goes; what it names stays) */
-        DeleteFileA(p);
-        return;
-    }
-    char pattern[MAX_PATH];
-    snprintf(pattern, sizeof pattern, "%s" SEP_S "*", p);
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(pattern, &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
-            char a[MAX_PATH];
-            snprintf(a, sizeof a, "%s" SEP_S "%s", p, fd.cFileName);
-            delete_tree(a);
-        } while (FindNextFileA(h, &fd));
-        FindClose(h);
-    }
-    RemoveDirectoryA(p);
-}
-static const char *saves_dir(const char *beside) {
-    static char dir[MAX_PATH];
-    const char *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
-    if (is_link(beside)) return beside;
-    if (xdg && xdg[0] == '/') snprintf(dir, sizeof dir, "%s", xdg);
-    else if (home && home[0] == '/') {
-        snprintf(dir, sizeof dir, "%s/.local", home);
-        CreateDirectoryA(dir, NULL);
-        snprintf(dir, sizeof dir, "%s/.local/share", home);
-    } else return beside;
-    CreateDirectoryA(dir, NULL);
-    snprintf(dir + strlen(dir), sizeof dir - strlen(dir), "/hookshot");
-    CreateDirectoryA(dir, NULL);
-    if (GetFileAttributesA(dir) == INVALID_FILE_ATTRIBUTES) return beside;
-    char pattern[MAX_PATH];
-    snprintf(pattern, sizeof pattern, "%s" SEP_S "*", beside);
-    int moved = 0, kept = 0;
-    char real[MAX_PATH];
-    move_old = realpath(beside, real), move_from = beside, move_new = dir;
-    /* (looked at first, then moved: with an entry the new place has already, the old place is kept, and it keeps them all.
-       The others used to go all the same, and the game then ran here without them. So does one that cannot go, a copy that
-       fails (a full disk): the entries that went before it come back, and a copied one's old place goes only once all are
-       there. They used to stay in the new place, and the next start found them there and kept the old place without them) */
-    struct { char *name; int copied; } *went = NULL;
-    size_t n_went = 0;
-    for (int move = 0; move < 2 && !kept; move++) {
-        WIN32_FIND_DATAA fd;
-        HANDLE h = FindFirstFileA(pattern, &fd);
-        if (h == INVALID_HANDLE_VALUE) return dir;
-        do {
-            if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..") || (move && kept)) continue;
-            char from[MAX_PATH], to[MAX_PATH];
-            snprintf(from, sizeof from, "%s" SEP_S "%s", beside, fd.cFileName);
-            snprintf(to, sizeof to, "%s" SEP_S "%s", dir, fd.cFileName);
-            if (!move) {
-                kept += GetFileAttributesA(to) != INVALID_FILE_ATTRIBUTES;
-                continue;
-            }
-            void *more = realloc(went, (n_went + 1) * sizeof *went);
-            char *name = more ? _strdup(fd.cFileName) : NULL;
-            if (more) went = more;
-            if (!name) kept++;
-            else if (!has_link(from) && MoveFileExA(from, to, 0)) went[n_went].name = name, went[n_went++].copied = 0;
-            else if (copy_tree(from, to)) went[n_went].name = name, went[n_went++].copied = 1;
-            else delete_tree(to), free(name), kept++;
-        } while (FindNextFileA(h, &fd));
-        FindClose(h);
-    }
-    for (size_t i = 0; i < n_went; i++) {
-        char from[MAX_PATH], to[MAX_PATH];
-        snprintf(from, sizeof from, "%s" SEP_S "%s", beside, went[i].name);
-        snprintf(to, sizeof to, "%s" SEP_S "%s", dir, went[i].name);
-        if (!kept) {
-            moved++;
-            if (went[i].copied) delete_tree(from);
-        } else if (went[i].copied) delete_tree(to);
-        else if (!MoveFileExA(to, from, 0)) hos_log("saves: %s could not come back to %s", to, from);
-        free(went[i].name);
-    }
-    free(went);
-    if (kept) {
-        hos_log("saves: %d of %s's entries could not go to %s: the saves stay in %s", kept, beside, dir, beside);
-        return beside;
-    }
-    RemoveDirectoryA(beside);
-    if (moved) {
-        char note[MAX_PATH];
-        const char *sep = strrchr(beside, SEP);
-        snprintf(note, sizeof note, "%.*s" SEP_S "saves-moved.txt", sep ? (int)(sep - beside) : 0, beside);
-        char text[MAX_PATH + 160];
-        const int n = snprintf(text, sizeof text, "Willow Woods's saves are now in\n%s\n\nThey moved there from the user folder that was here.\n", dir);
-        if (n > 0 && (size_t)n < sizeof text) hos_atomic_write(note, text, (size_t)n);
-        hos_log("saves: moved from %s to %s", beside, dir);
-    }
-    return dir;
-}
-#endif
 
 #ifdef _WIN32
 /* (sharkiix version) "SAVE FOLDER" beside the game: a save dropped there (from Eden, Lichii, Ryujinx, a Switch, another
@@ -7207,11 +7029,7 @@ static int game_main(int argc, char **argv) {
             if (GetFileAttributesA(beside_image) != INVALID_FILE_ATTRIBUTES) {
                 image = beside_image;
                 if (!hos_romfs_dir) hos_romfs_dir = beside_romfs;
-#ifndef _WIN32
-                if (!hos_user_dir) hos_user_dir = saves_dir(beside_user);
-#else
-                if (!hos_user_dir) hos_user_dir = beside_user;
-#endif
+                if (!hos_user_dir) hos_user_dir = beside_user;   /* (never moved, on Linux too: Play and the menu look there) */
             }
         }
     }

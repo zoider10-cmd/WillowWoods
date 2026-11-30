@@ -15,8 +15,8 @@ In order, as the launcher does (StartGame, RunRandomizer, RunCosmetics, SaveSlot
      seed there may then not be the one the settings say.
   4. rando/rando_cosmetics.py --if-changed (rando/last_cosmetics.txt).
   5. The game, on the folder's own user/ and settings: HOS_OPTIONS_FILE is <game folder>/hookshot_options.ini, the file the
-     seed tool reads, so a change in the game's menu reaches the next seed. (Started with neither, a Linux game moves user/
-     to ~/.local/share/hookshot; with --user alone, it keeps its settings in user/, which the seed tool does not read.)
+     seed tool reads, so a change in the game's menu reaches the next seed. (With --user alone, the game
+     keeps its settings in user/, which the seed tool does not read. Started with neither, it uses the same two as here.)
 """
 import fcntl
 import os

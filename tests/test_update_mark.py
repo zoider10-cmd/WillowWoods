@@ -931,15 +931,20 @@ class Starter(unittest.TestCase):
                     script = game / "hookshot"
                     shutil.copyfile(ROOT / "builder" / "linux" / "hookshot-folder", script)
                     script.chmod(0o755)
-                    ran = subprocess.run([str(script)], text=True, capture_output=True, timeout=30)
+                    tools = Path(tmp) / "tools"   # (no dialog program to find, and no screen: no window)
+                    tools.mkdir()
+                    for name in ("sh", "dirname", "echo"):
+                        os.symlink(shutil.which(name), tools / name)
+                    ran = subprocess.run([str(script)], text=True, capture_output=True, timeout=30, env={"PATH": str(tools)})
                     if there:   # (the app says it itself: willow_app.py)
                         self.assertEqual((ran.returncode, ran.stdout.strip()), (0, "app"))
                     elif mark:
                         self.assertNotEqual(ran.returncode, 0)
                         self.assertEqual(ran.stdout, "")
                         self.assertIn("finish", ran.stderr)
-                    else:
-                        self.assertEqual((ran.returncode, ran.stdout.strip()), (0, "game"))
+                    else:   # (never the game by itself: tests/test_linux_saves_stay.py)
+                        self.assertEqual((1, ""), (ran.returncode, ran.stdout))
+                        self.assertIn("moved, renamed or deleted", ran.stderr)
 
 
 if __name__ == "__main__":

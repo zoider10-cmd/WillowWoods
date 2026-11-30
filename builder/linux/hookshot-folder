@@ -3,8 +3,8 @@
 # hookshot in the folder (nx2/make_game.py).
 #
 # It starts the builder= line in hookshot_version.txt (what made this game: the Hookshot Launcher, or the builder AppImage
-# for a build with --cli, which plays it) with --launch <this folder>. When that one is gone, it starts the game, unless an
-# install or update of it did not finish (Willow Woods: willow_install.py's MARK, nx2/make_game.py's UPDATE_MARK).
+# for a build with --cli, which plays it) with --launch <this folder>. When that one is gone, it says so, and what to do (Willow
+# Woods): it never starts the game itself, which would go on without Play's lock, its seed and its checks.
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
@@ -24,15 +24,19 @@ run=$(builder_line || true)
 if [ -n "$run" ]; then
     exec "$run" --launch "$HERE"
 fi
+# (in a window when there is one to be had: a file manager shows nothing of what is printed)
+say() {
+    printf 'Willow Woods: %s\n' "$1" >&2
+    if command -v kdialog >/dev/null 2>&1 && kdialog --title "Willow Woods" --error "$1" 2>/dev/null; then return; fi
+    if command -v zenity >/dev/null 2>&1 && zenity --error --no-markup --title "Willow Woods" --text "$1" 2>/dev/null; then return; fi
+    if command -v notify-send >/dev/null 2>&1; then notify-send "Willow Woods" "$1" 2>/dev/null || true; fi
+}
+
 for mark in .willow-install .willow-update; do
     if [ -e "$HERE/$mark" ] || [ -L "$HERE/$mark" ]; then
-        echo "Willow Woods: an install or update of this game didn't finish, so it can't be started yet. To finish an update, run it again with the version of Willow Woods that started it. To finish an install, open the Willow Woods app and choose to install, then this folder." >&2
+        say "An install or update of this game didn't finish, so it can't be started yet. To finish an update, run it again with the version of Willow Woods that started it. To finish an install, open the Willow Woods app and choose to install, then this folder."
         exit 1
     fi
 done
-if [ -x "$HERE/bin/hookshot" ]; then
-    cd "$HERE"
-    exec ./bin/hookshot
-fi
-echo "Hookshot: the game (bin/hookshot) is missing from this folder. Build it again with the Hookshot Launcher." >&2
+say "The Willow Woods app that plays this game was moved, renamed or deleted. Open the Willow Woods app (its AppImage) from where it is now, or download it again. If it doesn't open this game, choose this folder in it. Your saves are still in this folder."
 exit 1

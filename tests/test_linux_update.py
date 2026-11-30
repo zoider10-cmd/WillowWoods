@@ -94,22 +94,6 @@ class FolderTests(unittest.TestCase):
             self.assertEqual(lines[1], "--launch")
             self.assertEqual(lines[2], str(game))
 
-    def test_the_folder_launcher_starts_the_game_when_its_builder_is_gone(self):
-        with tempfile.TemporaryDirectory(prefix="hookshot-folder-") as tmp:
-            root = Path(tmp)
-            game = root / "game"
-            (game / "bin").mkdir(parents=True)
-            (game / "bin" / "hookshot").write_text("#!/bin/sh\nprintf 'game\\n'\n", encoding="utf-8")
-            (game / "bin" / "hookshot").chmod(0o755)
-            (game / "hookshot_version.txt").write_text("version=v1\nbuilder=%s\n" % (root / "gone"), encoding="utf-8")
-            script = game / "hookshot"
-            shutil.copyfile(ROOT / "builder" / "linux" / "hookshot-folder", script)
-            script.chmod(0o755)
-            env = os.environ.copy()
-            ran = subprocess.run([str(script)], env=env, check=False, text=True, capture_output=True)
-            self.assertEqual(ran.returncode, 0, ran.stderr)
-            self.assertEqual(ran.stdout.strip(), "game")
-
     @unittest.skipUnless(sys.platform.startswith("linux"), "the Linux sysroot copy loop")
     def test_sysroot_system_aliases_round_trip_as_library_bytes(self):
         # (the sysroot is made by deps.sh tools, then packed as tools.lock's archive: scripts/tools.py pack and unpack, the

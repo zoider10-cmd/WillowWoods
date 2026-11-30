@@ -248,8 +248,6 @@ def sources():
         need(call in fn, "%s: %s writes through %s" % (rel, marker, call))
         need(not re.search(r'fopen\([^;]*"w[b+]?"\)', fn), "%s: %s still writes in place with fopen" % (rel, marker))
     main = text("host/hos_main.c")
-    moved = body(main, "static const char *saves_dir(const char *beside) {")
-    need("hos_atomic_write(" in moved and not re.search(r'fopen\([^;]*"w[b+]?"\)', moved), "hos_main.c: saves-moved.txt through the helper")
     recover = body(main, "static void recover_writes(void) {")
     need(recover and "hos_atomic_remove_stale(" in recover, "hos_main.c has recover_writes, which removes the stand-ins of the settings")
     need("hos_atomic_remove_stale(hos_options_file())" in recover, "recover_writes removes the stand-in of the settings file wherever it is (the user folder's, HOS_OPTIONS_FILE's)")

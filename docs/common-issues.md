@@ -192,7 +192,7 @@ The [controls reference](../README.md#controls) covers the keyboard, the mouse a
 ### A save is missing, or a save transfer or update went wrong
 
 1. **Close the game** and stop copying, so nothing else is overwritten.
-2. **Copy the save folder somewhere safe:** `user` in the game folder on Windows, `~/.local/share/hookshot` on Linux.
+2. **Copy the save folder somewhere safe:** `user` in the game folder (on Linux too).
 3. **Put the backup back.** Every copy the launcher makes backs up the save it replaces first:
    [undo a copy](saves.md#undo-a-copy) shows where. An update keeps your saves; the
    [updates guide](updates-and-saves.md) says what else it keeps.
