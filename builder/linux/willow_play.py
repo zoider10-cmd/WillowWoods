@@ -19,6 +19,8 @@ In order, as the launcher does (StartGame, RunRandomizer, RunCosmetics, SaveSlot
      keeps its settings in user/, which the seed tool does not read. Started with neither, it uses the same two as here.)
 """
 import contextlib
+import ctypes
+import errno
 import fcntl
 import filecmp
 import os
@@ -146,14 +148,40 @@ def sync(path):
         os.close(fd)
 
 
+def sync_drive(path):
+    """everything written to that path's drive, put on it. False: it can't be done so here (it isn't Linux's C library's)"""
+    try:
+        call = ctypes.CDLL(None, use_errno=True).syncfs
+    except (OSError, AttributeError):
+        return False
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        if call(fd) == 0:
+            return True
+        error = ctypes.get_errno()
+    finally:
+        os.close(fd)
+    if error in (errno.ENOSYS, errno.EINVAL, errno.EPERM):
+        return False
+    raise OSError(error, os.strerror(error), path)
+
+
+def sync_tree(top):
+    """a folder put on the drive. Not file by file where that can be helped: a real seed's 343 files took 3 to 6 s so, and
+    0.1 s at once"""
+    if sync_drive(top):
+        return
+    for at, _, names in os.walk(top):
+        for path in [os.path.join(at, name) for name in names] + [at]:
+            sync(path)
+
+
 def copy_tree(source, new):
     """new made a copy of source, read again to check it, and safely on the drive"""
     shutil.copytree(source, new)
     if not same_tree(source, new):
         raise OSError("The copy of %s isn't the same as it, so it isn't used." % source)
-    for at, _, names in os.walk(new):
-        for path in [os.path.join(at, name) for name in names] + [at]:
-            sync(path)
+    sync_tree(new)
 
 
 def swap_names(game, target):
@@ -483,6 +511,10 @@ def seed_keep(game, name):
     text, files = seed_settle(game, name)
     os.makedirs(os.path.dirname(text), exist_ok=True)
     aside = text + ".was"
+    if os.path.isfile(text) and (not os.path.lexists(files) if none else same_tree(mod, files)):
+        if read_lines(text) != lines:   # (its files are the very same: the settings alone, which are written whole)
+            write_lines(text, lines)
+        return
     if none:   # (nothing takes its place, so a whole one is safe first)
         protect(game, files, "Chests were turned off for \"%s\"." % name, read_lines(text))
     if os.path.isfile(text) and read_lines(text) != lines:

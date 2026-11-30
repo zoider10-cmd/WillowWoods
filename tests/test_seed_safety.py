@@ -326,7 +326,7 @@ class Linux(Base):
 
     def test_a_copy_is_checked_and_on_the_drive_before_it_is_used(self):
         c = next(c for c in seed_cases.CASES if c["name"] == "own: the only copy of the seed there is, is set aside")
-        real, fsync, rename = shutil.copytree, os.fsync, os.rename
+        real, rename = shutil.copytree, os.rename
 
         def wrong(source, new, *args, **more):   # (it calls itself for each folder in it)
             real(source, new, *args, **more)
@@ -338,23 +338,67 @@ class Linux(Base):
         with mock.patch.object(shutil, "copytree", wrong), self.assertRaises(OSError):
             play.seed_own(self.game, "A")
         self.assertEqual(before, self.tree())
-        synced, used = set(), []
+        synced, used, real_sync = [], [], play.sync_tree
 
-        def note(fd):
-            synced.add((os.fstat(fd).st_dev, os.fstat(fd).st_ino))
-            return fsync(fd)
+        def files(top):
+            return {str(p.relative_to(top)): p.read_bytes() for p in Path(top).rglob("*") if p.is_file()}
+
+        def note(top):
+            real_sync(top)
+            synced.append(files(top))
 
         def move(source, target):
             if os.path.basename(source) == ".n":
                 used.append(target)
-                for at, _, names in os.walk(source):
-                    for path in [at] * (os.path.basename(at) != ".n" or at.endswith("mods/.n")) + [os.path.join(at, n) for n in names]:
-                        there = os.stat(path)
-                        self.assertIn((there.st_dev, there.st_ino), synced, path)
+                seed = os.path.join(source, "seed")
+                self.assertIn(files(seed if os.path.isdir(seed) else source), synced, "used before it was on the drive")
             return rename(source, target)
-        with mock.patch.object(os, "fsync", note), mock.patch.object(os, "rename", move):
+        with mock.patch.object(play, "sync_tree", note), mock.patch.object(os, "rename", move):
             self.assertIsNone(play.seed_own(self.game, "A"))
         self.assertEqual(2, len(used), "the seed set aside, and the one put back")
+
+    def test_a_folder_is_put_on_the_drive_at_once_or_file_by_file(self):
+        self.make(seed_cases.CASES[0])
+        top, synced, fsync = str(self.dir / "mods"), set(), os.fsync
+        self.assertTrue(play.sync_drive(top))
+
+        def note(fd):
+            synced.add(os.readlink("/proc/self/fd/%d" % fd))
+            return fsync(fd)
+        with mock.patch.object(os, "fsync", note):
+            play.sync_tree(top)
+            self.assertEqual(set(), synced)
+            with mock.patch.object(play, "sync_drive", lambda path: False):
+                play.sync_tree(top)
+        top = os.path.realpath(top)
+        self.assertEqual({top} | {os.path.join(top, str(p.relative_to(self.dir / "mods"))) for p in (self.dir / "mods").rglob("*")}, synced)
+
+        class Broken:   # (an error of the drive's own is never taken for "can't be done so here")
+            @staticmethod
+            def syncfs(fd):
+                play.ctypes.set_errno(errno.EIO)
+                return -1
+        with mock.patch.object(play.ctypes, "CDLL", lambda *a, **k: Broken), self.assertRaises(OSError) as stopped:
+            play.sync_tree(top)
+        self.assertEqual(errno.EIO, stopped.exception.errno)
+
+    def test_a_play_with_nothing_changed_copies_and_moves_nothing(self):
+        # (a copy that is put on the drive took about 3 s for a real seed, and each Play made two)
+        self.make(next(c for c in seed_cases.CASES if c["name"] == "a healthy Play"))
+        self.assertTrue(play.prepare(self.game, self.ask(), self.tool("nothing")))
+        before = {p: p.stat().st_ino for p in self.dir.rglob("*")}
+
+        def never(*args, **more):
+            self.fail("copied or moved: %s" % (args,))
+        with mock.patch.object(shutil, "copytree", never), mock.patch.object(os, "rename", never), \
+                mock.patch.object(os, "replace", never):
+            self.assertTrue(play.prepare(self.game, self.ask(), self.tool("nothing")))
+        self.assertEqual(before, {p: p.stat().st_ino for p in self.dir.rglob("*")})
+        # (a setting that moves no item: the settings alone are written again)
+        self.put("hookshot_options.ini", self.tree()["hookshot_options.ini"].decode() + "rando_hints=1\n")
+        with mock.patch.object(shutil, "copytree", never):
+            self.assertTrue(play.prepare(self.game, self.ask(), self.tool("nothing")))
+        self.assertIn("rando_hints=1", (self.dir / "user/save_slots/seeds/A.txt").read_text())
 
     def test_settings_that_cannot_be_written_bring_the_seed_back(self):
         c = next(c for c in seed_cases.CASES if c["name"] == "own: another save's seed is kept already")
