@@ -5014,6 +5014,60 @@ def deku_mouth_bodies(data, hashes):
 
 
 
+# ---- Young Link at the Forest Temple's door (bug 181, the owner's ask 2026-11-30) ----
+# With Either age's items he has the Hookshot, and its target over the door pulls him up. But two invisible walls that only his
+# map has shut the way: one in the doorway, one 11 m further in. The owner wants him to get in: a moved dungeon can be behind
+# that door. With that setting both go from his maps. Their collision is in his meadow's cell, linked by Hash, as the Deku Tree's is
+# (above). The two use one material entry (4, an AirWall) that nothing else there uses: its filter is made 0.
+MEADOW_WALL = "FldObj_AirWall_Player_Unridable"
+MEADOW_WALLS = ((-6.9, 118.5, -117.6), (-8.7, 122.9, -128.8))   # (in MEADOW_FILES' order: the doorway's, the inner one)
+MEADOW_FILES = tuple("Banc/SacredForestMeadow/SacredForestMeadow_Child_%s.bcett.byml.zs" % kind for kind in ("Dynamic", "Static"))
+MEADOW_CELL = "Phive/StaticCompoundBody/SacredForestMeadow/SacredForestMeadow_Child_X0_Z0.Nin_Ounce_NVN2.bphsc.zs"
+AIRWALL = 27   # (a material table's AirWall)
+
+
+def meadow_walls_out(data, places):
+    """a map file of young Link's meadow without the MEADOW_WALL at each of places: the file written anew, and their Hashes (8
+    bytes). ValueError: one isn't there exactly once."""
+    tree, version = byml_parse(data)
+    actors, gone = tree[1]["Actors"][1], []
+    for at in places:
+        found = [x for x in actors if x[1].get("Gyaml", ("", ""))[1] == MEADOW_WALL and actor_place(x) == at]
+        if len(found) != 1:
+            raise ValueError("%d %s at %s, not 1" % (len(found), MEADOW_WALL, at))
+        gone.append(found[0])
+    tree[1]["Actors"] = ("array", [x for x in actors if all(x is not g for g in gone)])
+    return byml_build(tree, version), [g[1]["Hash"][1] for g in gone]
+
+
+def meadow_walls_bodies(data, hashes):
+    """a static compound cell (unpacked) whose actors with these Hashes collide with nothing: the filters of the material entries
+    they use are made 0. The new bytes, of the same size. ValueError: not a Phive file, an actor not in it once with a body, an
+    entry that is no AirWall, or one that another actor's body uses too."""
+    if data[:6] != b"Phive" + bytes(1):
+        raise ValueError("not a Phive file")
+    acts, acts_end, bodies, mats, filts, filts_end = (struct.unpack_from("<I", data, at)[0] for at in (0x10, 0x14, 0x1c, 0x20, 0x24, 0x28))
+    if not (acts < acts_end <= bodies < mats < filts < filts_end <= len(data)) or (acts_end - acts) % 32 or filts - mats != filts_end - filts:
+        raise ValueError("its tables are not where they should be")
+    count, mine = (mats - bodies) // 20, set()
+    records = [struct.unpack_from("<II8s", data, at) for at in range(acts, acts_end, 32)]
+    for h in hashes:
+        found = [(first, last) for first, last, x in records if x == h]
+        if len(found) != 1 or not found[0][0] <= found[0][1] < count:
+            raise ValueError("the actor %s is not in it once, with its bodies: %s" % (h.hex(), found))
+        mine.update(range(found[0][0], found[0][1] + 1))
+    entries = [set(range(first, first + n)) for first, n in (struct.unpack_from("<II", data, bodies + 20 * b + 12) for b in range(count))]
+    used = set().union(*(entries[b] for b in mine))
+    if any(struct.unpack_from("<I", data, mats + 16 * m)[0] != AIRWALL for m in used) or not used or max(used) >= (filts - mats) // 16:
+        raise ValueError("the material entries %s are not AirWalls" % sorted(used))
+    if any(entries[b] & used for b in range(count) if b not in mine):
+        raise ValueError("another actor's body uses the material entries %s" % sorted(used))
+    out = bytearray(data)
+    for m in used:
+        struct.pack_into("<QQ", out, filts + 16 * m, 0, 0)
+    return bytes(out)
+
+
 # With Skip cutscenes, the Fire Temple's jailed Gorons are gone (the other randomizer's change, OOTRR 97e343a, always on
 # there). Eight of the nine sit in front of a small key's chest that stays locked until Link talks to the Goron and
 # watches him leave (Dm_FireTemple_0020). Each Goron's room logic deletes him and the invisible wall before him by one
@@ -12686,6 +12740,20 @@ def main():
     except (OSError, ValueError, struct.error, IndexError) as e:
         sys.exit("the Deku Tree's mouth: %s. Nothing written." % e)
     print("the Deku Tree's mouth is open for the adult")
+    if a.ageless & 2:   # (bug 181: young Link gets in by the Forest Temple's door, MEADOW_WALLS)
+        try:
+            hashes = []
+            for rel, at in zip(MEADOW_FILES, MEADOW_WALLS):
+                data = changed[rel] if rel in changed else unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts)
+                changed[rel], gone = meadow_walls_out(data, (at,))
+                sizes[rel[:-3]] = len(changed[rel])
+                hashes += gone
+            rel = MEADOW_CELL
+            changed[rel] = meadow_walls_bodies(unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts), hashes)
+            sizes[rel[:-3]] = len(changed[rel])
+        except (OSError, ValueError, struct.error, IndexError, KeyError) as e:
+            sys.exit("young Link's way into the Forest Temple: %s. Nothing written." % e)
+        print("young Link can go in by the Forest Temple's door")
     try:   # (every seed: Goron City's sign-order grotto gives its right chest after a wrong try, sign_grotto_fix)
         rel = SIGN_GROTTO_LOGIC
         data = changed[rel] if rel in changed else open(os.path.join(romfs, *rel.split("/")), "rb").read()
