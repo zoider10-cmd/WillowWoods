@@ -321,6 +321,26 @@ class Backup(unittest.TestCase):
             self.assertTrue(self.ensure())
         self.assertEqual("new", (self.dir / "backups/01/o/user/save_rando/new/progress.sav").read_text())
 
+    def test_a_new_folder_while_it_is_copied_is_seen(self):
+        real, looks = backup.look, []
+
+        def look(*args):
+            looks.append(1)
+            if len(looks) == 2:   # (the second look, once all is copied)
+                (self.dir / "user/save_slots/save_rando/Made meanwhile").mkdir()
+            return real(*args)
+        with mock.patch.object(backup, "look", look):
+            self.assertTrue(self.ensure())
+        self.assertEqual(4, len(looks), "copied again, and looked at again")
+        self.assertIn("user/save_slots/save_rando/Made meanwhile", backup.read(str(self.dir / "backups/01"))[2])
+
+    def test_the_games_drive_keeps_room_for_the_next_plays_seeds(self):
+        self.put("mods/rando-seed/romfs/a.bin", "x" * 5000)
+        seen = backup.look(self.game, backup.root(self.game))
+        files = sorted(seen.files)
+        largest = sum(size for rel, (size, *_) in seen.files.items() if rel.startswith("mods/rando-seed/"))
+        self.assertEqual(2 * largest, backup.room(seen, files, True) - backup.room(seen, files, False))
+
     def test_each_copy_is_read_again(self):
         real = shutil.copyfileobj
 

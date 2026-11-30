@@ -555,6 +555,155 @@ class Linux(Base):
                 self.assertEqual(["This save's seed isn't finished", "Your items have moved"], [title for title, _ in self.asked])
                 self.assertEqual("MADE 5", self.body("mods/rando-seed"))
 
+    # ---- the game is looked for right before each change ----
+    def opened(self):
+        """a switch for the game: opened[0] = True opens it"""
+        opened = [False]
+        for name, value in (("game_exe", lambda game: "/there/hookshot"), ("running", lambda exe: opened[0])):
+            patch = mock.patch.object(play, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        return opened
+
+    def test_each_change_of_a_seed_looks_for_the_game_itself(self):
+        opened = self.opened()
+        for what in ("protect", "seed_keep", "replace_tree", "replace_tree, after its copy"):
+            with self.subTest(what):
+                opened[0] = False
+                self.make(seed_cases.case("open", options=seed_cases.ON % 9, live=(9, "NINE", seed_cases.Y, ""),
+                                          settings={"A": seed_cases.ON % 5}, kept={"A": (5, "FIVE", seed_cases.X, "")}))
+                kept, before, real = str(self.dir / "user/save_slots/seeds/A"), self.tree(), play.copy_tree
+                opened[0] = what != "replace_tree, after its copy"
+
+                def copy(source, new):
+                    real(source, new)
+                    opened[0] = True
+                with mock.patch.object(play, "copy_tree", copy), self.assertRaises(play.NotNow):
+                    if what == "protect":
+                        play.protect(self.game, play.seed_mod(self.game), "why")
+                    elif what == "seed_keep":
+                        with mock.patch.object(play, "protect", lambda *a, **k: self.fail("it went on")):
+                            play.seed_keep(self.game, "A")
+                    else:
+                        play.replace_tree(self.game, play.seed_mod(self.game), kept)
+                self.assertEqual(before, self.tree())
+
+    def test_the_game_opened_while_the_seed_tool_runs_stops_all_that_comes_after(self):
+        opened = self.opened()
+        for answers in ((), ("new",)):
+            with self.subTest(answers=answers):
+                opened[0] = False
+                self.make(seed_cases.case("open", options=seed_cases.ON % (9 if answers else 5), live=(5, "FIVE", seed_cases.X, ""),
+                                          settings={"A": seed_cases.ON % 5}, kept={"A": (5, "FIVE", seed_cases.X, "")}))
+                after, tool = [], self.tool("other")
+
+                def run(*what):
+                    tool(*what)
+                    after.append(self.tree())
+                    opened[0] = True
+                with mock.patch.object(play, "seed_whole", lambda files, real=play.seed_whole: self.fail("it went on") if opened[0] else real(files)), \
+                        self.assertRaises(play.NotNow):
+                    play.prepare(self.game, self.ask(*answers), run)
+                self.assertEqual(after, [self.tree()])
+
+    def test_the_game_opened_after_the_seed_is_kept_stops_the_colours(self):
+        opened, ran = self.opened(), []
+        self.make(seed_cases.CASES[0])
+        real = play.seed_keep
+
+        def keep(*args):
+            real(*args)
+            opened[0] = True
+        with mock.patch.object(play, "seed_keep", keep), self.assertRaises(play.NotNow):
+            play.prepare(self.game, self.ask(), lambda game, script, *rest: ran.append(script))
+        self.assertEqual(["rando_seed.py"], ran)
+
+    def test_the_game_opened_once_all_is_ready_leaves_no_plan(self):
+        opened, real, wrote = self.opened(), play.write_lines, []
+        self.make(next(c for c in seed_cases.CASES if c["name"] == "a healthy change of save"))
+        before = self.tree()
+
+        def write(path, lines):
+            real(path, lines)
+            wrote.append(os.path.basename(path))
+            opened[0] = path.endswith("save_rando.txt.wnew")
+        with mock.patch.object(play, "write_lines", write), self.assertRaises((OSError, menu.SaveError)):
+            menu.switch(self.game, "B")
+        self.assertNotIn("willow_switching.txt", wrote)
+        self.assertEqual(before, self.tree())
+
+    # ---- what else the review's mistakes got past ----
+    def test_a_whole_kept_seed_is_set_aside_when_chests_are_turned_off(self):
+        self.make(seed_cases.case("off", options="rando_seed=5\nrando_chests=0\n", settings={"A": seed_cases.ON % 5},
+                                  kept={"A": (5, "FIVE", seed_cases.X, "")}))
+        for chosen in (False, True):   # (also when the new settings were chosen: no new seed takes its place)
+            with self.subTest(chosen=chosen):
+                shutil.rmtree(self.dir / "user/willow_seeds_set_aside", ignore_errors=True)
+                self.seed("user/save_slots/seeds/A", (5, "FIVE", seed_cases.X, ""))
+                self.put("user/save_slots/seeds/A.txt", seed_cases.ON % 5)
+                play.seed_keep(self.game, "A", chosen)
+                self.assertEqual((["FIVE"], None), (self.aside(), self.body("user/save_slots/seeds/A")))
+                settings = self.tree()["user/willow_seeds_set_aside/0001/settings.txt"].decode()
+                self.assertEqual(seed_cases.ON % 5, settings, "with its own settings")
+
+    def test_what_has_no_stamp_or_no_list_is_set_aside_also_with_a_whole_copy_kept(self):
+        for wrong in ("no stamp", "no list"):
+            with self.subTest(wrong):
+                self.make(seed_cases.case("loose", live=(5, "LOOSE", seed_cases.Y, wrong), settings={"A": seed_cases.ON % 5},
+                                          kept={"A": (5, "FIVE", seed_cases.X, "")}))
+                self.assertTrue(play.prepare(self.game, self.ask("yes"), self.tool("again")))
+                self.assertIn("LOOSE", self.aside())
+
+    def test_a_new_save_taken_away_again_costs_no_whole_seed(self):
+        self.make(seed_cases.CASES[0])
+        self.put("user/save_slots/seeds/New.txt", seed_cases.ON % 8)
+        self.seed("user/save_slots/seeds/New", (8, "EIGHT", seed_cases.Y, ""))
+        menu.drop_new(self.game, "New")
+        self.assertEqual((["EIGHT"], False), (self.aside(), os.path.lexists(self.dir / "user/save_slots/seeds/New")))
+
+    def test_a_repair_needs_the_kept_settings_chests_and_keys(self):
+        for settings, repaired in (("", True), ("rando_keys=0\n", True), ("rando_keys=2\n", False)):
+            with self.subTest(settings):
+                self.make(seed_cases.case("keys", live=(5, "FIVE", seed_cases.X, ""), settings={"A": seed_cases.ON % 5 + settings},
+                                          kept={"A": (5, "HALF", seed_cases.X, "no b, no stamp")}))
+                self.assertEqual(repaired, play.seed_repair(self.game, "A"))
+        # (a stamp that doesn't say its Chests is no seed of settings that do)
+        self.make(seed_cases.case("chests", live=(5, "FIVE", seed_cases.X, ""), settings={"A": "rando_seed=5\nrando_chests=1\n"},
+                                  kept={"A": (5, "HALF", seed_cases.X, "no b, no stamp")}))
+        self.assertFalse(play.seed_repair(self.game, "A"))
+
+    def test_only_a_save_with_no_progress_can_have_a_seed_that_is_not_made_yet(self):
+        for progress, state in ((False, "not made"), (True, "damaged")):
+            self.make(seed_cases.case("state", progress=progress, settings={"A": seed_cases.ON % 5, "B": seed_cases.ON % 7}))
+            self.assertEqual((state, "damaged"), (play.seed_state(self.game, "A"), play.seed_state(self.game, "B")))
+
+    def test_files_with_no_settings_beside_them_are_no_safe_copy(self):
+        # (nothing lists them as a save's, so anything may take them away)
+        self.make(seed_cases.case("alone", live=(5, "FIVE", seed_cases.X, ""), kept={"Nobody": (5, "FIVE", seed_cases.X, "")}))
+        there = play.protect(self.game, play.seed_mod(self.game), "why")
+        self.assertEqual(str(self.dir / "user/willow_seeds_set_aside/0001/seed"), there)
+
+    def test_a_seed_set_aside_has_its_number_on_the_drive_before_it_counts(self):
+        self.make(seed_cases.CASES[0])
+        synced, real = [], play.sync
+
+        def sync(path):
+            synced.append((path, sorted(os.listdir(path)) if os.path.isdir(path) else None))
+            real(path)
+        shutil.rmtree(self.dir / "user/save_slots/seeds")
+        with mock.patch.object(play, "sync", sync):
+            play.protect(self.game, play.seed_mod(self.game), "why")
+        self.assertIn((play.aside_root(self.game), ["0001"]), synced)
+
+    def test_a_copy_that_fails_part_way_can_be_tried_again_too(self):
+        self.make(next(c for c in seed_cases.CASES if c["name"] == "a first Play keeps the seed"))
+
+        def fails(source, new, **more):
+            raise shutil.Error([(source, new, "Input/output error")])   # (copytree's own error, for one or more files)
+        with mock.patch.object(shutil, "copytree", fails):
+            self.assertFalse(play.prepare(self.game, self.ask("again", "no"), self.tool("nothing")))
+        self.assertEqual(["The seed could not be kept"] * 2, [title for title, _ in self.asked])
+
     def test_the_settings_that_move_no_item_are_the_seed_tools(self):
         source = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
         line = next(x for x in source.splitlines() if x.startswith("QOL_STAMP = "))

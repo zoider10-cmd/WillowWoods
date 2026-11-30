@@ -142,6 +142,18 @@ class Plan(unittest.TestCase):
         return code, bool(shown)
 
     # ---- cut short anywhere ----
+    def test_one_that_was_done_is_not_finished_under_the_game(self):
+        self.make()
+        with mock.patch.object(plan, "finish", lambda *args: None):
+            self.switch()
+        whole, before = plan.read(self.game), self.every()
+
+        def closed():
+            raise play.NotNow("it is open")
+        with self.assertRaises(play.NotNow):
+            plan.settle(self.game, whole, closed)
+        self.assertEqual((True, before), (self.there(), self.every()))
+
     def test_cut_short_anywhere_it_is_undone_and_so_is_an_undo_cut_short(self):
         starts = [v for v in itertools.product((1, 0), repeat=8) if (v[1] or v[6]) and (v[7] or sum(v) > 5)]
         starts = [self.ALL] + starts[1::6]
