@@ -722,20 +722,24 @@ class BesideTheFinish(unittest.TestCase):
                         if len(seen) <= tries:
                             raise PermissionError(errno.EACCES, "held")
                         return replace(src, dst, *a, **k)
+                    said = []
                     with mock.patch.object(make_game, "ROOT", tmp), mock.patch.object(make_game, "ON_WINDOWS", True), \
                             mock.patch.object(make_game.time, "sleep", lambda s: None), mock.patch.object(make_game.os, "replace", held), \
                             mock.patch.object(pipeline_states, "sources_dir", lambda root: tmp), \
                             mock.patch.object(pipeline_states, "merged", lambda src, strict: [1]), \
-                            mock.patch.object(pipeline_states, "pack", lambda recs: b"new list"), mock.patch("builtins.print"):
+                            mock.patch.object(pipeline_states, "pack", lambda recs: b"new list"), \
+                            mock.patch("builtins.print", lambda *a, **k: said.append(str(a[0]))):
                         getattr(make_game, what)(os.path.join(tmp, "game"))
+                    self.assertEqual((tries == 999, tries != 999), (any("left as it was" in s for s in said), any("shipped" in s for s in said)))
                     self.assertEqual(tries == 999, mine.read_bytes() == b"old")
                     self.assertEqual([mine.name], [f.name for f in mine.parent.iterdir() if f.is_file() and f.name.startswith(mine.name)])
 
     def test_a_language_file_that_cannot_be_read_is_no_language(self):
         with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:
-            for data in (b"# \xe9\xff\n\nfr\n", "fr\n".encode("utf-16")):
+            # (an old encoding's letters are only in its comments: the game reads its code, host/nn_applet.c. Not UTF-16's)
+            for data, want in ((b"# Fran\xe7ais\n\nfr\n", "fr"), (b"\xff\xfe\n", None), ("fr\n".encode("utf-16"), None)):
                 (Path(tmp) / "language.txt").write_bytes(data)
-                self.assertIsNone(make_game.folder_language(tmp))
+                self.assertEqual(want, make_game.folder_language(tmp))
 
     def test_a_moments_hold_of_the_pipeline_list_stops_nothing(self):
         with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:

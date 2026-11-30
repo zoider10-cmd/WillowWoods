@@ -79,22 +79,34 @@ class SecondLook(unittest.TestCase):
             spec.loader.exec_module(seed)
         except ImportError as e:
             self.skipTest("the seed tool needs %s" % e.name)
-        for code, stays in ((0, True), (1, False)):
+        for code, stays in ((0, True), (1, False), (None, False)):   # (None: it can't even be started)
             with self.subTest(second_go_exits=code), tempfile.TemporaryDirectory(prefix="willow-mark-") as tmp:
-                stamp = Path(tmp) / "rando_stamp.txt"
+                stamp, spoiler, checks = (Path(tmp) / n for n in ("rando_stamp.txt", "spoiler.txt", "checks.txt"))
 
                 def first():
-                    stamp.write_text("finished", encoding="utf-8")
+                    for path in (stamp, spoiler, checks):
+                        path.write_text("the gating items", encoding="utf-8")
                     seed.STAMP_PATH, seed.USER_AGAIN = str(stamp), True
-                with mock.patch.object(seed, "main", first), mock.patch.object(seed, "go", lambda name: (code, [], "stopped", None)), \
+
+                def second(name):
+                    if code is None:
+                        raise OSError("no memory")
+                    return code, [], "stopped", None
+                with mock.patch.object(seed, "main", first), mock.patch.object(seed, "go", second), \
                         contextlib.redirect_stdout(io.StringIO()):
-                    if code:
-                        with self.assertRaises(SystemExit) as stopped:
-                            seed.make()
-                        self.assertEqual("stopped", stopped.exception.code)
-                    else:
+                    if code == 0:
                         seed.make()
-                self.assertEqual(stays, stamp.exists())
+                    else:
+                        with self.assertRaises((SystemExit, OSError)) as stopped:
+                            seed.make()
+                        self.assertIn("no memory" if code is None else "stopped", str(stopped.exception))
+                # (no spoiler without its stamp: that is how a seed from before Major items is known. checks.txt: the next try's)
+                self.assertEqual((stays, stays, True), (stamp.exists(), spoiler.exists(), checks.exists()))
+
+    def test_main_says_where_its_stamp_is_before_there_can_be_a_second_go(self):
+        source = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
+        self.assertEqual(1, source.count("    STAMP_PATH = stamp_path\n"))
+        self.assertLess(source.index("    STAMP_PATH = stamp_path\n"), source.index("    USER_AGAIN = not same_seed"))
 
 
 if __name__ == "__main__":

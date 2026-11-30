@@ -60,6 +60,13 @@ $newer = Builder "newer" "v0.1.12"
 Say "readyown" ([UpdateState]::ReadyVersion("v0.1.11", [string[]]@($wrong, $bare, $gone, $right)))
 Say "readynewer" ([UpdateState]::ReadyVersion("v0.1.11", [string[]]@($right, $newer)))
 Say "readynone" ([UpdateState]::ReadyVersion("v0.1.11", [string[]]@("", $null, $wrong, $bare, $gone)))
+$test = Builder "test" "v0.1.999-test"
+Say "notest" ([UpdateState]::ReadyVersion("v0.1.11", [string[]]@($right, $test)))
+Say "testown" ([UpdateState]::ReadyVersion("v0.1.999-test", [string[]]@($right, $test)))
+$root = Join-Path $dir "builders"
+foreach ($d in @("v0.1.11", "v0.1.12.part", "v0.1.13.PART")) { New-Item -ItemType Directory -Force (Join-Path $root $d) | Out-Null }
+Say "whole" (([UpdateState]::Fetched($root) | ForEach-Object { $_.Substring($root.Length + 1) }) -join ",")
+Say "noroot" ([UpdateState]::Fetched((Join-Path $dir "nowhere")).Length)
 $n = 0
 # (online, the newest release, whether it can finish one, the launcher's version, the version of a builder that is ready)
 foreach ($c in @(@($true, "v0.1.11", $true, ""), @($true, "v0.1.12", $true, "v0.1.11"), @($true, "v0.1.12", $false, "v0.1.11"),
@@ -70,7 +77,8 @@ foreach ($c in @(@($true, "v0.1.11", $true, ""), @($true, "v0.1.12", $true, "v0.
 }
 '''
 WANT = {"none": "False", "file": "True", "hidden": "True", "folder": "True", "nowhere": "False", "ready": "True", "notready": "True",
-        "noversion": "True", "readyown": "v0.1.11", "readynewer": "v0.1.12", "readynone": "", "target0": "v0.1.11", "target1": "v0.1.12",
+        "noversion": "True", "readyown": "v0.1.11", "readynewer": "v0.1.12", "readynone": "", "notest": "v0.1.11", "testown": "v0.1.999-test", "whole": "v0.1.11\\HookshotBuilder\\HookshotBuilder.exe",
+        "noroot": "0", "target0": "v0.1.11", "target1": "v0.1.12",
         "target2": "v0.1.11", "target3": "", "target4": "", "target5": "v0.1.11", "target6": "", "target7": "v0.1.11", "target8": "",
         "target9": "v0.1.12", "target10": "v0.1.11-test"}
 
@@ -131,8 +139,16 @@ def source(failed):
     check(ordered(fetch, "if (fetching) return;", "fetching = true;", "new Thread(", "fetching = false;") and
           ordered(button, "fetching = true;", "InstallPatch(", "fetching = false;"), "a download doesn't keep other looks and downloads away")
     check("UpdateState.ReadyVersion(have, builders)" in looking and "string[] builders = Builders();" in looking and
-          "UpdateState.Ready(tag, Builders())" in fetch and "Directory.GetDirectories(FetchedRoot())" in block(src, "string[] Builders() {"),
+          "UpdateState.Ready(tag, Builders())" in fetch and "all.AddRange(UpdateState.Fetched(FetchedRoot()));" in block(src, "string[] Builders() {"),
           "a builder that was downloaded for another version isn't found")
+    state = block(src, "public static class UpdateState {")
+    check('if (d.EndsWith(".part", StringComparison.OrdinalIgnoreCase)) continue;' in block(state, "public static string[] Fetched(string root) {"),
+          "a builder that was only partly unpacked is taken for a whole one, every time")
+    check("if (v.Contains(\"-\") && !have.Contains(\"-\")) continue;" in block(state, "public static string ReadyVersion(string have, params string[] builders) {"),
+          "a test's builder on the PC can be taken for a release's")
+    check(ordered(play, "if (problem != null) {", "if (!back && SaveSlots.SeedUnfinished(dir)) {", "return;", "Anyway(", "SaveSlots.SeedKeep") and
+          '"rando_stamp.txt"' in block(slots, "public static bool SeedUnfinished(string dir) {"),
+          "an unfinished seed can be played, and its items moved by the next Play")
     for form in ("PlayChoiceForm(", "SaveSlotsForm(", "SaveCopiesForm("):
         ways = [n for n in src.split("new " + form)[1:]]
         check(len(ways) == {"PlayChoiceForm(": 2, "SaveSlotsForm(": 1, "SaveCopiesForm(": 1}[form], "another way to open %s) than the ones looked at" % form)
