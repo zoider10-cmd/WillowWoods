@@ -39,7 +39,7 @@ HELD = ["hookshot_options.ini", "hookshot_options.ini.part", "hookshot_options.i
         "user/save_slots/save_rando.txt", "user/save_slots/save_rando/B/a/progress.sav",
         "user/save_slots/save_rando/B.collected.txt", "user/save_slots/save_rando/B.collected.txt.before",
         "user/save_slots/seeds/A.txt", "user/save_slots/seeds/A.txt.was", "user/save_slots/seeds/A/romfs/a.bin",
-        "user/save_slots/seeds/A.old/romfs/a.bin", "user/save_slots/.n/romfs/a.bin", "user/save_copies/save_rando/one/progress.sav",
+        "user/save_slots/seeds/A.old/romfs/a.bin", "user/save_slots/.n/romfs/a.bin", "user/save_slots/.o/A/romfs/a.bin", "user/save_slots/.g/A/romfs/a.bin", "user/save_copies/save_rando/one/progress.sav",
         "user/willow_stage/old_record.txt", "user/willow_stage_1/old_record.txt", "user/willow_switching.txt",
         "user/willow_seeds_set_aside/0001/seed/romfs/a.bin", "user/play_mode.txt", "user/hookshot_options.ini", "user/mouse_sens.txt",
         "mods/rando-seed/romfs/a.bin", "mods/rando-seed/rando_stamp.txt", "mods/.o/romfs/a.bin", "mods/.s/romfs/a.bin",
@@ -615,6 +615,20 @@ class Backup(unittest.TestCase):
         text = (self.dir / "backups/01/backup.txt").read_text()
         for rel in seeds | {"user/save_slots/seeds/A/romfs/big.bin"}:
             self.assertIn("\nmissing %s|there was no room for it\n" % rel, text)
+
+    def test_a_seed_that_waits_anywhere_never_stops_an_incomplete_one(self):
+        for at in ("seeds/A", ".n", ".o/A", ".g/A", ".d"):
+            with self.subTest(at):
+                shutil.rmtree(self.dir / "backups", ignore_errors=True)
+                for left in (self.dir / "user").rglob("big.bin"):
+                    left.unlink()
+                big = "user/save_slots/%s/romfs/big.bin" % at
+                self.put(big, "x" * (40 << 20))
+                with mock.patch.object(backup.shutil, "disk_usage", lambda path: mock.Mock(free=20 << 20)):
+                    other = self.dir.parent / ("other " + at.replace("/", " "))
+                    other.mkdir()
+                    self.assertTrue(self.ensure("folder", "without", folder=str(other)))
+                self.assertIn("\nmissing %s|there was no room for it\n" % big, (self.dir / "backups/01/backup.txt").read_text())
 
     def test_when_even_that_cannot_be_written_nothing_starts(self):
         other = self.dir.parent / "another drive"

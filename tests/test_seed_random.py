@@ -169,7 +169,7 @@ class World:
         consent, said = self.random.random() < 0.4, []
         name, before = self.current(), self.mine()
         had_progress, was_on = name in self.progress, self.options().get("rando_on") == "1"
-        kept, live, old = self.id_of(self.kept(name)), self.id_of("mods/rando-seed"), self.id_of(self.kept(name) + ".old")
+        kept, live, old = self.id_of(self.kept(name)), self.id_of("mods/rando-seed"), self.id_of("user/save_slots/.o/" + name)
         ran = []
         tool = self.tool(how)
 

@@ -458,7 +458,7 @@ class Linux(Base):
 
     def test_a_save_with_such_a_name_is_told_from_what_a_stop_left(self):
         # (00f5dc54 let a copy wait as X.old: still found, but only when nothing says that it is a save of that name)
-        for what in ("left", "its settings", "its other settings", "the list", "the first line", "its saves", "other letters"):
+        for what in ("left", "its settings", "its other settings", "the list", "the first line", "its saves", "its record", "other letters"):
             with self.subTest(what):
                 self.make(seed_cases.case("name", options=seed_cases.ON % 9, live=(9, "NINE", seed_cases.Y, ""),
                                           settings={"A": seed_cases.ON % 5}, left={"user/save_slots/seeds/A.old": (5, "FIVE", seed_cases.X, "")}))
@@ -469,6 +469,8 @@ class Linux(Base):
                     self.put(listed, "A\n1|A\n2|B\n%s\n" % ("A.old" if what == "the list" else "a.OLD"))
                 elif what == "the first line":
                     self.put(listed, "A.old\n1|A\n2|B\n")
+                elif what == "its record":
+                    self.put("user/save_slots/save_rando/A.old.collected.txt", "A.old's")
                 elif what == "its saves":
                     self.put("user/save_slots/save_rando/A.old/x/progress.sav", "A.old's")
                 files = play.seed_find(self.game, "A")[1]
@@ -502,11 +504,98 @@ class Linux(Base):
                     os._exit(0)
             stopped = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 9
             self.assertEqual("SEVEN", self.body("user/save_slots/seeds/A.old"), at)
-            self.assertTrue(play.prepare(self.game, self.ask("yes", "yes"), self.tool("nothing")), at)
+            titles = []   # (it is there, wherever it waits, and has the same items: it can be said that it was put back, and nothing else)
+            self.assertTrue(play.prepare(self.game, lambda title, text, choices: titles.append(title) or
+                                         ("yes" if title == "The save's own seed was put back" else None), self.tool("nothing")), (at, titles))
+            self.assertIn(titles, ([], ["The save's own seed was put back"]), at)
+            self.assertIn(self.body("mods/rando-seed"), ("FIVE", "MADE 5"), at)
             self.assertEqual(("whole", "whole"), (play.seed_state(self.game, "A"), play.seed_state(self.game, "A.old")), at)
             if not stopped:
                 break
         self.assertGreater(at, 5)
+
+    def test_a_kept_seed_is_found_where_a_stop_left_it_the_newest_place_first(self):
+        waits, older = "user/save_slots/.o/A", "user/save_slots/seeds/A.old"
+        for there, found in (((waits,), "WAITS"), ((older,), "OLDER"), ((waits, older), "WAITS")):
+            for do in ("settle", "replace"):
+                with self.subTest(there=there, do=do):
+                    self.make(seed_cases.case("where", live=(5, "FIVE", seed_cases.X, ""), settings={"A": seed_cases.ON % 5}))
+                    for at in there:
+                        self.seed(at, (5, "WAITS" if at == waits else "OLDER", seed_cases.Y, ""))
+                    self.assertEqual("whole", play.seed_state(self.game, "A"))
+                    kept = str(self.dir / "user/save_slots/seeds/A")
+                    if do == "settle":
+                        play.seed_settle(self.game, "A")
+                        self.assertEqual(found, self.body("user/save_slots/seeds/A"))
+                    else:   # (both are handled, none is left to come back later, and the one that isn't replaced is set aside)
+                        play.replace_tree(self.game, play.seed_mod(self.game), kept)
+                        self.assertEqual("FIVE", self.body("user/save_slots/seeds/A"))
+                        self.assertEqual([None, None], [self.body(at) for at in (waits, older)])
+                        self.assertEqual(["OLDER"] if len(there) == 2 else [], self.aside())
+
+    def test_new_seeds_old_copy_is_only_used_when_it_fits_the_saves_settings(self):
+        # (the launcher's New seed lets it wait there. A held file or a stop can leave it, whole or in part, with the new settings)
+        for number, wrong, fits in ((8, "", True), (7, "", False), (8, "no b", False), (8, "no stamp", False)):
+            with self.subTest(number=number, wrong=wrong):
+                self.make(seed_cases.case("g", live=(5, "FIVE", seed_cases.X, ""), kept={"A": (5, "FIVE", seed_cases.X, "")},
+                                          settings={"A": seed_cases.ON % 5, "B": seed_cases.ON % 8},
+                                          left={"user/save_slots/.g/B": (number, "WAITS", seed_cases.Y, wrong)}))
+                before = self.tree()
+                self.assertEqual("whole" if fits else "damaged", play.seed_state(self.game, "B"))
+                self.assertEqual(before, self.tree())
+                menu.switch(self.game, "B")
+                self.assertEqual("WAITS" if fits else None, self.body("mods/rando-seed"))
+                self.assertIn("rando_seed=8", self.tree()["hookshot_options.ini"].decode())
+                self.assertIn("WAITS", [self.body("user/save_slots/.g/B"), self.body("user/save_slots/seeds/B")], "it was thrown away")
+
+    def test_a_damaged_copy_whose_list_cannot_be_read_never_stops_play(self):
+        self.make(seed_cases.case("list", progress=False, options=seed_cases.ON % 9, settings={"A": seed_cases.ON % 5},
+                                  kept={"A": (5, "HALF", seed_cases.X, "no b")}))
+        real = play.items_of
+
+        def items(files):
+            if files.endswith("seeds/A"):
+                raise PermissionError(13, "Permission denied")
+            return real(files)
+        with mock.patch.object(play, "items_of", items):
+            self.assertTrue(play.prepare(self.game, self.ask(), self.tool("other")))
+            self.assertEqual("MADE 9", self.body("user/save_slots/seeds/A"))
+            # (a whole one must be set aside, so it still stops: rule 1)
+            self.make(next(c for c in seed_cases.CASES if c["name"].startswith("keep: an empty save's")))
+            self.assertFalse(play.prepare(self.game, self.ask("no"), self.tool("other")))
+            self.assertEqual("FIVE", self.body("user/save_slots/seeds/A"))
+
+    def test_a_kept_seed_is_set_aside_with_its_own_settings(self):
+        self.make(next(c for c in seed_cases.CASES if c["name"].startswith("keep: an empty save's")))
+        self.assertTrue(play.prepare(self.game, self.ask(), self.tool("other")))
+        self.assertEqual(seed_cases.ON % 5, self.tree()["user/willow_seeds_set_aside/0001/settings.txt"].decode())
+
+    def test_only_the_new_settings_chosen_counts_as_the_players_choice(self):
+        real, chosen = play.seed_keep, []
+
+        def keep(game, name, choice=False):
+            chosen.append(choice)
+            real(game, name, choice)
+        for answers, settings, tool, want in ((("own",), 5, "again", False), (("new",), 5, "other", True), (("yes", "yes"), 9, "other", False)):
+            with self.subTest(answers=answers):
+                self.make(seed_cases.case("chosen", options=seed_cases.ON % 9, live=(9, "NINE", seed_cases.Y, ""), settings={"A": seed_cases.ON % settings},
+                                          kept={"A": (settings, "KEPT", seed_cases.X, "no b" if settings == 9 else "")}))
+                chosen.clear()
+                with mock.patch.object(play, "seed_keep", keep):
+                    self.assertTrue(play.prepare(self.game, self.ask(*answers), self.tool(tool)))
+                self.assertEqual({want}, set(chosen))
+
+    def test_the_game_is_looked_for_before_an_old_seed_in_mods_is_taken_away(self):
+        opened, real = self.opened(), play.protect
+        self.make(next(c for c in seed_cases.CASES if c["name"].startswith("an old seed that waits in mods never")))
+
+        def protect(*args, **more):
+            there = real(*args, **more)
+            opened[0] = True
+            return there
+        with mock.patch.object(play, "protect", protect), self.assertRaises(play.NotNow):
+            play.guard_seed(self.game, "A", True)
+        self.assertEqual("STALE", self.body("mods/.o"))
 
     def test_an_old_seed_that_waits_in_mods_and_cannot_be_set_aside_stops_the_tool(self):
         self.make(next(c for c in seed_cases.CASES if c["name"].startswith("an old seed that waits in mods never")))
