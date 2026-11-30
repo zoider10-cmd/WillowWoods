@@ -109,6 +109,40 @@ class Backup(unittest.TestCase):
                     for folder in ("n", "01"):
                         self.assertLessEqual(len("backups/%s/%s" % (folder, backup.short(rel))), len(rel), rel)
 
+    def test_the_written_steps_give_back_all_of_it_and_nothing_newer(self):
+        """how to restore.txt followed word for word, on a game that went on after the backup"""
+        for name in ("rando/collected.txt", "user/willow_switching.txt", "mods/.o/romfs/a.bin", "rando/test_pins.txt",
+                     "hookshot_options.ini.part", "user/willow_stage_1/old_record.txt"):   # (none of these when it was made)
+            (self.dir / name).unlink()
+        for name in ("mods/.o", "user/willow_stage_1"):
+            shutil.rmtree(self.dir / name)
+        before = self.tree()
+        self.assertTrue(self.ensure())
+        for name in HELD:   # (then all of them, changed)
+            self.put(name, "newer")
+        self.put("mods/rando-seed/romfs/newer.bin", "newer")
+        self.put("user/save_rando/a/newer.sav", "newer")
+        newer = self.tree()
+        top, aside = self.dir / "backups/01", self.dir.parent / "before restore"
+        how = (top / "how to restore.txt").read_text()
+        for name in [line[6:] for line in how.splitlines() if line.startswith("    - ")]:
+            ends = ["", ".part", ".new", ".back", ".hosnew"] if name.endswith((".txt", ".ini")) and "*" not in name else [""]
+            for end in ends:
+                for path in sorted(self.dir.glob(name + end)):
+                    to = aside / path.relative_to(self.dir)
+                    to.parent.mkdir(parents=True, exist_ok=True)
+                    path.rename(to)
+        self.assertEqual(sorted(NOT_HELD), sorted(self.tree()), "something of the newer game is left to be mixed in")
+        for line in how.splitlines():
+            if "  ->  " in line:
+                name, _, to = line.strip().partition("  ->  ")
+                to = self.dir if name == "o" else self.dir / to
+                if (top / name).is_dir():
+                    shutil.copytree(top / name, to, dirs_exist_ok=True)
+        self.assertEqual(before, self.tree())
+        self.assertEqual({k: v for k, v in newer.items() if k in HELD or "newer" in k}, self.tree(aside, ()), "nothing was thrown away")
+        self.assertEqual({"a-players-mod", "cosmetics", "rando-seed", ".s"}, set(os.listdir(self.dir / "mods")))
+
     # ---- once, for each step of this version ----
     def test_it_is_made_once_and_never_changed(self):
         self.assertTrue(self.ensure())
@@ -236,6 +270,26 @@ class Backup(unittest.TestCase):
         self.assertIn("rando/collected.txt", self.asked[-1][1])
         self.assertIsNone(backup.found(self.game))
 
+    def test_all_it_names_is_on_the_drive_before_its_list_is_written(self):
+        synced, real_open, real_sync = [], open, backup.sync_tree
+
+        def files(top):
+            return {n for n in self.tree(top, ()) if n not in (backup.LIST, backup.MARK)}
+
+        def sync(top):
+            real_sync(top)
+            synced.append(files(top))
+
+        def opened(path, mode="r", *rest, **more):
+            if str(path).endswith("/n/" + backup.LIST) and "w" in mode:
+                self.assertEqual([files(os.path.dirname(path))], synced)
+                self.assertEqual(len(HELD) + 1, len(synced[0]), "each file, and how to restore them")
+                synced.append("the list")
+            return real_open(path, mode, *rest, **more)
+        with mock.patch.object(backup, "sync_tree", sync), mock.patch.object(backup, "open", opened, create=True):
+            self.assertTrue(self.ensure())
+        self.assertEqual("the list", synced[-1])
+
     # ---- when it can't be made ----
     def full(self, where=""):
         real = shutil.copyfileobj
@@ -302,7 +356,15 @@ class Backup(unittest.TestCase):
         for name in ("", "user", "mods", "mods/rando-seed", "backups"):
             with self.subTest(name), self.full(str(self.dir)):
                 self.assertFalse(self.ensure("folder", folder=str(self.dir / name)))
-                self.assertIn("another folder", self.asked[-1][1])
+                self.assertIn("can't be used", self.asked[-1][1])
+                self.assertEqual([], [p for p in self.dir.rglob("Willow Woods backups")])
+        other = self.dir.parent / "another drive"
+        (other / "in").mkdir(parents=True)
+        (other / "in/link").symlink_to(self.dir / "user")
+        for folder in (other / "in/link", other / "not there"):
+            with self.full(str(self.dir)):
+                self.assertFalse(self.ensure("folder", folder=str(folder)))
+                self.assertIn("can't be used", self.asked[-1][1])
         with self.full(str(self.dir)):
             self.assertFalse(self.ensure("folder", folder=None), "no folder was chosen")
 
@@ -338,6 +400,23 @@ class Backup(unittest.TestCase):
         # (a later step asks again: the answer was for this one)
         with mock.patch.object(backup, "STEP", backup.STEP + 1):
             self.assertIsNone(backup.found(self.game))
+
+    def test_with_room_for_the_saves_alone_the_seeds_are_left_out_and_listed(self):
+        other = self.dir.parent / "another drive"
+        other.mkdir()
+        self.put("user/save_slots/seeds/A/romfs/big.bin", "x" * (40 << 20))
+        with mock.patch.object(backup.shutil, "disk_usage", lambda path: mock.Mock(free=20 << 20)):
+            self.assertFalse(self.ensure("folder", "close", folder=str(other)))
+            self.assertTrue(self.ensure("folder", "without", folder=str(other)))
+        self.assertEqual("incomplete", backup.found(self.game))
+        to = self.dir.parent / "back"
+        backup.put_back(str(self.dir / "backups/01"), str(to))
+        got, seeds = set(self.tree(to)), {n for n in HELD if n.startswith(backup.BIG)}
+        self.assertEqual(set(HELD) - seeds, got)
+        self.assertIn("user/save_rando/a/progress.sav", got)
+        text = (self.dir / "backups/01/backup.txt").read_text()
+        for rel in seeds | {"user/save_slots/seeds/A/romfs/big.bin"}:
+            self.assertIn("\nmissing %s|there was no room for it\n" % rel, text)
 
     def test_when_even_that_cannot_be_written_nothing_starts(self):
         other = self.dir.parent / "another drive"

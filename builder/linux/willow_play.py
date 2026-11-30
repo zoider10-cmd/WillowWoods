@@ -169,8 +169,11 @@ def sync_drive(path):
 def sync_tree(top):
     """a folder put on the drive. Not file by file where that can be helped: a real seed's 343 files took 3 to 6 s so, and
     0.1 s at once"""
-    if sync_drive(top):
-        return
+    if not sync_drive(top):
+        sync_files(top)
+
+
+def sync_files(top):
     for at, _, names in os.walk(top):
         for path in [os.path.join(at, name) for name in names] + [at]:
             sync(path)
@@ -671,6 +674,24 @@ def choose(title, text, choices, which=shutil.which, run=subprocess.run):
     return answer if done.returncode == 0 and answer in [tag for tag, _ in choices] else None
 
 
+def choose_folder(which=shutil.which, run=subprocess.run):
+    """a folder the player chose, or None"""
+    title = "A folder for the backup"
+    if which("kdialog"):
+        command = ["kdialog", "--title", title, "--getexistingdirectory", os.path.expanduser("~")]
+    elif which("zenity"):
+        command = ["zenity", "--file-selection", "--directory", "--title=" + title]
+    else:
+        return None
+    try:
+        done = run(command, stdout=subprocess.PIPE, text=True, errors="surrogateescape")
+    except OSError as e:
+        print("%s: it could not be asked: %s" % (title, e), file=sys.stderr)
+        return None
+    folder = done.stdout.rstrip("\n")
+    return folder if done.returncode == 0 and os.path.isabs(folder) else None
+
+
 def tell(text, which=shutil.which, run=subprocess.run):
     print(text, file=sys.stderr)
     try:
@@ -833,6 +854,7 @@ def game_env(game, environ):
 
 def main(argv, before=None):
     """before(game): asked first (willow_menu.py's menu), False not to start"""
+    import willow_backup   # (it uses this file's)
     args = [a for a in argv if a != "--prepare"]
     if len(args) != 1:
         print(__doc__)
@@ -868,6 +890,9 @@ def main(argv, before=None):
         if os.path.lexists(switching(game)):
             tell("Changing the save was cut short, so nothing is changed or started: the saves may be in the wrong places.\n\n"
                  "Keep the game folder as it is and ask for help:\n%s\n\nWhat was being done is in:\n%s" % (HELP, switching(game)))
+            return 1
+        # (before anything is changed, the menu's own changes too)
+        if not willow_backup.ensure(game, choose, choose_folder, tell, lambda: check_closed(game)):
             return 1
         if before and not before(game):
             return 0
