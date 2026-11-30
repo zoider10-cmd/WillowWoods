@@ -192,7 +192,7 @@ class Linux(Base):
 
     def test_a_live_seed_left_under_its_waiting_name_is_never_lost(self):
         for c in seed_cases.CASES:
-            if not c["live"] or c["live"][3]:
+            if not c["live"] or c["live"][3] or "mods/.o" in c["left"]:
                 continue
             with self.subTest(c["name"]):
                 self.make(c)
@@ -303,7 +303,7 @@ class Linux(Base):
     def test_what_cannot_be_set_aside_is_never_replaced(self):
         real = shutil.copytree
         for c in seed_cases.CASES:
-            if not c["want"].get("aside") or c["left"]:
+            if not c["want"].get("aside") or c["left"] or c["name"].startswith("keep:"):   # (those: the next test)
                 continue
             with self.subTest(c["name"]):
                 self.make(c)
@@ -328,6 +328,24 @@ class Linux(Base):
                 self.assertFalse(started)
                 self.assertEqual((live, whole, []), (self.body("mods/rando-seed"), self.whole(), ran))
                 self.assertFalse(os.path.lexists(play.switching(self.game)))
+
+    def test_a_kept_seed_that_cannot_be_set_aside_is_never_replaced(self):
+        real = shutil.copytree
+        for c in seed_cases.CASES:
+            if not c["name"].startswith("keep:") or not c["want"]["aside"]:
+                continue
+            with self.subTest(c["name"]):
+                self.make(c)
+                kept = os.path.realpath(self.dir / "user/save_slots/seeds/A")
+
+                def full(source, *args, **more):
+                    if os.path.realpath(source) == kept:
+                        raise OSError(28, "No space left on device")
+                    return real(source, *args, **more)
+                with mock.patch.object(shutil, "copytree", full):
+                    self.assertFalse(play.prepare(self.game, self.ask("no"), self.tool(c["tool"])))
+                self.assertEqual("FIVE", self.body("user/save_slots/seeds/A"))
+                self.assertEqual(seed_cases.ON % 5, self.tree()["user/save_slots/seeds/A.txt"].decode())
 
     def test_the_game_opened_during_the_last_question_is_not_started_again(self):
         self.make(seed_cases.CASES[0])
@@ -437,6 +455,105 @@ class Linux(Base):
                 menu.switch(self.game, "B")
                 self.assertEqual((["THREE"], "SEVEN"), (self.aside(), self.body("mods/rando-seed")))
                 self.assertEqual(["rando-seed"], os.listdir(self.dir / "mods"))
+
+    def test_a_save_with_such_a_name_is_told_from_what_a_stop_left(self):
+        # (00f5dc54 let a copy wait as X.old: still found, but only when nothing says that it is a save of that name)
+        for what in ("left", "its settings", "its other settings", "the list", "the first line", "its saves", "other letters"):
+            with self.subTest(what):
+                self.make(seed_cases.case("name", options=seed_cases.ON % 9, live=(9, "NINE", seed_cases.Y, ""),
+                                          settings={"A": seed_cases.ON % 5}, left={"user/save_slots/seeds/A.old": (5, "FIVE", seed_cases.X, "")}))
+                listed = "user/save_slots/save_rando.txt"
+                if what in ("its settings", "its other settings"):
+                    self.put("user/save_slots/seeds/A.old.txt" + (".was" if what != "its settings" else ""), seed_cases.ON % 5)
+                elif what in ("the list", "other letters"):
+                    self.put(listed, "A\n1|A\n2|B\n%s\n" % ("A.old" if what == "the list" else "a.OLD"))
+                elif what == "the first line":
+                    self.put(listed, "A.old\n1|A\n2|B\n")
+                elif what == "its saves":
+                    self.put("user/save_slots/save_rando/A.old/x/progress.sav", "A.old's")
+                files = play.seed_find(self.game, "A")[1]
+                self.assertEqual("A.old" if what == "left" else "A", os.path.basename(files))
+                play.seed_settle(self.game, "A")
+                if what == "left":   # (it is A's, and has its own name again)
+                    self.assertEqual(("FIVE", None), tuple(self.body("user/save_slots/seeds/" + n) for n in ("A", "A.old")))
+                    continue
+                play.replace_tree(self.game, str(self.dir / "mods/rando-seed"), str(self.dir / "user/save_slots/seeds/A"))
+                self.assertEqual("NINE", self.body("user/save_slots/seeds/A"))
+                self.assertEqual("FIVE", self.body("user/save_slots/seeds/A.old"))
+
+    def test_a_swap_stopped_at_any_step_costs_no_save_its_seed(self):
+        for at in range(1, 40):
+            self.make(next(c for c in seed_cases.CASES if c["name"] == "names: a save named A.old keeps its seed when A's is written again"))
+            pid = os.fork()
+            if not pid:
+                left = [at]
+
+                def step(real):
+                    def run(*args, **more):
+                        left[0] -= 1
+                        if not left[0]:
+                            os._exit(9)
+                        return real(*args, **more)
+                    return run
+                os.rename, os.replace, os.mkdir = map(step, (os.rename, os.replace, os.mkdir))
+                try:
+                    play.prepare(self.game, lambda *question: None, self.tool("again"))
+                finally:
+                    os._exit(0)
+            stopped = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 9
+            self.assertEqual("SEVEN", self.body("user/save_slots/seeds/A.old"), at)
+            self.assertTrue(play.prepare(self.game, self.ask("yes", "yes"), self.tool("nothing")), at)
+            self.assertEqual(("whole", "whole"), (play.seed_state(self.game, "A"), play.seed_state(self.game, "A.old")), at)
+            if not stopped:
+                break
+        self.assertGreater(at, 5)
+
+    def test_an_old_seed_that_waits_in_mods_and_cannot_be_set_aside_stops_the_tool(self):
+        self.make(next(c for c in seed_cases.CASES if c["name"].startswith("an old seed that waits in mods never")))
+        real, ran = shutil.copytree, []
+
+        def full(source, *args, **more):
+            if os.path.basename(source) == ".o":
+                raise OSError(28, "No space left on device")
+            return real(source, *args, **more)
+        with mock.patch.object(shutil, "copytree", full):
+            self.assertFalse(play.prepare(self.game, self.ask("no"), lambda *a: ran.append(a)))
+        self.assertEqual(([], "NINE", "STALE"), (ran, self.body("mods/rando-seed"), self.body("mods/.o")))
+
+    def test_a_drive_whose_folders_cannot_be_flushed_is_no_error_but_a_files_is(self):
+        self.make(seed_cases.CASES[0])
+        file, folder = str(self.dir / "hookshot_options.ini"), str(self.dir)
+        for number in (errno.EINVAL, errno.ENOTSUP, errno.EBADF, errno.EIO, errno.ENOSPC):
+            def fails(fd, number=number):
+                raise OSError(number, os.strerror(number))
+            with mock.patch.object(os, "fsync", fails):
+                self.assertRaises(OSError, play.sync, file)
+                if number in (errno.EIO, errno.ENOSPC):
+                    self.assertRaises(OSError, play.sync, folder)
+                else:
+                    play.sync(folder)
+
+    def test_what_its_own_seed_refused_says_to_do_works_with_one_save_too(self):
+        for others in (True, False):
+            with self.subTest(others=others):
+                self.told.clear()
+                self.make(seed_cases.case("own", options=seed_cases.ON % 9, live=(9, "NINE", seed_cases.Y, ""),
+                                          settings={"A": seed_cases.ON % 5}, kept={"A": (5, "HALF", seed_cases.X, "no b")}))
+                if not others:
+                    shutil.rmtree(self.dir / "user/save_slots/save_rando")
+                self.assertFalse(play.prepare(self.game, self.ask("own"), self.tool("other")))
+                self.assertIn("Choose save", self.told[-1])
+                self.assertIn("New seed", self.told[-1])
+                if others:
+                    menu.switch(self.game, "B")
+                else:
+                    self.assertIsNone(menu.new_save(self.game, menu.free_save(self.game), ["rando_seed=8", "rando_chests=3"], self.tool("other")))
+                menu.switch(self.game, "A")
+                self.assertEqual(b"A's", self.tree()["user/save_rando/x/progress.sav"])
+                self.asked.clear()
+                self.assertTrue(play.prepare(self.game, self.ask("yes"), self.tool("other")))
+                self.assertEqual(["This save's seed isn't finished"], [title for title, _ in self.asked])
+                self.assertEqual("MADE 5", self.body("mods/rando-seed"))
 
     def test_the_settings_that_move_no_item_are_the_seed_tools(self):
         source = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")

@@ -24,7 +24,7 @@ if os.name != "nt":
     import willow_play as play  # noqa: E402
 
 ORDERS, STEPS = list(range(1, 13)), 80   # (and what more of them found is in seed_cases.py and test_seed_safety.py)
-NAMES = ["Save 1", "Save 2", "Save 3"]
+NAMES = ["Save 1", "Save 1.old", "Save 2"]   # (00f5dc54 let a copy of the first one's seed wait under the second's name)
 # (a question's answers that let items move, or replace the save's seed)
 CONSENT = {("This save was played on another seed", "new"), ("This save's seed isn't finished", "yes"),
            ("Your items have moved", "yes"), ("The randomizer seed could not be made", "yes"), ("This save's seed will change", "yes")}
@@ -186,7 +186,7 @@ class World:
             #  after the tool made its seed again. What the tool made is then the only one in use: the one before is set aside)
             if consent or kept is None:
                 self.played.pop(name, None)
-            return {kept, live, old} if consent or not had_progress else set()
+            return {kept, live, old} if consent else set()
         count = [0]
 
         def running(exe):
@@ -214,8 +214,7 @@ class World:
                 #  seed: the one kept for it is another, and is the one that comes back)
                 if now is None or how in ("nothing", "fails") and kept and now != kept:
                     self.played.pop(name)
-        # (its player agreed to another seed for it, or it has no progress to be bound to one)
-        return {kept, live, old} if agreed or not had_progress else set()
+        return {kept, live, old} if agreed else set()   # (its player agreed to another seed for it)
 
     def switch_it(self, kill=0, opened=0, fail=0):
         name = self.random.choice(self.names())

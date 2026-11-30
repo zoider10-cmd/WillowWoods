@@ -143,6 +143,53 @@ class Backup(unittest.TestCase):
         self.assertEqual({k: v for k, v in newer.items() if k in HELD or "newer" in k}, self.tree(aside, ()), "nothing was thrown away")
         self.assertEqual({"a-players-mod", "cosmetics", "rando-seed", ".s"}, set(os.listdir(self.dir / "mods")))
 
+    def test_a_restore_by_hand_has_the_empty_folders_too(self):
+        self.assertTrue(self.ensure())
+        top, to = self.dir / "backups/01", self.dir.parent / "by hand"
+        for name, place in list(backup.AREAS) + [("o", "")]:
+            if (top / name).is_dir():
+                shutil.copytree(top / name, to / place, dirs_exist_ok=True)
+        _, _, dirs = backup.read(str(top))
+        self.assertIn("user/save_slots/save_rando/Empty", dirs)
+        self.assertEqual([], [d for d in dirs if not (to / d).is_dir()])
+
+    def test_a_change_of_save_cut_short_can_be_undone_after_a_restore_by_hand(self):
+        menu, plan = importlib.import_module("willow_menu"), importlib.import_module("willow_plan")
+
+        class Killed(BaseException):
+            pass
+        points = 0
+        for at in range(1, 30):
+            game = self.dir.parent / ("cut%d" % at)
+            for name, text in (("hookshot_options.ini", "rando_on=1\nrando_seed=5\nrando_chests=0\n"), ("rando/collected.txt", "A's record"),
+                               ("user/save_slots/save_rando.txt", "A\n1|A\n2|B\n"), ("user/save_rando/x/p.sav", "A's"),
+                               ("user/save_slots/seeds/A.txt", "rando_seed=5\nrando_chests=0\n"), ("mods/x.txt", "x")):
+                (game / name).parent.mkdir(parents=True, exist_ok=True)
+                (game / name).write_text(text)
+            before, real, left = self.tree(game), plan.move, [at]
+
+            def move(*args):
+                left[0] -= 1
+                if not left[0]:
+                    raise Killed()
+                real(*args)
+            try:
+                with mock.patch.object(plan, "move", move):
+                    menu.switch(str(game), menu.free_save(str(game)), ["rando_seed=8", "rando_chests=3"])
+                break
+            except Killed:
+                points += 1
+            self.assertTrue(backup.ensure(str(game), self.ask(), lambda: None, self.said.append, lambda: None))
+            to = self.dir.parent / ("restored%d" % at)
+            for name, place in list(backup.AREAS) + [("o", "")]:
+                if (game / "backups/01" / name).is_dir():
+                    shutil.copytree(game / "backups/01" / name, to / place, dirs_exist_ok=True)
+            plan.undo(str(to), plan.read(str(to)), lambda: None)
+            del before["mods/x.txt"]   # (a player's own mod isn't in it)
+            now = self.tree(to)
+            self.assertEqual(before, {k: now.get(k) for k in before}, at)
+        self.assertGreater(points, 5)
+
     # ---- once, for each step of this version ----
     def test_it_is_made_once_and_never_changed(self):
         self.assertTrue(self.ensure())
@@ -360,6 +407,85 @@ class Backup(unittest.TestCase):
         self.assertEqual([["xdg-open", "https://github.com/zoider10-cmd/WillowWoods/releases"]], ran)
         with mock.patch.object(update, "open_all", lambda: False), self.assertRaises(OSError):
             play.open_releases()
+
+    def test_no_finished_one_is_left_uncounted_when_where_it_is_cannot_be_written(self):
+        other, real = self.dir.parent / "another drive", play.write_lines
+        other.mkdir()
+
+        def write(path, lines):
+            if path.endswith("elsewhere.txt"):
+                raise OSError(28, "No space left on device")
+            real(path, lines)
+        with self.full(str(self.dir)), mock.patch.object(play, "write_lines", write):
+            self.assertFalse(self.ensure("folder", "again", "again", "close", folder=str(other)))
+        self.assertEqual([], [str(p) for p in other.rglob("*") if p.is_file()], "each try left a whole backup")
+        self.said.clear()
+        with self.full(str(self.dir)):
+            self.assertTrue(self.ensure("folder", folder=str(other)))
+        self.assertEqual(["01"], os.listdir(other / "Willow Woods backups"))
+        self.assertEqual(("whole", []), (backup.found(self.game), self.said))
+
+    def test_one_whose_last_step_fails_is_not_said_to_have_been_there_nor_made_twice(self):
+        other = self.dir.parent / "another drive"
+        other.mkdir()
+        rename, sync = os.rename, play.sync
+
+        def no_rename(a, b):
+            if os.path.basename(b) == "01":
+                raise OSError(5, "Input/output error")
+            return rename(a, b)
+        with self.full(str(self.dir)), mock.patch.object(os, "rename", no_rename):
+            self.assertFalse(self.ensure("folder", "close", folder=str(other)))
+        self.assertEqual([], backup.elsewhere(self.game))
+        self.assertNotIn("The one made before", self.asked[-1][1])
+
+        def no_sync(path):
+            if os.path.isdir(os.path.join(path, "01")):
+                raise OSError(5, "Input/output error")
+            return sync(path)
+        with self.full(str(self.dir)), mock.patch.object(play, "sync", no_sync):
+            self.assertTrue(self.ensure("folder", "again", folder=str(other)))
+        self.assertEqual(["01"], os.listdir(other / "Willow Woods backups"))
+
+    def test_a_file_where_the_backups_go_is_told_and_is_no_dead_end(self):
+        self.put("backups", "a player's own file")
+        before = self.tree(without=())
+        self.assertFalse(self.ensure("again", "close"))
+        self.assertEqual(before, self.tree(without=()))
+        self.assertEqual(["again", "folder", "page", "close"], self.asked[0][2])
+        self.assertIn("Move", self.asked[0][1])
+        self.assertIn(str(self.dir / "backups"), self.asked[0][1])
+        (self.dir / "backups").rename(self.dir / "my own file")
+        self.assertTrue(self.ensure())
+
+    def test_a_drive_whose_folders_cannot_be_flushed_is_no_dead_end(self):
+        fsync = os.fsync
+
+        def fails(fd):
+            if os.path.isdir("/proc/self/fd/%d" % fd):
+                raise OSError(22, "Invalid argument")
+            return fsync(fd)
+        menu, plan = importlib.import_module("willow_menu"), importlib.import_module("willow_plan")
+        game = self.dir.parent / "such a drive"
+        for name, text in (("hookshot_options.ini", "rando_on=0\n"), ("user/save_slots/save_rando.txt", "A\n1|A\n2|B\n"),
+                           ("user/save_rando/x/p.sav", "A's"), ("user/save_slots/save_rando/B/x/p.sav", "B's"), ("mods/x", "")):
+            (game / name).parent.mkdir(parents=True, exist_ok=True)
+            (game / name).write_text(text)
+        real, left = plan.move, [3]
+
+        def move(*args):
+            left[0] -= 1
+            if not left[0]:
+                raise KeyboardInterrupt()
+            real(*args)
+        with mock.patch.object(os, "fsync", fails), mock.patch.object(play, "sync_drive", lambda path: False):
+            self.assertTrue(backup.ensure(str(game), self.ask(), lambda: None, self.said.append, lambda: None))
+            menu.switch(str(game), "B")
+            with mock.patch.object(plan, "move", move), self.assertRaises(KeyboardInterrupt):
+                menu.switch(str(game), "A")
+            self.assertTrue(plan.recover(str(game), lambda *question: "undo", self.said.append, lambda: None, lambda: True))
+        self.assertFalse(os.path.lexists(play.switching(str(game))))
+        self.assertEqual("B's", (game / "user/save_rando/x/p.sav").read_text())
 
     def test_trying_again_works_once_there_is_room(self):
         left = [2]
