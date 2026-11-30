@@ -144,17 +144,17 @@ class App(unittest.TestCase):
     def test_the_way_to_finish_that_is_said_is_there(self):
         # (no version's menu finishes an update yet; a later version that can may have started it)
         game = self.game()
-        for name, words in ((".willow-update", "the version of Willow Woods that started it"), (".willow-install", "Install Willow Woods")):
+        for name, words in ((".willow-update", "the version of Willow Woods that started it"), (".willow-install", "Choose another game or install")):
             with self.subTest(mark=name):
                 mark = Path(game, name)
                 mark.write_text("{}")
                 said = app.play.cut_short(game)
                 mark.unlink()
                 self.assertIn(words, said)
-                self.assertNotIn("menu", said)
+                self.assertNotIn('"Install Willow Woods"', said, "the choice has another name once a game is remembered")
         starter = (ROOT / "builder/linux/hookshot-folder").read_text(encoding="utf-8")
         self.assertIn("the version of Willow Woods that started it", starter)
-        self.assertIn("Install Willow Woods", starter)
+        self.assertIn("choose to install", starter)
         self.assertNotIn("Open Willow Woods to finish it", starter)
 
     def test_without_a_way_to_ask_it_says_so(self):

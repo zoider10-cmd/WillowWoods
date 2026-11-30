@@ -206,10 +206,12 @@ def check_starts(failed):
         failed.append("hos_main.c: %d starts, not Windows' and Linux's" % (len(parts) - 1))
         return
     for system, body in zip(("Windows", "Linux"), parts[1:]):
-        look, layout, helper = (body.find(s) for s in ("update_unfinished(argc, argv)", "hos_game_layout();", "hos_crash_helper_main(argc, argv)"))
+        look, layout, helper = (body.find(s) for s in ("    if (update_unfinished(argc, argv)) return 1;", "hos_game_layout();", "hos_crash_helper_main(argc, argv)"))
         if not 0 <= helper < look < layout:
             failed.append("%s's main() doesn't look for the mark after the crash window's helper and before it writes (%d, %d, %d)" %
                           (system, helper, look, layout))
+    if "HOS_HEADLESS" not in block(source, "static int update_unfinished(int argc, char **argv) {"):
+        failed.append("only Linux's message heeds HOS_HEADLESS: Windows would wait for a click that never comes")
     source = (ROOT / "nx2" / "make_game.py").read_text(encoding="utf-8")
     if 'UPDATE_MARK = "%s"\n' % MARK not in source:
         failed.append("make_game.py's mark has another name")

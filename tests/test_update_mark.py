@@ -167,6 +167,41 @@ class UpdateMark(unittest.TestCase):
             self.update(ship_state_list=stop)
         self.assertTrue(self.mark.is_file())
 
+    def test_the_launcher_is_swapped_in_whole_after_everything_else(self):
+        new = self.root / "tools" / "launcher" / "Willow Woods Launcher.exe"
+        new.parent.mkdir()
+        new.write_bytes(b"new launcher")
+        (self.root / "tools" / "VERSION").write_text("v9\n", encoding="utf-8")
+        mine, copy, replace, seen = self.out / new.name, shutil.copy2, os.replace, []
+        mine.write_bytes(b"old launcher")
+        older = self.out / "Mako Launcher.exe"
+        older.write_bytes(b"an older one")
+
+        def half(src, dst, *a, **k):
+            if "Launcher.exe" in str(dst):
+                Path(dst).write_bytes(b"new lau")
+                raise OSError(errno.ENOSPC, "full")
+            return copy(src, dst, *a, **k)
+        with mock.patch.object(make_game.shutil, "copy2", half):
+            self.update()   # (the game is whole without it, as before)
+        self.assertEqual((b"old launcher", True, False), (mine.read_bytes(), older.exists(), self.mark.exists()))
+        for n in self.files:
+            for path in self.out.rglob(n):
+                path.write_bytes(b"old " + n.encode())
+        (self.out / make_game.INSTALLED_NOTE).unlink()
+        (self.out / "hookshot_version.txt").unlink()
+
+        def swapping(src, dst, *a, **k):
+            if Path(dst).name == new.name:
+                seen.append((self.mark.is_file(), (self.out / "language.txt").is_file(), (self.out / "hookshot_version.txt").is_file(),
+                             Path(src).read_bytes()))
+            return replace(src, dst, *a, **k)
+        with mock.patch.object(make_game.os, "replace", swapping):
+            self.update(ship_state_list=lambda out: self.assertEqual(b"old launcher", mine.read_bytes()))
+        self.assertEqual([(True, True, True, b"new launcher")], seen)
+        self.assertEqual((b"new launcher", False, False), (mine.read_bytes(), older.exists(), self.mark.exists()))
+        self.assertEqual([], [p.name for p in self.out.iterdir() if p.name.endswith(".new")])
+
     def test_the_mark_stays_when_a_new_file_is_gone_at_the_end(self):
         def lose(out):
             (self.out / "hookshot_vk.so").unlink()
@@ -515,7 +550,8 @@ class Windows(UpdateMark):
 
     def setUp(self):
         super().setUp()
-        for patch in (mock.patch.object(make_game, "LINUX", False), mock.patch.object(make_game.time, "sleep", lambda s: None)):
+        self.slept = []
+        for patch in (mock.patch.object(make_game, "LINUX", False), mock.patch.object(make_game.time, "sleep", self.slept.append)):
             patch.start()
             self.addCleanup(patch.stop)
         self.locked = []
@@ -600,6 +636,7 @@ class Windows(UpdateMark):
         with mock.patch.object(make_game.os, "remove", held), self.assertRaises(SystemExit):
             self.update()
         self.assertTrue(self.mark.is_file())
+        self.assertEqual(10, sum(self.slept), "seconds it is tried for")
 
     def test_one_build_at_a_time_changes_a_folder(self):
         self.lock = True

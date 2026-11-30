@@ -42,8 +42,13 @@ class Whole(unittest.TestCase):
                 with self.subTest(script=script, failing=failing), tempfile.TemporaryDirectory() as tmp:
                     out = os.path.join(tmp, "file.bin")
                     Path(out).write_bytes(b"old")
-                    names = {"os": os, "struct": struct, "sys": sys, "out": out, "a": SimpleNamespace(out=out), "programs": [],
-                             "print": lambda *a, **k: None, name: [good, None] if failing else [good]}
+                    names = {}
+
+                    def replace(src, dst, names=names):   # (Windows doesn't move a file that is open)
+                        self.assertTrue(names["f"].closed, "it is moved while it is open")
+                        os.replace(src, dst)
+                    names.update({"os": SimpleNamespace(replace=replace, path=os.path), "struct": struct, "sys": sys, "out": out, "a": SimpleNamespace(out=out), "programs": [],
+                             "print": lambda *a, **k: None, name: [good, None] if failing else [good]})
                     if failing:
                         with self.assertRaises((TypeError, AttributeError)):
                             exec(code, names)
