@@ -2315,15 +2315,17 @@ class AskForm : Form {
         Text = title;
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(470, 170);
         BackColor = Color.FromArgb(28, 43, 22); ForeColor = Theme.Text; Font = new Font("Segoe UI", 10f);
-        var says = new Label { Text = text, AutoSize = false, Location = new Point(16, 14), Size = new Size(438, 96) };
+        // (as high as its words need, with room to spare)
+        int more = Math.Max(0, TextRenderer.MeasureText(text, Font, new Size(430, 0), TextFormatFlags.WordBreak).Height + 20 - 96);
+        ClientSize = new Size(470, 170 + more);
+        var says = new Label { Text = text, AutoSize = false, Location = new Point(16, 14), Size = new Size(438, 96 + more) };
         var a = new Button { Text = first }; var b = new Button { Text = second }; var c = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel };
         foreach (var x in new[] { a, b, c }) {
             x.FlatStyle = FlatStyle.Flat; x.BackColor = Color.FromArgb(52, 78, 41); x.ForeColor = Color.White;
             x.FlatAppearance.BorderColor = Color.FromArgb(101, 150, 80);
         }
-        a.SetBounds(16, 122, 170, 32); b.SetBounds(194, 122, 160, 32); c.SetBounds(362, 122, 92, 32); a.BackColor = Theme.Blue;
+        a.SetBounds(16, 122 + more, 170, 32); b.SetBounds(194, 122 + more, 160, 32); c.SetBounds(362, 122 + more, 92, 32); a.BackColor = Theme.Blue;
         Controls.AddRange(new Control[] { says, a, b, c });
         AcceptButton = a; CancelButton = c;
         a.Click += (o, e) => { Answer = 0; DialogResult = DialogResult.OK; Close(); };
@@ -2688,7 +2690,7 @@ class PlayChoiceForm : Form {
             top.Text = "Which save gets the new seed?";
             top.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
             foreach (var m in modes) m.Visible = false;
-            var how = new Label { Text = "Pick an empty slot, or a save to start over (its progress is lost: Save copies keeps one if you want),\nor make a new save below. Then the seed's settings are shown to confirm.",
+            var how = new Label { Text = "Pick an empty slot, or a save to start over (its progress is lost: Copy save keeps it with its seed),\nor make a new save below. Then the seed's settings are shown to confirm.",
                                   AutoSize = false, Size = new Size(490, 44), Location = new Point(16, 40), ForeColor = Theme.Dim };
             Controls.Add(how);
             mid.Text = "The randomizer's saves:";
@@ -2804,7 +2806,7 @@ class PlayChoiceForm : Form {
             int answer;
             using (var ask = new AskForm("New seed", "\"" + n + "\" has progress. On a new seed its chests will not be the ones it was played with.\n\n" +
                                          "Make the new seed for a new save, and leave this one as it is? \"Use this save\" starts it over on the new seed " +
-                                         "(its progress is lost; More > Files and help > Save copies can keep a copy first).", "Create a new save", "Use this save")) {
+                                         "(its progress is lost). To keep its progress with the seed kept for it, choose Cancel, then Copy save. Save copies don't keep the seed.", "Create a new save", "Use this save")) {
                 ask.ShowDialog(this);
                 answer = ask.Answer;
             }
@@ -2865,7 +2867,7 @@ class PlayChoiceForm : Form {
         if (startOver) {
             int answer;
             using (var ask = new AskForm("New seed", "\"" + n + "\" has progress.\n\nStart it over on the new seed? Once you confirm the new seed, its progress is lost " +
-                                         "and a whole seed kept for it is set aside (More > Files and help > Save copies can keep a copy first).", "Pick another save", "Start it over")) {
+                                         "and a whole seed kept for it is set aside. To keep its progress with that seed, choose Cancel, then Copy save. Save copies don't keep the seed.", "Pick another save", "Start it over")) {
                 ask.ShowDialog(this);
                 answer = ask.Answer;
             }
