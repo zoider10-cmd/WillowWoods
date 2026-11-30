@@ -132,12 +132,13 @@ def main():
     if not langs:
         raise SystemExit("wheel names: no language read")
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    with open(a.out, "wb") as f:
+    with open(a.out + ".part", "wb") as f:
         f.write(b"HWNM" + struct.pack("<II", 1, len(langs)))
         for code, m in langs:
             f.write(code.encode().ljust(8, b"\0") + struct.pack("<I", len(m)))
             for name in sorted(m):
                 f.write(name.encode()[:47].ljust(48, b"\0") + cut(m[name], 63).ljust(64, b"\0"))
+    os.replace(a.out + ".part", a.out)   # (whole or not at all: tests/test_assets_whole.py)
     print(f"wheel names: {len(langs)} languages, {len(langs[0][1])} names each, in {a.out}", file=sys.stderr)
     return 0
 

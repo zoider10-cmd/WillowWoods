@@ -285,12 +285,13 @@ def main():
     print("by stages:", kinds.most_common(12))
     print("slots:", sorted(stats.items()))
     if a.out:
-        with open(a.out, "wb") as f:
+        with open(a.out + ".part", "wb") as f:
             f.write(b"HKSEED01" + struct.pack("<II", len(programs), len(stage_list)))
             for key, stage, control, code in stage_list:
                 f.write(struct.pack("<QIII", key, stage, len(control), len(code)) + control + code)
             for ids in programs:
                 f.write(struct.pack("<I%dI" % len(ids), len(ids), *ids))
+        os.replace(a.out + ".part", a.out)   # (whole or not at all: tests/test_assets_whole.py)
         print("wrote", a.out, os.path.getsize(a.out) >> 20, "MB")
 
 

@@ -96,10 +96,11 @@ def write_icons(romfs, dictionary, out):
             continue
         icons.append((name, t[1], t[2], t[3], linear_blocks(b, t)))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    with open(out, "wb") as f:
+    with open(out + ".part", "wb") as f:
         f.write(b"HWIA" + struct.pack("<II", 1, len(icons)))
         for name, fmt, w, h, blocks in icons:
             f.write(name.encode()[:47].ljust(48, b"\0") + struct.pack("<IIII", fmt, w, h, len(blocks)) + blocks)
+    os.replace(out + ".part", out)   # (whole or not at all: tests/test_assets_whole.py)
     print(f"wheel icons: {len(icons)} icons in {out}", file=sys.stderr)
     return len(icons)
 

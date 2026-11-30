@@ -122,8 +122,9 @@ def main():
         blobs.append(name.encode().ljust(48, b"\0")[:48] + struct.pack("<II16h", rate, len(left), *coefs) + pcm)
     if a.out:
         os.makedirs(os.path.dirname(a.out), exist_ok=True)
-        with open(a.out, "wb") as f:
+        with open(a.out + ".part", "wb") as f:
             f.write(b"HWSN" + struct.pack("<II", 1, len(blobs)) + b"".join(blobs))
+        os.replace(a.out + ".part", a.out)   # (whole or not at all: tests/test_assets_whole.py)
         print("wheel sounds: %d sounds -> %s" % (len(blobs), a.out))
 
 
