@@ -270,6 +270,28 @@ foreach ($bad in "half", "empty", "number") {
 Ended "e_again" $true $null
 Move-Item $kept ($kept + ".old")
 Say "e_old" ("" + [SaveSlots]::SeedPutBack($dir, "Run", $true) + "|" + (Test-Path ($kept + ".old")))
+# (the copy that isn't whole gets its files from the seed there is, only when that is surely the same one; its settings stay)
+function Repair($stamp, $checks) {
+    Ended "e_again" $true $null
+    Remove-Item (Join-Path $kept "entrances.txt")
+    Put $mod "checks.txt" $checks; Put $mod "entrances.txt" $d; Put $mod "boss_doors.txt" $b
+    Put $mod "rando_manifest.txt" "checks.txt`nentrances.txt`n"; Put $mod "rando_stamp.txt" ($stamp + "`n")
+    "" + [SaveSlots]::SeedRepair($dir, "Run") + "|" + (Test-Path (Join-Path $kept "entrances.txt")) + "|" + ((Get-Content ($kept + ".txt")) -join ";")
+}
+Say "r_same" (Repair "placement 51 seed 5 chests 0 keys 0" $c)
+Say "r_number" (Repair "placement 51 seed 6 chests 0 keys 0" $c)
+Say "r_chests" (Repair "placement 51 seed 5 chests 3 keys 0" $c)
+Say "r_keys" (Repair "placement 51 seed 5 chests 0 keys 2" $c)
+Say "r_items" (Repair "placement 51 seed 5 chests 0 keys 0" $c.Replace("aa|Bow", "aa|Nut"))
+# (a seed that is gone is at risk, but not with Chests off)
+Remove-Item -Recurse $mod
+[IO.File]::WriteAllText((Join-Path $dir "hookshot_options.ini"), "rando_on=1`r`nrando_seed=5`r`nrando_chests=3`r`n")
+Remove-Item (Join-Path $kept "rando_stamp.txt")
+$gone = "" + [SaveSlots]::SeedAtRisk($dir, "Run")
+[IO.File]::WriteAllText((Join-Path $dir "hookshot_options.ini"), "rando_on=1`r`nrando_seed=5`r`nrando_chests=0`r`n")
+Say "r_gone" ($gone + "|" + [SaveSlots]::SeedAtRisk($dir, "Run"))
+New-Item -ItemType Directory -Force $mod | Out-Null
+Put $kept "checks.txt" $c
 Remove-Item (Join-Path $kept "checks.txt")
 Say "e_nolist" ([SaveSlots]::SeedPutBack($dir, "Run", $true))
 # (bug 165: what of Either age's counts as another seed, with each of the door settings on one side or both)
@@ -331,18 +353,20 @@ def main():
     play = play[play.index("void OnPlay(bool masterQuest) {"):]
     play = play[:play.index("\n    }\n")]
     steps = ("string problem = RunRandomizer();", "back = own && SaveSlots.SeedPutBack(dir, played, problem != null);",
-             'Anyway("The randomizer seed could not be made", problem', "try { SaveSlots.SeedKeep(dir, played); }",
+             'if (!Anyway(lost ? "Your items have moved" : "The randomizer seed could not be made", problem', "else if (rando && !KeepSeed(played)) return;",
              "if (!RunCosmetics()) return;")
     at = [play.find(s) for s in steps]
     select = src.replace("\r\n", "\n")
     select = select[select.index("public static string Select("):]
     select = select[:select.index("\n    }\n")]
-    order = [select.find(s) for s in ("has saves waiting already", "return NotFinished(current);", "SeedKeep(dir, current);", "File.WriteAllLines(Switching(dir),",
+    order = [select.find(s) for s in ("has saves waiting already", "return NotFinished(current);", "SeedKeep(dir, current);", "!SeedRepair(dir, current)", "marked = true;", "File.WriteAllLines(Switching(dir),",
                                       "MoveFolder(game, outTo, undo);", "undo.Add(delegate {   // (settings", "undo.Add(delegate { RemoveTree(mod); });",
-                                      "SeedIn(dir, names[at]);", "Write(dir, saveFolder, names[at], names);", "File.Delete(Switching(dir));", "UndoAll(undo)")]
-    check(-1 not in order and order == sorted(order) and "catch { }" not in select[:order[9]],
+                                      "SeedIn(dir, names[at]);", "undo.Add(delegate {   // (as it was;", "Write(dir, saveFolder, names[at], names);",
+                                      "File.Delete(Switching(dir));", "UndoAll(undo)")]
+    check(-1 not in order and order == sorted(order) and "catch { }" not in select[:order[12]],
           "a save moves before its seed is kept and the other's is there, or an error on the way isn't told: %r" % order)
-    check(-1 not in at and at == sorted(at) and play.count("SaveSlots.SeedKeep(") == 1,
+    check(-1 not in at and at == sorted(at) and play.count("SaveSlots.SeedKeep(") == 0 and play.count("KeepSeed(played)") == 2 and
+          "if (lost && !KeepSeed(played)) return;" in play and "SaveSlots.SeedRepair(dir, played);" in play[:play.index("SaveSlots.SeedIn(dir, played);")],
           "Play asks about a failed seed tool before it puts the save's kept seed back, or keeps a seed the tool failed on (bug 167): %r" % at)
     csc = Path(os.environ.get("WINDIR", "")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
     if os.name != "nt" or not csc.is_file():
@@ -429,13 +453,17 @@ def main():
     main = "rando_seed=111;rando_chests=3|first seed"
     check(all(got["e_" + bad] == "False|the seed there is" for bad in ("half", "empty", "number")) and got["e_old"] == "True|False",
           "a kept copy that isn't whole replaces the seed there is, or one under its old name is lost: %r" % [got["e_" + n] for n in ("half", "empty", "number", "old")])
+    lines = "rando_seed=5;rando_fast_push=1"
+    check(got["r_same"] == "True|True|" + lines and all(got["r_" + n] == "False|False|" + lines for n in ("number", "chests", "keys", "items")) and
+          got["r_gone"] == "True|False", "a kept copy is repaired with another seed, or not with its own, or a seed that is gone isn't at risk: %r" %
+          [got["r_" + n] for n in ("same", "number", "chests", "keys", "items", "gone")])
     check(got["heldselect"] == "True" and got["heldnow"] == "Main|" + first, "a seed that can't be copied moves a save or a seed: %r" % got["heldnow"])
     check(got["heldmark"] == "True" and got["heldlist"] == "True" and got["heldlistnow"] == "Main|" + first + "|True" and got["marked"] == "True",
           "a change of save that fails isn't all undone, or one cut short stops nothing: %r" % got["heldlistnow"])
     check(got["heldkeep"] == "threw|" + main, "a seed that can't be kept costs the one kept before, or isn't told: %r" % got["heldkeep"])
     check(got["halfkeep"] == main and got["heldhome"] == first and got["heldleft"] == "0",
           "an unfinished seed is kept, or something is left over: %r %r %r" % (got["halfkeep"], got["heldhome"], got["heldleft"]))
-    check("try { SaveSlots.SeedKeep(dir, played); }" in src and "SaveSlots.SeedDiffers(dir, played)" in src,
+    check("SaveSlots.SeedKeep(dir, played);" in src and "SaveSlots.SeedDiffers(dir, played)" in src,
           "a save's seed is not kept at its Play, or the seed there is when another save is chosen is taken for its own")
     check(got["seedback"] == "" and got["seedfirst"] == first and got["seedagain"] == "" and got["seedsecond"] == second,
           "two of the randomizer's saves made on two seeds are not each played on its own: %r %r" % (got["seedfirst"], got["seedsecond"]))

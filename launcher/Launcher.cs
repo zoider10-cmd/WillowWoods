@@ -241,15 +241,17 @@ public static class SaveSlots {
     // (whole, or as it was. Windows can fail between its two renames: then the old one is under the backup's name)
     static void WriteWhole(string path, string[] lines) {
         string part = path + ".part", back = path + ".back";
-        File.WriteAllLines(part, lines, new UTF8Encoding(false));
-        if (!File.Exists(path)) {
-            File.Move(part, path);
-            return;
-        }
-        if (File.Exists(back)) File.Delete(back);
-        try { File.Replace(part, path, back); }
-        catch {
+        try {
+            File.WriteAllLines(part, lines, new UTF8Encoding(false));
+            if (!File.Exists(path)) {
+                File.Move(part, path);
+                return;
+            }
+            if (File.Exists(back)) File.Delete(back);
+            File.Replace(part, path, back);
+        } catch {
             if (!File.Exists(path) && File.Exists(back)) File.Move(back, path);
+            try { if (File.Exists(path) && File.Exists(part)) File.Delete(part); } catch { }   // (it takes room; never the backup)
             throw;
         }
         try { File.Delete(back); } catch { }
@@ -280,25 +282,56 @@ public static class SaveSlots {
     // Whether a seed's files are all there (its stamp, its list, and each file on that), and are the seed of these settings.
     // builder/linux/willow_play.py seed_ok is the same. An older launcher's copies could stop part way
     public static bool SeedOk(string files, IEnumerable<string> lines) {
+        long number;
+        return StampSays(SeedWhole(files), "seed", out number) && number == Setting(lines, "rando_seed");
+    }
+    // the first line of a seed's stamp when its files are all there, else ""
+    public static string SeedWhole(string files) {
         try {
             int listed = 0;
             foreach (string l in File.ReadAllLines(Path.Combine(files, "rando_manifest.txt"))) {
                 if (l.Trim().Length == 0) continue;
                 listed++;
                 var f = new FileInfo(Path.Combine(files, l.Trim().Replace('/', '\\')));
-                if (!f.Exists || f.Length == 0) return false;
+                if (!f.Exists || f.Length == 0) return "";
             }
-            if (listed == 0) return false;
             string[] stamp = File.ReadAllLines(Path.Combine(files, "rando_stamp.txt"));
-            Match m = Regex.Match(stamp.Length > 0 ? stamp[0] : "", @"\bseed (-?\d+)\b");
-            long number = 0;
-            foreach (string l in lines) if (l.StartsWith("rando_seed=")) number = long.Parse(l.Substring("rando_seed=".Length).Trim());
-            return m.Success && long.Parse(m.Groups[1].Value) == number;
-        } catch { return false; }
+            return listed > 0 && stamp.Length > 0 ? stamp[0] : "";
+        } catch { return ""; }
+    }
+    static bool StampSays(string stamp, string word, out long value) {
+        Match m = Regex.Match(stamp, @"\b" + word + @" (-?\d+)\b");
+        value = 0;
+        return m.Success && long.TryParse(m.Groups[1].Value, out value);
+    }
+    static long Setting(IEnumerable<string> lines, string key) {
+        long value = 0;
+        foreach (string l in lines) {
+            int eq = l.IndexOf('=');
+            if (eq > 0 && l.Substring(0, eq).Trim() == key && !long.TryParse(l.Substring(eq + 1).Trim(), out value)) return long.MinValue;   // (no seed has it)
+        }
+        return value;
+    }
+    // Whether the save's kept seed is whole, its files taken from the seed there is when they aren't and that is surely the
+    // same one: its number, Chests and Dungeon keys are the kept settings', and no item is elsewhere. The kept settings
+    // stay. builder/linux/willow_play.py seed_repair is the same
+    public static bool SeedRepair(string dir, string name) {
+        SeedBack(dir, name);
+        if (KeptOk(dir, name)) return true;
+        string[] lines = KeptLines(dir, name);
+        string mod = SeedMod(dir), stamp = SeedWhole(mod);
+        long said;
+        if (lines.Length == 0 || !SeedOk(mod, lines)) return false;
+        if (StampSays(stamp, "chests", out said) && said != Setting(lines, "rando_chests")) return false;
+        if (StampSays(stamp, "keys", out said) && said != Setting(lines, "rando_keys")) return false;
+        if (ItemsMoved(dir, name)) return false;
+        ReplaceTree(mod, Path.Combine(SeedRoot(dir), name), SeedRoot(dir));
+        return true;
     }
     static string[] KeptLines(string dir, string name) {
         try { return File.ReadAllLines(Path.Combine(SeedRoot(dir), name) + ".txt"); } catch { return new string[0]; }
     }
+    static bool KeptOkAt(string files, string text) { return File.Exists(text) && SeedOk(files, File.ReadAllLines(text)); }
     static bool KeptOk(string dir, string name) { return SeedOk(Path.Combine(SeedRoot(dir), name), KeptLines(dir, name)); }
     // What a stopped change left under another name comes back: the files (ReplaceTree), and the settings beside files that
     // are still theirs (SeedKeep)
@@ -306,6 +339,7 @@ public static class SaveSlots {
         try {
             string kept = Path.Combine(SeedRoot(dir), name), text = kept + ".txt", aside = text + ".was";
             if (!Directory.Exists(kept) && Directory.Exists(kept + ".old")) Directory.Move(kept + ".old", kept);
+            if (!Directory.Exists(kept) && Directory.Exists(kept + ".gone") && KeptOkAt(kept + ".gone", text)) Directory.Move(kept + ".gone", kept);
             if (!File.Exists(text) && File.Exists(aside) && SeedOk(kept, File.ReadAllLines(aside))) File.Move(aside, text);
         } catch { }
     }
@@ -324,10 +358,10 @@ public static class SaveSlots {
         SeedBack(dir, name);
         if (!KeptOk(dir, name) && SeedOk(SeedMod(dir), SeedLines(dir)) && !ItemsMoved(dir, name)) SeedKeep(dir, name);
     }
-    // (an unfinished seed with no whole copy to go back to: made again, its items can move)
+    // (an unfinished seed, or none where there should be one, with no whole copy to go back to: made again, its items can move)
     public static bool SeedAtRisk(string dir, string name) {
         SeedBack(dir, name);
-        return SeedUnfinished(dir) && !KeptOk(dir, name);
+        return (SeedUnfinished(dir) || !Directory.Exists(SeedMod(dir)) && Setting(SeedLines(dir), "rando_chests") != 0) && !KeptOk(dir, name);
     }
     // (made again with its items elsewhere, and no whole copy to put back)
     public static bool SeedLost(string dir, string name) {
@@ -831,9 +865,13 @@ public static class SaveSlots {
                 if (HasFiles(game) && SeedUnfinished(dir) && RandoOn(dir)) return NotFinished(current);
                 SeedKeep(dir, current);
             }
+            // (the seed there is can be the only whole one of this save: an older launcher's copy could stop part way)
+            if (saveFolder == Rando && HasFiles(game) && SeedKept(dir, current) && !SeedRepair(dir, current) && SeedWhole(SeedMod(dir)).Length > 0 && RandoOn(dir))
+                return "The copy of the randomizer seed of \"" + current + "\" isn't whole, and the seed there is now may not be the same one, so nothing was " +
+                       "changed. Choose Play first.";
             // (marked until all of it is done, or is back: nothing is played or changed in between)
+            marked = true;   // (before it is written: one that was only begun is taken away too)
             File.WriteAllLines(Switching(dir), new[] { "from=" + current, "to=" + names[at] });
-            marked = true;
             if (HasFiles(game)) MoveFolder(game, outTo, undo);
             else if (Directory.Exists(game)) {
                 Directory.Delete(game, true);
@@ -864,6 +902,12 @@ public static class SaveSlots {
                 undo.Add(delegate { RemoveTree(mod); });   // (undone before the settings, which can need its room)
                 SeedIn(dir, names[at]);
             }
+            string list = ListFile(dir, saveFolder);
+            string[] listed = File.Exists(list) ? File.ReadAllLines(list) : null;
+            undo.Add(delegate {   // (as it was; written only when it isn't)
+                if (listed == null) File.Delete(list);
+                else if (!File.Exists(list) || string.Join("\n", listed) != string.Join("\n", File.ReadAllLines(list))) WriteWhole(list, listed);
+            });
             Write(dir, saveFolder, names[at], names);
             File.Delete(Switching(dir));
             try {
@@ -873,7 +917,10 @@ public static class SaveSlots {
             return null;
         } catch (Exception ex) {
             if (!UndoAll(undo)) return ex.Message + "\n\nNot all of it could be put back.\n\n" + Stopped(dir);
-            if (marked) { try { File.Delete(Switching(dir)); } catch { } }
+            if (marked) {
+                try { File.Delete(Switching(dir)); }
+                catch { return ex.Message + "\n\n" + Stopped(dir); }   // (all is back, but it can't be told apart from a change cut short)
+            }
             return ex.Message;
         }
     }
@@ -6556,7 +6603,10 @@ class LauncherForm : Form {
             if (StopForUpdate()) return;   // (it can stay open long)
             if (answer == 0) {
                 string failed = null;
-                try { SaveSlots.SeedIn(dir, played); } catch (Exception ex) { failed = ex.Message; }
+                try {
+                    SaveSlots.SeedRepair(dir, played);   // (before the copy takes the place of the seed there is, the only whole one)
+                    SaveSlots.SeedIn(dir, played);
+                } catch (Exception ex) { failed = ex.Message; }
                 LoadAll(); Invalidate();
                 if (failed != null) {
                     MessageBox.Show(this, "The seed of \"" + played + "\" could not be put back, so the game was not started:\n" + failed, Fork.Name,
@@ -6568,7 +6618,7 @@ class LauncherForm : Form {
         }
         if (own) {
             if (SaveSlots.SeedAtRisk(dir, played) &&
-                MessageBox.Show(this, "The randomizer seed of \"" + played + "\" was cut short, and there is no whole copy of it. It has to be made again. " +
+                MessageBox.Show(this, "The randomizer seed of \"" + played + "\" was cut short or is gone, and there is no whole copy of it. It has to be made again. " +
                                 "Its items can move: places you already checked may hold something else.\n\nMake the seed again?", Fork.Name,
                                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             try { SaveSlots.SeedGuard(dir, played); }
@@ -6583,12 +6633,14 @@ class LauncherForm : Form {
         // (bug 166: a seed written again for a save with progress is kept only with every item, door and boss where it was;
         //  else, or when the tool failed, the one kept for the save is put back, with its settings. Before anything is
         //  asked: No left a half-written seed, bug 167)
-        bool back = false;
+        bool back = false, lost = false;
         try {
             back = own && SaveSlots.SeedPutBack(dir, played, problem != null);
             if (back) { LoadAll(); Invalidate(); }
-            else if (own && problem == null && SaveSlots.SeedLost(dir, played))
+            else if (own && problem == null && SaveSlots.SeedLost(dir, played)) {
+                lost = true;
                 problem = "Making the seed of \"" + played + "\" again moved its items. The copy kept for this save isn't whole, so it can't be put back.";
+            }
         } catch (Exception ex) {   // (not started: the seed there may not be the save's)
             MessageBox.Show(this, "The seed of \"" + played + "\" could not be checked or put back, so the game was not started:\n" + ex.Message,
                             Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -6606,20 +6658,14 @@ class LauncherForm : Form {
         }
         // (a seed the tool failed on is never kept as the save's)
         if (problem != null) {
-            if (!Anyway("The randomizer seed could not be made", problem + (back ? "\n\n" + own_back : ""))) return;
+            if (!Anyway(lost ? "Your items have moved" : "The randomizer seed could not be made", problem + (back ? "\n\n" + own_back : ""))) return;
+            if (lost && !KeepSeed(played)) return;   // (what it is played on from now: else this is asked each time, and another save's takes its place)
         }
         else if (back) {
             if (MessageBox.Show(this, "Making the seed of \"" + played + "\" again would have moved its items, so it was not kept. " + own_back +
                                 "\n\nStart the game?", Fork.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         }
-        else if (rando) {
-            try { SaveSlots.SeedKeep(dir, played); }   // (the seed this save is played on, from now: SaveSlots)
-            catch (Exception ex) {
-                MessageBox.Show(this, "The seed of \"" + played + "\" could not be kept with it, so the game was not started:\n" + ex.Message, Fork.Name,
-                                MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-        }
+        else if (rando && !KeepSeed(played)) return;   // (the seed this save is played on, from now: SaveSlots)
         if (!RunCosmetics()) return;
         if (StopForUpdate()) return;   // (and once more)
         try { Directory.CreateDirectory(Path.GetDirectoryName(PlayedFile)); File.WriteAllText(PlayedFile, PlayStamp()); } catch { }   // (what Continue compares with: PlayStamp)
@@ -6654,6 +6700,17 @@ class LauncherForm : Form {
         return problem == null || Anyway("The cosmetic colours could not be written", problem);
     }
 
+    // (the seed there is kept as that save's; false: it can't be, and the player is told)
+    bool KeepSeed(string played) {
+        try {
+            SaveSlots.SeedKeep(dir, played);
+            return true;
+        } catch (Exception ex) {
+            MessageBox.Show(this, "The seed of \"" + played + "\" could not be kept with it, so the game was not started:\n" + ex.Message, Fork.Name,
+                            MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+    }
     // (what failed and why: false, the player chose not to start the game)
     bool Anyway(string failed, string problem) {
         return MessageBox.Show(this, failed + ":\n\n" + problem + "\n\nStart the game anyway?", Fork.Name,
