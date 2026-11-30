@@ -273,10 +273,17 @@ static int read_frame(Ipc p, uint32_t *op, char *buf, size_t cap, unsigned ms) {
         return *op == OP_CLOSE ? -1 : 1;
     }
 }
+/* the Insert menu's row; not known yet (no renderer): off. Asked again before each thing that is sent: Discord can take seconds
+   to answer, and the player can turn it off meanwhile */
+static int status_on(void) { return rx_option(HOS_OPT_DISCORD, 0) != 0; }
 static Ipc connect_client(const char *app_id) {
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 10 && status_on(); i++) {
         const Ipc p = ipc_connect(i);
         if (p == IPC_NONE) continue;
+        if (!status_on()) {
+            ipc_close(p);
+            break;
+        }
         char json[96], answer[ANSWER_CAP];
         snprintf(json, sizeof json, "{\"v\":1,\"client_id\":\"%s\"}", app_id);
         uint32_t op = 0;
@@ -354,7 +361,7 @@ static void presence_main(void) {
             }
             reread_at = now_ms() + 15000;
         }
-        if (!rx_option(HOS_OPT_DISCORD, 0)) {   /* the Insert menu's row, off; or not known yet (no renderer): nothing is sent */
+        if (!status_on()) {   /* (nothing is sent) */
             if (ipc != IPC_NONE) ipc_close(ipc), ipc = IPC_NONE;
             continue;
         }
@@ -367,6 +374,10 @@ static void presence_main(void) {
         }
         if (ipc == IPC_NONE && now_ms() >= retry_at) {
             ipc = connect_client(settings.app_id);
+            if (!status_on()) {   /* (turned off meanwhile) */
+                if (ipc != IPC_NONE) ipc_close(ipc), ipc = IPC_NONE;
+                continue;
+            }
             if (ipc == IPC_NONE) {
                 retry_at = now_ms() + 15000;
                 if (!said_no_client) hos_log("discord: no Discord client is running; trying again every 15 s");

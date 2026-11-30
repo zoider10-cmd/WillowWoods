@@ -1722,15 +1722,25 @@ def prepare_shaders(cmd, folder=None, silence=PREPARE_SILENCE):
     return code
 
 
+def no_home(text):
+    """text without the player's home folder, which names the account (as it is, or with its backslashes doubled, as repr writes it)"""
+    home = os.path.expanduser("~").rstrip("/\\")
+    for path in {home, home.replace("\\", "\\\\")} if len(home) > 3 else ():
+        text = re.sub(re.escape(path) + r"(?=$|[/\\'\"\s:,;)])", "~", text, flags=re.I if os.name == "nt" else 0)
+    return text
+
+
 def folder_language(out):
-    """the language a game folder was built in: the code line of its language.txt"""
+    """the language a game folder was built in: the code line of its language.txt, as the game reads it (host/nn_applet.c: a BOM,
+    either case, words after the code)"""
+    codes = {code.lower(): code for code, _ in LANGUAGES}
     try:
-        # (an old encoding's letters, in its comments, are no reason to lose the code: the game reads it, host/nn_applet.c)
-        with open(os.path.join(out, "language.txt"), encoding="utf-8", errors="replace") as f:
+        # (an old encoding's letters, in its comments, are no reason to lose the code)
+        with patient(lambda: open(os.path.join(out, "language.txt"), encoding="utf-8-sig", errors="replace"), 8) as f:
             for line in f:
-                line = line.strip()
-                if line and not line.startswith("#") and any(line == code for code, _ in LANGUAGES):
-                    return line
+                words = line.split()
+                if words and not words[0].startswith("#") and words[0].lower() in codes:
+                    return codes[words[0].lower()]
     except OSError:
         pass
     return None
@@ -3610,8 +3620,9 @@ def main(a=None):
     language = os.path.join(out, "language.txt")   # (the same text as host/nn_applet.c writes)
     if a.update:   # (one the player chose since the build began)
         a.language = folder_language(out) or a.language
-    write_whole(language, "# The game's language. Change the line below to one of the codes listed here, save, and start the game again.\n\n%s\n\n"
-                % a.language + "".join("# %-8s %s\n" % l for l in LANGUAGES))
+    if folder_language(out) != a.language:   # (else left alone: one that is held or read-only can't stop an update)
+        write_whole(language, "# The game's language. Change the line below to one of the codes listed here, save, and start the game "
+                    "again.\n\n%s\n\n" % a.language + "".join("# %-8s %s\n" % l for l in LANGUAGES))
     # (which release these tools are, and where the builder that made the folder is: the launcher and the builders read it)
     tag = ""
     for version_name in ("version.txt", "VERSION"):   # (VERSION: the AppImage, which has no version.txt)
@@ -3712,12 +3723,12 @@ def cli():
             raise
         except BaseException as e:
             import traceback
-            print(traceback.format_exc(), flush=True)
+            print(no_home(traceback.format_exc()), flush=True)
             if drive_error(e):   # (not the builder's error to be sent in: the drive's, with its repair)
                 say("error", drive_error(e))
                 sys.exit(1)
             say("error", "The builder stopped on an error it did not expect: %s: %s. Please send the text under Show details to the "
-                "Willow Woods issues page (it can name your account and folders: read it first)." % (type(e).__name__, str(e)[:300]))
+                "Willow Woods issues page (it can name your account and folders: read it first)." % (type(e).__name__, no_home(str(e))[:300]))
             sys.exit(1)
 
 

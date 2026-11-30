@@ -41,7 +41,8 @@ int main(void) {
 '''
 
 # (the real thread's loop and connection: the status is turned off at each of the moments Discord is reached, and nothing at all may be
-#  sent after that. A moment: 1 a pipe opened, 2 the handshake sent, 3 its answer waited for, 4 the activity sent, 5 the pause)
+#  sent after that. A moment: 1 a pipe opened, 2 the handshake sent, 3 its answer waited for, 4 the activity sent, 5 the pause, 6 a
+#  handshake that fails, before the next pipe)
 THREAD = r'''
 #include <stdint.h>
 #include <stdio.h>
@@ -69,7 +70,7 @@ static void sleep_ms(unsigned ms) {
 }
 static Ipc ipc_connect(int i) { did("a pipe was opened"); opened++; at(1); return i; }
 static void ipc_close(Ipc p) { (void)p; opened--; }
-static int write_frame(Ipc p, uint32_t op, const char *json) { (void)p, (void)op, (void)json; did("a handshake was sent"); sent++; at(2); return 1; }
+static int write_frame(Ipc p, uint32_t op, const char *json) { (void)p, (void)op, (void)json; did("a handshake was sent"); sent++; at(2); at(6); return off_at != 6; }
 static int read_frame(Ipc p, uint32_t *op, char *buf, size_t cap, unsigned ms) {
     (void)p, (void)buf, (void)cap, (void)ms; at(3); *op = OP_FRAME; return 1;
 }
@@ -90,7 +91,7 @@ def thread(cc, discord, tmp):
     src.write_text(THREAD.replace("@CODE@", "\n".join(parts)), encoding="utf-8")
     subprocess.run([cc, "-std=gnu11", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)], check=True)
     failed = []
-    for off_at in (0, 1, 2, 3, 4, 5, 9):   # (0: on all along; 9: off all along)
+    for off_at in (0, 1, 2, 3, 4, 5, 6, 9):   # (0: on all along; 9: off all along)
         got = subprocess.run([str(exe), str(off_at)], capture_output=True, text=True, timeout=30).stdout
         want = {0: "activities 4, open 1", 4: "activities 1, open 0", 5: "activities 1, open 0"}.get(off_at, "activities 0, open 0")
         if got != want:

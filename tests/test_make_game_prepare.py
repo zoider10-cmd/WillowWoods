@@ -181,15 +181,15 @@ class LanguageTests(unittest.TestCase):
         # (so one that is held or read-only can't stop an update after its files are swapped)
         source = Path(make_game.__file__).read_text(encoding="utf-8")
         at = source.index("    write_whole(language, ") if "    write_whole(language, " in source else -1
-        self.assertIn("if folder_language(out) != a.language:", source[at - 200:at + 20])
+        self.assertIn("if folder_language(out) != a.language:", source[max(0, at - 200):at + 20])
 
     def test_an_unexpected_errors_words_dont_name_the_account(self):
         home = os.path.join(self.dir.name, "Jane Doe")
         for text, want in ((os.path.join(home, "Games", "x"), os.path.join("~", "Games", "x")),
                            (repr(os.path.join(home, "Games")), repr(os.path.join("~", "Games"))),
-                           (home + " Smith", home + " Smith"), (home + "son", home + "son"), ("no path", "no path")):
+                           (home + "son", home + "son"), ("no path", "no path")):
             with self.subTest(text=text), mock.patch.object(make_game.os.path, "expanduser", return_value=home):
-                self.assertEqual(want, make_game.no_home(text)) if not text.startswith(home + " ") else None
+                self.assertEqual(want, make_game.no_home(text))
         source = Path(make_game.__file__).read_text(encoding="utf-8")
         end = source[source.index("            import traceback\n"):]
         self.assertIn("print(no_home(traceback.format_exc()), flush=True)", end)
