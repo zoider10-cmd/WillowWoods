@@ -92,7 +92,7 @@ def main():
     if "oot_infinite_magic(c);" not in tick:
         raise SystemExit("hos_main.c: oot_infinite_magic is not called each update with the found magic's fill")
     api = (ROOT / "gpu" / "vk" / "vk_api.h").read_text(encoding="utf-8")
-    if not re.search(r"enum \{ HOS_OPT_CHEAT_HEARTS = 32,[^}]*HOS_OPT_CHEAT_SPEED, HOS_OPT_CHEAT_MAGIC \};", api):
+    if not re.search(r"enum \{ HOS_OPT_CHEAT_HEARTS = 32,[^}]*HOS_OPT_CHEAT_SPEED, HOS_OPT_CHEAT_MAGIC(?:, HOS_OPT_CHEAT_\w+)* \};", api):
         raise SystemExit("vk_api.h: no HOS_OPT_CHEAT_MAGIC after the other cheats' options")
     replay = (ROOT / "gpu" / "vk" / "vk_replay.cpp").read_text(encoding="utf-8")
     if "if (id == HOS_OPT_CHEAT_MAGIC) return menu_infinite_magic();" not in replay:
@@ -102,15 +102,32 @@ def main():
                       ("nullptr, false, true, 12},", "the row is not debug tool 12"),
                       ("int menu_infinite_magic() { return cheats_on() ? infinite_magic.load(std::memory_order_relaxed) : 0; }",
                        "menu_infinite_magic is not 0 with the debug tools off"),
-                      ("inline bool cheat_is_toggle(int c) { return c == 0 || c == 1 || c == 7 || c == 12; }", "not an On / Off toggle"),
                       ("case 12: return tx_onoff(infinite_magic.load());", "its value is not On / Off"),
                       ("&& i == 12) {", "Left, Right and confirm do not change it")):
         if want not in menu:
             raise SystemExit("vk_menu.cpp: " + why)
+    toggle = re.search(r"inline bool cheat_is_toggle\(int c\) \{ return (c == \d+(?: \|\| c == \d+)*); \}", menu)
+    toggles = set(re.findall(r"\d+", toggle.group(1))) if toggle else set()
+    if not {"0", "1", "7", "12"} <= toggles:   # (more may follow: Fly is 13)
+        raise SystemExit("vk_menu.cpp: not an On / Off toggle")
     order = re.search(r"constexpr int debug_tools_order\[\] = \{([^}]*)\};", menu).group(1).replace(" ", "").split(",")
     player = re.search(r'\{"Player", 0, (\d+)\}', menu)
     if "12" not in order or not player or order.index("12") >= int(player.group(1)):
         raise SystemExit("vk_menu.cpp: Infinite magic is not shown in the Debug tab's Player group")
+    # (every other tool has its place there too, but Inventory item and Change quantity, 5 and 6, which the Inventory page does:
+    # debug_rows shows only what debug_tools_order lists, so a row left out of it, as Fly's was, can never be switched on)
+    tools = set(re.findall(r'\{TAB_DEBUG, "[^"]+", nullptr, 0, 0, 0, nullptr,[^{}]*?nullptr, false, true, (\d+)\},', menu))
+    if len(tools) < 14:
+        raise SystemExit("vk_menu.cpp: the Debug tab's tools were not found: update this test")
+    if tools - {"5", "6"} - set(order):
+        raise SystemExit("vk_menu.cpp: Debug tab tools never shown (not in debug_tools_order): cheat " +
+                         ", ".join(sorted(tools - {"5", "6"} - set(order))))
+    groups = re.findall(r'\{"[^"]+", (\d+), (\d+)\}', re.search(r"debug_groups\[\] = \{(.*?)\};", menu).group(1))
+    if [int(g[0]) for g in groups] + [len(order)] != [0] + [int(g[1]) for g in groups]:
+        raise SystemExit("vk_menu.cpp: debug_groups do not cover debug_tools_order, each tool once")
+    ons = set(re.findall(r"case (\d+): return tx_onoff\(", block(menu, "std::string cheat_value(int i) {")))
+    if not ons <= toggles:
+        raise SystemExit("vk_menu.cpp: an On / Off tool that cheat_is_toggle leaves out: cheat " + ", ".join(sorted(ons - toggles)))
     with tempfile.TemporaryDirectory(prefix="infinite-magic-") as tmp:
         c = Path(tmp) / "fixture.c"
         exe = Path(tmp) / "fixture"
