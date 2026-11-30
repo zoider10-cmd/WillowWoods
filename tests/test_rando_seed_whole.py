@@ -158,7 +158,7 @@ class Whole(unittest.TestCase):
     def test_main_uses_them(self):
         source = TOOL.read_text(encoding="utf-8")
         self.assertEqual(1, source.count("    finish_seed(mod, stamp, "))
-        self.assertIn("), USER_AGAIN)\n", source[source.index("    finish_seed(mod, stamp, "):][:600])
+        self.assertIn(" USER_AGAIN)\n", source[source.index("    finish_seed(mod, stamp, "):][:600])
         self.assertLess(source.index("    USER_AGAIN = not same_seed"), source.index("    finish_seed(mod, stamp, "))
         self.assertNotIn('open(stamp_path, "w"', source)
         self.assertNotIn('"spoiler.txt"), "w"', source)

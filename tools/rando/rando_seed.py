@@ -46,7 +46,6 @@ How a map file is changed (each step shown to work in game, one chest at a time,
     the game does not load a file larger than its entry.
 Needs the zstandard package.
 """
-import contextlib
 import argparse
 import collections
 import itertools
@@ -55,6 +54,7 @@ import math
 import os
 import random
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -6475,7 +6475,7 @@ def boss_door_flow(raw, fights, flag):
     booting the fight; set, it is put out and the event ends. ValueError: the flow has nothing to copy them from"""
     import copy
     import io
-    import evfl
+    evfl = evfl_module()
     flow = evfl.EventFlow()
     flow.read(raw)
     flow.name = BOSS_DOOR_NAME
@@ -10089,12 +10089,73 @@ def too_long_words(mod, long):
             % (len(long), rel, game, path_length(game), path_length(game) - over))
 
 
+def sync_folder(folder):
+    """its names on the drive (Windows has no such call)"""
+    if os.name != "nt":
+        fd = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def seed_whole(mod):
+    """whether every file its list names is there (an older launcher's copy that stopped part way has its stamp too)"""
+    try:
+        with open(os.path.join(mod, "rando_manifest.txt"), encoding="utf-8") as f:
+            return all(os.path.isfile(os.path.join(mod, line.strip())) for line in f if line.strip())
+    except (OSError, ValueError):
+        return False
+
+
+def finish_seed(mod, stamp, spoiler, again):
+    """the seed's last files: its stamp says that it is finished, and the spoiler is never there without it. again: this is
+    the first of two goes, so it gets neither, only FIRST_STAMP, for the second to read"""
+    if again:
+        with open(os.path.join(mod, FIRST_STAMP), "w", encoding="utf-8") as f:
+            f.write(stamp)
+        return
+    parts = []
+    for name, text in (("rando_stamp.txt", stamp), ("spoiler.txt", spoiler)):
+        parts.append(os.path.join(mod, name))
+        with open(parts[-1] + ".part", "w", encoding="utf-8") as f:
+            f.write(text)
+    for folder, _, names in os.walk(mod, topdown=False):   # (all of it on the drive first, or a power cut could leave the stamp alone)
+        for name in names:
+            with open(os.path.join(folder, name), "rb+") as f:
+                os.fsync(f.fileno())
+        sync_folder(folder)
+    for path in parts:
+        os.replace(path + ".part", path)
+        sync_folder(mod)
+
+
 def remove_old(mod):
-    """the files a run before this one wrote (its list: rando_manifest.txt), and the folders they leave empty"""
-    listing = os.path.join(mod, "rando_manifest.txt")
-    if not os.path.isfile(listing):
+    """the files a run before this one wrote (its list: rando_manifest.txt), and the folders they leave empty. Its spoiler and
+    stamp go before anything else: what is left when this is cut short is no finished seed. All of a seed that has no stamp
+    or no list goes: it was cut short, and what its list doesn't name would stay with the next seed"""
+    if not os.path.isdir(mod):
         return 0
+    listing = os.path.join(mod, "rando_manifest.txt")
+    finished = os.path.isfile(listing) and os.path.isfile(os.path.join(mod, "rando_stamp.txt"))
     n = 0
+    for name in ("spoiler.txt", "rando_stamp.txt"):   # (never a spoiler without its stamp)
+        if os.path.isfile(os.path.join(mod, name)):
+            os.remove(os.path.join(mod, name))
+            n += 1
+            sync_folder(mod)
+    if not finished:
+        for name in os.listdir(mod):
+            path = os.path.join(mod, name)
+            if os.path.isdir(path) and not os.path.islink(path):
+                n += sum(len(names) for _, _, names in os.walk(path))
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+                n += 1
+        if not os.path.islink(mod):
+            os.rmdir(mod)
+        return n
     with open(listing, encoding="utf-8") as f:
         rels = [line.strip() for line in f if line.strip()]
     for rel in rels + ["spoiler.txt", TRACKER, CHECKS, SHELF_FLAGS, SHELF_TIERS, "rando_stamp.txt", "rando_manifest.txt"]:
@@ -10433,10 +10494,11 @@ def main():
     which = which if 0 <= which <= 3 else 0
     keys_mode = keys_mode if 0 <= keys_mode <= 2 else 0
     stamp_path = os.path.join(mod, "rando_stamp.txt")
+    was_path = os.path.join(mod, FIRST_STAMP) if SECOND_GO else stamp_path
     # A seed made before the Major items setting, with --event-chests (its spoiler lists the gating items; it has no
     # stamp): the setting is turned on for it, so that the same seed is made again and not another under its save.
     try:
-        old = "" if os.path.isfile(stamp_path) else open(os.path.join(mod, "spoiler.txt"), encoding="utf-8").read()
+        old = "" if os.path.isfile(was_path) else open(os.path.join(mod, "spoiler.txt"), encoding="utf-8").read()
     except OSError:
         old = ""
     if on and "the gating items" in old and not ini["rando_major"] and not a.event_chests and not a.dry_run:
@@ -10594,7 +10656,7 @@ def main():
     placement = PLACEMENT
     was_first = None
     try:
-        was = open(stamp_path, encoding="utf-8").read()
+        was = open(was_path, encoding="utf-8").read()
         was_first = was.split("\n")[0]
         was = stamp_settings(was_first) + "\n"   # (the first line: the settings. The second, later: the fixes)
         same_seed = was.startswith("placement ") and was.split(" ", 2)[2:] == [rest[1:]]
@@ -10682,7 +10744,7 @@ def main():
     if read_pins():   # (test pins: another file, another seed)
         stamp = stamp[:-1] + " pins %r\n" % (read_pins(),)
     try:
-        if pins_gone(open(stamp_path, encoding="utf-8").read(), read_pins()):
+        if pins_gone(open(was_path, encoding="utf-8").read(), read_pins()):
             print("NOTE: the seed in the game folder was made with test pins (rando\\%s) that are not the file's now: its items are "
                   "placed anew, as another seed. A save begun on it no longer matches." % PIN_FILE)
     except OSError:
@@ -10692,7 +10754,7 @@ def main():
         ("off", "own dungeon", "anywhere")[keys_mode], "on" if a.event_chests else "off"))
     if a.if_changed and on and which and not SECOND_GO:   # (the second go: the stamp there is the first's)
         try:
-            if open(stamp_path, encoding="utf-8").read() == stamp:
+            if seed_whole(mod) and open(stamp_path, encoding="utf-8").read() == stamp:
                 print("the mod is already this seed's: nothing to do")
                 return
         except OSError:
@@ -13112,9 +13174,9 @@ def main():
         f.write("# <the stone's name>|<its map folder>|<x y z>|<what it says>: the Tracker's Gossip Stones row lists the ones heard\n")
         f.write("".join("%s|%s|%.1f %.1f %.1f|%s\n" % (label, folder, pos[0], pos[1], pos[2], words)
                         for label, words in sorted(hints) for (name, folder), pos in sorted(stones.items()) if name == label))
-    with open(os.path.join(mod, "spoiler.txt"), "w", encoding="utf-8") as f:
-        f.write("seed %d, chests setting %d, dungeon keys setting %d\n(area: chest type, position, what it held -> what it holds now)\n" % (
-            seed, which, keys_mode) + "\n".join(spoiler) + "\n")
+    # (written last, by finish_seed. Its lines are today's: a seed written again is known by them, spoiler_apart)
+    spoiler_text = ("seed %d, chests setting %d, dungeon keys setting %d\n"
+                    "(area: chest type, position, what it held -> what it holds now)\n" % (seed, which, keys_mode) + "\n".join(spoiler) + "\n")
     with open(os.path.join(mod, TRACKER), "w", encoding="utf-8", newline="\n") as f:   # (for the menu's Tracker tab)
         took = [h for h in able] if a.skulltulas else []
         f.write("\n".join(tracker_lines(collections.Counter(spots[h][0] for h in gives if h not in gifts), collections.Counter(skulls[h][0] for h in took),
@@ -13199,8 +13261,7 @@ def main():
         f.write("\n".join(sorted(written)) + "\n")
     # (the check rules' file: its lines kept with the seed, and the checks they name by this writing's list. Found
     #  otherwise than at the start (a first seed, other settings): the seed is made once more, main's second go)
-    global USER_AGAIN, STAMP_PATH
-    STAMP_PATH = stamp_path
+    global USER_AGAIN
     with open(os.path.join(mod, USER_RULES_USED), "w", encoding="utf-8", newline="\n") as f:
         f.write(user_text)
     with open(os.path.join(mod, USER_RULES_FOUND), "w", encoding="utf-8", newline="\n") as f:
@@ -13220,13 +13281,13 @@ def main():
         print("The check rules' file: %d line(s), %d check(s) found%s" % (len(user_rules), len(user_now), "; made once more with them" if USER_AGAIN else ""))
         for line in user_lost:
             print("  no such check in this seed (its area and name as the Tracker shows them): %s" % line)
-    with open(stamp_path, "w", encoding="utf-8") as f:   # (last: a run that stopped half way is made again)
-        f.write(stamp)
+    # (last: a run that stopped half way is made again)
+    finish_seed(mod, stamp, spoiler_text, USER_AGAIN)
     print("wrote %s: %d map files and the size table%s" % (mod, len(changed), " (%d files of the last seed replaced)" % removed if removed else ""))
     print("where everything went: %s" % os.path.join(mod, "spoiler.txt"))
 
 
-STAMP_PATH = None    # (main's: the file that says its seed is finished)
+FIRST_STAMP = "rando_stamp.first.txt"   # (the first of two goes' stamp: the second reads it, and nothing else does)
 USER_AGAIN = False   # (the check rules' file named checks this writing's list names otherwise: main's second go)
 SECOND_GO = False    # (that go: not ended by --if-changed)
 RULES_PICK = None    # (a seed from before USER_RULES_FOUND, written again: its spoiler's lines)
@@ -13254,31 +13315,14 @@ def go(name):
     return done.returncode, said, done.stderr, apart
 
 
-def unfinish():
-    """The first go alone lacks the named check rules: it is made again, and the launchers don't let it be played. Its spoiler
-    goes before its stamp: a spoiler without one is taken for a seed from before Major items (main). checks.txt stays: the
-    next try finds the rules' checks by it"""
-    if STAMP_PATH:
-        for path in (os.path.join(os.path.dirname(STAMP_PATH), "spoiler.txt"), STAMP_PATH):
-            with contextlib.suppress(OSError):
-                os.remove(path)
-
-
 def make():
     """main, and the goes after it: a first seed's second go; and a seed from before USER_RULES_FOUND tried with its check
     rules' lines, then with none. The first that comes out as its spoiler is written, else the nearer (a newer
     version's words differ)"""
     def last(name):
-        try:
-            code, said, errors, _ = go(name)
-        except BaseException:
-            if name == "second":
-                unfinish()
-            raise
+        code, said, errors, _ = go(name)
         print("\n".join(said))
-        if code:
-            if name == "second":
-                unfinish()
+        if code:   # (a first go whose second fails has no stamp: it is made again, and the launchers don't let it be played)
             sys.exit(errors.strip() or "the seed tool stopped (%d)" % code)
     stopped = None
     try:

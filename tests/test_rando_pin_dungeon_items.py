@@ -128,7 +128,7 @@ def main():
     stamp = "placement 35 seed 1 chests 3\nfixes 105 hints 1 pins %r\n" % (pins,)
     check(S.pins_gone(stamp, []) and S.pins_gone(stamp, pins[:1]) and not S.pins_gone(stamp, pins) and
           not S.pins_gone("placement 35 seed 1\nfixes 105\n", []) and not S.pins_gone(None, pins) and
-          'if pins_gone(open(stamp_path, encoding="utf-8").read(), read_pins()):' in script,
+          'if pins_gone(open(was_path, encoding="utf-8").read(), read_pins()):' in script,
           "a rewrite of a seed made with other test pins is not told apart, or not said")
     print("PASS: test pins: dungeon items on Gold Skulltulas and in pots")
 
