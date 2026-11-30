@@ -156,10 +156,10 @@ def source(failed):
           "a test's builder on the PC can be taken for a release's")
     unfinished = flow[flow.find("        if (SeedBad(dir)) {\n"):]
     check(unfinished[:unfinished.find("\n        }\n")].endswith("return false;") and
-          ordered(flow, "        if (SeedBad(dir)) {\n", "if (problem == null) return Keeping(name, ask, delegate { SeedKeep(dir, name); });") and
+          ordered(flow, "        if (SeedBad(dir)) {\n", "if (problem == null) return Keeping(name, ask, delegate { SeedKeep(dir, name, chosen); });") and
           "catch {" not in flow and "catch { }" not in play[:play.index("if (StopForUpdate()) return;   // (and once more")] and
           "SeedWhole(LiveFind(dir)).Length == 0" in slots[slots.index("public static bool SeedBad(string dir)"):].split("\n")[0] and
-          "if (!none && !SeedOk(mod, lines)) return;" in block(slots, "public static void SeedKeep(string dir, string name) {"),
+          "if (!none && !SeedOk(mod, lines)) return;" in block(slots, "public static void SeedKeep(string dir, string name, bool chosen = false) {"),
           "an unfinished seed can be played or kept, and its items moved by the next Play")
     for form in ("PlayChoiceForm(", "SaveSlotsForm(", "SaveCopiesForm("):
         ways = [n for n in src.split("new " + form)[1:]]
