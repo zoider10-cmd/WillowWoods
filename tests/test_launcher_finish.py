@@ -9,8 +9,8 @@ part is put into such a folder, and Play and the test of the PC stop before they
 launcher is compiled with the .NET Framework's own compiler, as launcher/build.ps1 does, and UpdateState is run on made-up folders:
 
 - a file, a folder or nothing by the mark's name;
-- which version finishes it: the newest release there is, never one older than the launcher; offline, or with only older ones,
-  the launcher's own version, when a builder of exactly that version is on the PC; else none, which is said;
+- which version finishes it: the newest release, when it has a builder to download or one of it is on the PC, and it isn't older
+  than the launcher; else the newest builder on the PC that isn't older than the launcher; else none, which is said;
 - which builder is ready: one that is there, and whose tools say they are that version.
 
 Not checked: the window, the download, and the builder's work. No game data.
@@ -55,16 +55,23 @@ $gone = Join-Path $dir "gone\HookshotBuilder.exe"
 Say "ready" ([UpdateState]::Ready("v0.1.11", [string[]]@("", $gone, $bare, $wrong, $right)) -eq $right)
 Say "notready" ([UpdateState]::Ready("v0.1.11", [string[]]@($null, $gone, $bare, $wrong)) -eq $null)
 Say "noversion" ([UpdateState]::Ready("", [string[]]@($bare)) -eq $null)
+$newer = Builder "newer" "v0.1.12"
+Say "readyown" ([UpdateState]::ReadyVersion("v0.1.11", [string[]]@($wrong, $bare, $gone, $right)))
+Say "readynewer" ([UpdateState]::ReadyVersion("v0.1.11", [string[]]@($right, $newer)))
+Say "readynone" ([UpdateState]::ReadyVersion("v0.1.11", [string[]]@("", $null, $wrong, $bare, $gone)))
 $n = 0
-foreach ($c in @(@($true, "v0.1.11", $false), @($true, "v0.1.11", $true), @($true, "v0.1.12", $true), @($true, "v0.1.10", $false), @($true, "v0.1.10", $true),
-                 @($true, "", $false), @($true, "", $true), @($false, "", $false), @($false, "", $true), @($true, "v0.1.11-test", $false))) {
-    Say ("target" + $n) ([UpdateState]::Target($c[0], $c[1], "v0.1.11", $c[2]))
+# (online, the newest release, whether it can finish one, the launcher's version, the version of a builder that is ready)
+foreach ($c in @(@($true, "v0.1.11", $true, ""), @($true, "v0.1.12", $true, "v0.1.11"), @($true, "v0.1.12", $false, "v0.1.11"),
+                 @($true, "v0.1.12", $false, ""), @($true, "v0.1.10", $true, ""), @($true, "v0.1.10", $true, "v0.1.11"), @($true, "", $true, ""),
+                 @($true, "", $false, "v0.1.11"), @($false, "", $false, ""), @($false, "", $false, "v0.1.12"), @($true, "v0.1.11-test", $true, ""))) {
+    Say ("target" + $n) ([UpdateState]::Target($c[0], $c[1], $c[2], "v0.1.11", $c[3]))
     $n++
 }
 '''
 WANT = {"none": "False", "file": "True", "hidden": "True", "folder": "True", "nowhere": "False", "ready": "True", "notready": "True",
-        "noversion": "True", "target0": "v0.1.11", "target1": "v0.1.11", "target2": "v0.1.12", "target3": "", "target4": "v0.1.11",
-        "target5": "", "target6": "v0.1.11", "target7": "", "target8": "v0.1.11", "target9": "v0.1.11-test"}
+        "noversion": "True", "readyown": "v0.1.11", "readynewer": "v0.1.12", "readynone": "", "target0": "v0.1.11", "target1": "v0.1.12",
+        "target2": "v0.1.11", "target3": "", "target4": "", "target5": "v0.1.11", "target6": "", "target7": "v0.1.11", "target8": "",
+        "target9": "v0.1.12", "target10": "v0.1.11-test"}
 
 
 def source(failed):
@@ -84,6 +91,24 @@ def source(failed):
     check('public const string Mark = ".willow-update";' in src and 'UPDATE_MARK = ".willow-update"\n' in make_game, "the mark has two names")
     check("if (UpdatesOn || UpdateState.Unfinished(dir)) CheckUpdate();" in src, "with update checks off, the mark isn't looked for")
     stop = "if (StopForUpdate()) return;"
+    for name, before in (("void OnChoose() {", "new PlayChoiceForm"), ("void OnNewSeed() {", "new PlayChoiceForm"),
+                         ("void OpenSlots(string saveFolder) {", "new SaveSlotsForm"), ("void OpenCopies() {", "new SaveCopiesForm"),
+                         ("void OnImport() {", "Dialog")):
+        if name not in src:
+            failed.append("there is no %s" % name)
+            continue
+        body = block(src, name)
+        check(ordered(body, stop, before) and body.index(stop) < 80, "%s can change a save or a seed where an update was cut short" % name)
+    for form in ("PlayChoiceForm(", "SaveSlotsForm(", "SaveCopiesForm("):
+        ways = [n for n in src.split("new " + form)[1:]]
+        check(len(ways) == {"PlayChoiceForm(": 2, "SaveSlotsForm(": 1, "SaveCopiesForm(": 1}[form], "another way to open %s) than the ones looked at" % form)
+    check("if (!UpdateState.Unfinished(dir) && !SaveSlots.SeedKept(dir, had)" in src, "the launcher keeps a seed as it starts, where an update was cut short")
+    check("if (UpdatesOn || UpdateState.Unfinished(dir)) widgets.Add(updateButton);" in src and
+          "if (!widgets.Contains(updateButton)) widgets.Add(updateButton);" in block(src, "bool StopForUpdate() {"),
+          "with update checks off there is no button to finish it with")
+    patch = block(src, "string InstallPatch(string url, string tag, long size) {")
+    check(ordered(patch, "if (UpdateState.Unfinished(dir)) throw", "File.Move(cur, prev)") and "File.Move" not in patch[:patch.find("if (UpdateState.Unfinished(dir)) throw")],
+          "a graphics update is put in a folder that got the mark while it was downloaded")
     for name, before in (("void OnPlay(bool masterQuest) {", "RunRandomizer()"), ("void OnBench() {", "StartBench()"),
                          ("void StartBench() {", "Directory.Delete")):
         body = block(src, name)

@@ -182,8 +182,9 @@ def check_look(tmp, program, failed):
 
 def check_restart(tmp, program, failed):
     import fcntl
-    for what, want in (("nothing", "again, lock held, 0 other files\n"), ("mark", "told\nnot started again\n"),
-                       ("replaced", "told\nnot started again\n")):
+    for what, want, headless in (("nothing", "again, lock held, 0 other files\n", None), ("mark", "told\nnot started again\n", "0"),
+                                 ("replaced", "told\nnot started again\n", None), ("mark", "not started again\n", "1"),
+                                 ("replaced", "not started again\n", "1")):   # (no window: nothing that waits for a click)
         with tempfile.TemporaryDirectory(dir=tmp) as d:
             game = Path(d)
             exe = place(game, "bin", program)
@@ -192,7 +193,10 @@ def check_restart(tmp, program, failed):
             fd = os.open(game / "user" / "willow_play.lock", os.O_RDWR | os.O_CREAT, 0o644)
             fcntl.flock(fd, fcntl.LOCK_EX)
             os.set_inheritable(fd, True)   # (as willow_play.py gives it to the game)
-            p = subprocess.Popen([str(exe), str(game), what], stdout=subprocess.PIPE, text=True, pass_fds=[fd])
+            env = {k: v for k, v in os.environ.items() if k != "HOS_HEADLESS"}
+            if headless:
+                env["HOS_HEADLESS"] = headless
+            p = subprocess.Popen([str(exe), str(game), what], stdout=subprocess.PIPE, text=True, pass_fds=[fd], env=env)
             os.close(fd)
             got = p.communicate(timeout=30)[0]
             if got != want:

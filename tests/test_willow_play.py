@@ -355,6 +355,26 @@ class CutShort(unittest.TestCase):
         self.open()
         self.assertEqual(["started"], self.did, "without a mark it starts")
 
+    def test_an_install_cut_short_twice_is_finished_as_an_install(self):
+        # (its second try goes over a program of its own, and makes an update's mark too; there is no update to run again)
+        for name in (".willow-update", ".willow-install"):
+            (self.game / name).write_text("{}")
+        said = self.play.cut_short(str(self.game))
+        self.assertIn("The install of", said)
+        self.assertNotIn("run the update again", said)
+
+    def test_a_build_that_is_under_way_is_not_called_an_open_game_or_a_failed_update(self):
+        import fcntl
+        (self.game / ".willow-update").write_text("{}")
+        self.assertIn("running now", self.play.cut_short(str(self.game)))
+        (self.game / ".willow-update").unlink()
+        (self.game / "user").mkdir()
+        with open(self.game / "user" / "willow_play.lock", "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            self.assertEqual(1, self.open())
+        self.assertIn("built or updated", self.told[-1])
+        self.assertEqual([], self.did)
+
     def test_one_that_comes_while_the_menu_or_the_seed_is_at_work_stops_the_start(self):
         def update(game):
             (self.game / ".willow-update").write_text("{}")

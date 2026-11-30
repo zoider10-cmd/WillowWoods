@@ -24,8 +24,11 @@ LAUNCHER = "Willow Woods Launcher.exe"
 PROGRAM, LIB, MARK = "hookshot", "hookshot_vk.so", ".willow-update"
 KILLED, OK, FAILED, CRASHED = 77, 0, 1, 2
 # (where the old game's files are: folders, "." the top; and whether the new build is the packaged one, with a starter and bin)
-LAYOUTS = {"top": ((".",), False), "bin": (("bin",), True), "top to bin": ((".",), True), "bin to top": (("bin",), False),
+LAYOUTS = {"no program, to top": ((".",), False), "no program, to bin": (("bin",), True), "top": ((".",), False), "bin": (("bin",), True), "top to bin": ((".",), True), "bin to top": (("bin",), False),
            "both, to bin": ((".", "bin"), True), "both, to top": ((".", "bin"), False)}
+TOOL, RULES = "rando/rando_seed.py", "rando/rules.json"   # (the seed tool: an older launcher runs it before it starts the game)
+# (LINUX: what the game is built for; ON_WINDOWS: what the build runs on)
+SYSTEMS = {"Linux": (True, False), "Windows' steps": (False, True), "a Windows game built on Linux": (False, False)}
 PLAYERS = {"user/save.sav": "save", "hookshot_options.ini": "dlss=3", "mods/mine/a.bin": "mod", "rando/my_rules.txt": "rules"}
 
 
@@ -58,8 +61,10 @@ def read(path):
 
 
 class Case:
-    def __init__(self, module, code, top, layout, update, linux, marked):
-        self.mg, self.code, self.top, self.update, self.linux, self.marked = module, code, top, update, linux, marked
+    def __init__(self, module, code, top, layout, update, system, marked):
+        self.mg, self.code, self.top, self.update, self.marked = module, code, top, update, marked
+        self.linux, self.on_windows = SYSTEMS[system]
+        self.no_program = layout.startswith("no program")
         self.folders, self.packaged = LAYOUTS[layout]
         self.out, self.work, self.tools = top + "/game", top + "/work", top + "/tools"
 
@@ -67,11 +72,15 @@ class Case:
         for d in (self.out, self.work, self.tools):
             shutil.rmtree(d, ignore_errors=True)
         for f in self.folders:
-            write("%s/%s/%s" % (self.out, f, PROGRAM), "old program")
+            if not self.no_program:   # (gone: an antivirus took it, say, and the player builds it again)
+                write("%s/%s/%s" % (self.out, f, PROGRAM), "old program")
             write("%s/%s/%s" % (self.out, f, LIB), "old lib")
         if self.packaged and "." not in self.folders:
             write(self.out + "/" + PROGRAM, "old starter")
         write(self.out + "/image.bin", "old image")
+        for n, what in ((TOOL, "tool"), (RULES, "rules")):
+            write(self.out + "/" + n, "old " + what)
+            write(self.tools + "/tools/" + n, "new " + what)
         write(self.out + "/" + LAUNCHER, "old launcher")
         write(self.tools + "/launcher/" + LAUNCHER, "new launcher")
         write(self.out + "/language.txt", "# words\n\nfr\n")
@@ -95,6 +104,7 @@ class Case:
     def run(self, fault=None, gone=None):
         """(how it ended, the changes it came to) of one run in a process of its own. fault: (kind, the number of the change)"""
         self.built(gone)
+        self.faulty = bool(fault)
         r, w = os.pipe()
         pid = os.fork()
         if not pid:
@@ -111,7 +121,8 @@ class Case:
 
     def child(self, fault, w):
         mg, out, count, held = self.mg, self.out, [0], []
-        mg.LINUX, mg.ROOT = self.linux, self.tools
+        mg.LINUX, mg.ROOT, mg.ON_WINDOWS = self.linux, self.tools, self.on_windows
+        mg.RANDO_FILES = (RULES[6:], TOOL[6:])   # (the tool last here: what is first is for the finish to choose)
         mg.lock_file = lambda f: None
         mg.time = NS(sleep=lambda s: None, time=mg.time.time)
         mg.running_games = lambda folders: []
@@ -126,8 +137,9 @@ class Case:
                 if kind == "locked" and key in held:
                     raise PermissionError(errno.EACCES, "locked")
                 count[0] += 1
+                mine = count[0]   # (a copy opens its file: that is a change of its own)
                 os.write(w, ("%d %s %s\n" % ((count[0],) + key)).encode())
-                if count[0] == at:
+                if mine == at:
                     if kind == "before":
                         os._exit(KILLED)
                     if kind in ("held", "locked"):
@@ -136,7 +148,8 @@ class Case:
                     if kind == "full":
                         raise OSError(errno.ENOSPC, "full")
                 done = real(*a, **k)
-                if count[0] == at and kind == "after":
+                if mine == at and kind == "after" or kind == "first move" and name == "move" and \
+                        os.path.basename(key[1]) in (PROGRAM, LIB, "image.bin", TOOL[6:], RULES[6:]):
                     os._exit(KILLED)
                 return done
             return does
@@ -153,7 +166,7 @@ class Case:
         a = NS(fsr=False, no_fsr=False, update=out if self.update else None, language="fr", fetch_fsr_runtime=False, fetch_xess_runtime=False)
         names = dict(mg.__dict__, built=self.work + "/sa/build", out=out, work=self.work, romfs=out + "/romfs", exefs=self.work + "/exefs",
                      key="key", env={}, ROOT=self.tools, LINUX=self.linux, PHASES=NS(part=lambda *a: None), run=lambda *a, **k: 0,
-                     BESIDE=[PROGRAM, LIB], a=a, staged_randomizer=lambda out: [], end_stale_games=lambda dirs: [],
+                     BESIDE=[PROGRAM, LIB], a=a, end_stale_games=lambda dirs: [],
                      place_ngx_runtime=lambda out: None, shader_list_current=lambda *a: True, seed_pipelines=lambda out: None,
                      ship_state_list=lambda out: None, game_title=NS(write_png=lambda *a: True), prune_object_cache=lambda work: 0,
                      keep_translation=lambda *a: None, _object_store=NS(prune=lambda: (0, 0)))
@@ -170,6 +183,9 @@ class Case:
     def started(self):
         """what is wrong with starting any program there is"""
         marked, image = os.path.lexists(self.out + "/" + MARK), read(self.out + "/image.bin")
+        tool, rules = (read(self.out + "/" + TOOL) or "").split(" ")[0], (read(self.out + "/" + RULES) or "").split(" ")[0]
+        if tool == "new" and not marked and rules == "old" or tool == "old" and ("new" in (rules, (image or "").split(" ")[0])):
+            return "MAKES A MIXED SEED: the seed tool is %s, with %s rules and %s%s" % (tool, rules, image, ", mark there" if marked else "")
         for folder in (".", "bin"):
             program, lib = read("%s/%s/%s" % (self.out, folder, PROGRAM)), read("%s/%s/%s" % (self.out, folder, LIB))
             if program in ("old program", "new program"):
@@ -197,7 +213,7 @@ class Case:
         if read(self.out + "/" + LAUNCHER) == "new launcher" and "v2" not in (read(self.out + "/hookshot_version.txt") or ""):
             return "LAUNCHER TOO EARLY: the new one is in before the last files"
         if ended == OK:
-            return self.whole()
+            return self.whole(self.faulty)
         if ended == FAILED and not self.marked and marked and not self.swapped():
             return "SHUT FOR NOTHING: it failed with nothing swapped, and left the mark"
         if self.marked and not marked and self.whole():   # (killed just after a whole one took it away: as it should be)
@@ -206,12 +222,18 @@ class Case:
 
     def swapped(self):
         return any(read(os.path.join(d, n)) and read(os.path.join(d, n)).startswith("new") for d, _, names in os.walk(self.out)
-                   for n in names if n in (PROGRAM, LIB, "image.bin"))
+                   for n in names if n in (PROGRAM, LIB, "image.bin", TOOL[6:], RULES[6:]))
 
-    def whole(self):
+    def whole(self, faulty=False):
+        """faulty: something was refused in this run. The launcher alone may then be the old one: it offers the update again"""
         game = self.out + ("/bin" if self.packaged else "")
-        got = (read(game + "/" + PROGRAM), read(game + "/" + LIB), read(self.out + "/image.bin"), os.path.lexists(self.out + "/" + MARK))
-        return None if got == ("new program", "new lib", "new image", False) else "NOT ALL NEW: program, renderer, image, mark: %r" % (got,)
+        got = [read(game + "/" + n) for n in (PROGRAM, LIB)] + [read(self.out + "/" + n) for n in ("image.bin", TOOL, RULES, LAUNCHER)]
+        got += ["version=v2" in (read(self.out + "/hookshot_version.txt") or ""), "\nfr\n" in (read(self.out + "/language.txt") or ""),
+                os.path.lexists(self.out + "/" + MARK)]
+        want = ["new " + x for x in ("program", "lib", "image", "tool", "rules", "launcher")] + [True, True, False]
+        if faulty and got[5] == "old launcher":
+            got[5] = "new launcher"
+        return None if got == want else "NOT ALL NEW: program, renderer, image, seed tool, rules, launcher, version, language, mark: %r" % (got,)
 
 
 def main():
@@ -229,6 +251,12 @@ def main():
             problem = case.wrong(ended) or want
             if ended not in (KILLED, OK, FAILED):
                 problem = "THE TEST ITSELF BROKE (exit %s)" % ended
+            if problem is None and what.startswith(("before", "after")) and ended != KILLED:
+                problem = "THE STOP WASN'T REACHED (exit %s)" % ended
+            if problem is None and what.startswith("after") and " move " in what:   # (stopped a second time, in what may be a mix)
+                second, _ = case.run(("first move", 0))
+                problem = case.wrong(second) and "TWICE: " + case.wrong(second)
+                ended = second
             if problem is None and ended != OK:
                 again, _ = case.run()
                 problem = ("AGAIN FAILS (exit %d)" % again) if again != OK else case.whole() and "AGAIN: " + case.whole()
@@ -241,13 +269,12 @@ def main():
                     print("BAD  %s | %s\n       %s" % (name, what, problem))
         for layout in LAYOUTS:
             for update in (True, False):
-                for linux in (True, False):
+                for system in SYSTEMS:
                     for marked in (False, True):
-                        name = "%s, %s, %s%s" % (layout, "update" if update else "rebuild", "Linux" if linux else "Windows' steps",
-                                                 ", marked before" if marked else "")
+                        name = "%s, %s, %s%s" % (layout, "update" if update else "rebuild", system, ", marked before" if marked else "")
                         if a.only not in name:
                             continue
-                        case = Case(module, code, top, layout, update, linux, marked)
+                        case = Case(module, code, top, layout, update, system, marked)
                         case.prepare()
                         ended, changes = case.run()
                         runs += 1
@@ -256,7 +283,7 @@ def main():
                             sys.exit("NO RESULT: no file change was seen")
                         for number, line in enumerate(changes, 1):
                             for kind in ("before", "after", "held", "locked", "full"):
-                                if kind == "held" and (linux or line.split(" ")[1] not in ("move", "remove")):
+                                if kind == "held" and (not case.on_windows or line.split(" ")[1] not in ("move", "remove")):
                                     continue   # (a moment's hold is Windows' way, and matters for a swap and the mark)
                                 case.prepare()
                                 ended, seen = case.run((kind, number))

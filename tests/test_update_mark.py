@@ -26,6 +26,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "nx2" / "make_game.py"
 sys.path.insert(0, str(ROOT / "nx2"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from srccut import between  # noqa: E402
 spec = importlib.util.spec_from_file_location("make_game_mark", SOURCE)
 make_game = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(make_game)
@@ -207,6 +209,14 @@ class UpdateMark(unittest.TestCase):
         self.assertEqual([(True, True, True, b"new launcher", True)], seen)
         self.assertEqual((b"new launcher", False, False), (mine.read_bytes(), older.exists(), self.mark.exists()))
         self.assertEqual([], [p.name for p in self.out.iterdir() if p.name.endswith(".new")])
+
+    def test_a_language_chosen_while_it_is_built_stays(self):
+        language = self.out / "language.txt"
+        for update, want in ((True, "\nde\n"), (False, "\nen-US\n")):   # (a build's is chosen with it)
+            with self.subTest(update=update):
+                language.write_text("# words\n\nde\n", encoding="utf-8")
+                self.update(update)
+                self.assertIn(want, language.read_text(encoding="utf-8"))
 
     def test_the_mark_stays_when_a_new_file_is_gone_at_the_end(self):
         def lose(out):
@@ -557,7 +567,8 @@ class Windows(UpdateMark):
     def setUp(self):
         super().setUp()
         self.slept = []
-        for patch in (mock.patch.object(make_game, "LINUX", False), mock.patch.object(make_game.time, "sleep", self.slept.append)):
+        for patch in (mock.patch.object(make_game, "LINUX", False), mock.patch.object(make_game, "ON_WINDOWS", True, create=True),
+                      mock.patch.object(make_game.time, "sleep", self.slept.append)):
             patch.start()
             self.addCleanup(patch.stop)
         self.locked = []
@@ -657,6 +668,39 @@ class Windows(UpdateMark):
 
 
 class BesideTheFinish(unittest.TestCase):
+    def test_a_moments_hold_of_the_pipeline_list_stops_nothing(self):
+        with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:
+            (Path(tmp) / "hookshot_pipelines_seed.bin").write_bytes(b"newstamp")
+            replace, tries = os.replace, []
+
+            def held(src, dst, *a, **k):
+                tries.append(dst)
+                if len(tries) < 4:
+                    raise PermissionError(errno.EACCES, "held")
+                return replace(src, dst, *a, **k)
+            with mock.patch.object(make_game, "ROOT", tmp), mock.patch.object(make_game, "ON_WINDOWS", True, create=True), \
+                    mock.patch.object(make_game, "LINUX", False), mock.patch.object(make_game.time, "sleep", lambda s: None), \
+                    mock.patch.object(make_game.os, "replace", held):
+                make_game.seed_pipelines(os.path.join(tmp, "game"))
+            self.assertEqual(4, len(tries))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Play's lock")
+    def test_an_open_games_files_are_not_replaced_from_another_build(self):
+        # (--romfs-from: the folders of a build that is there already; what is checked of them isn't looked at here)
+        import fcntl
+        source = between(SOURCE.read_text(encoding="utf-8"), "def romfs_from_build(", "\ndef ")
+        self.assertIn("close_to_games(out)", source)
+        self.assertLess(source.index("close_to_games(out)"), source.index("shutil.rmtree(final)"))
+        with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:
+            (Path(tmp) / "user").mkdir()
+            fd = os.open(os.path.join(tmp, "user", "willow_play.lock"), os.O_RDWR | os.O_CREAT, 0o644)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            try:
+                with mock.patch("builtins.print"), self.assertRaises(SystemExit):
+                    make_game.close_to_games(tmp)
+            finally:
+                os.close(fd)
+
     def test_the_pipeline_list_is_the_old_one_or_a_whole_new_one(self):
         with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:
             tools, out = Path(tmp) / "tools", Path(tmp) / "game"
@@ -693,6 +737,29 @@ class BesideTheFinish(unittest.TestCase):
         self.assertTrue([n for n in lines("close_to_games") if replaced - 4 <= n < replaced], "just before romfs is replaced")
 
 
+@unittest.skipUnless(sys.platform.startswith("linux"), "a Windows game built on Linux")
+class WindowsGameBuiltOnLinux(UpdateMark):
+    """LINUX is off, but Linux's rules hold: it replaces a read-only file, and can sync one, and a folder"""
+
+    def update(self, update=True, linux=False, **more):
+        with mock.patch.object(make_game, "LINUX", False), mock.patch.object(make_game, "end_stale_games", lambda dirs: []):
+            super().update(update, linux, **more)
+
+    def test_a_read_only_file_is_replaced_and_synced_as_are_the_folders(self):
+        (self.out / "image.bin").chmod(0o444)
+        real, synced = os.fsync, set()
+
+        def fsync(fd):
+            synced.add(os.readlink("/proc/self/fd/%d" % fd))
+            return real(fd)
+        access = os.access
+        with mock.patch.object(make_game.os, "fsync", fsync), mock.patch.object(
+                make_game.os, "access", lambda path, mode, **k: False if mode == os.W_OK else access(path, mode, **k)):
+            self.update()
+        self.assertEqual(([b"new"] * 3, False), (self.contents(), self.mark.exists()))
+        self.assertTrue({str(self.out), str(self.out / "image.bin.new"), str(self.out / "image.bin")} <= synced, synced)
+
+
 class RealLock(unittest.TestCase):
     """lock_file() itself, on the system this runs on, and hold_game() with it: another process is refused until this lets go"""
 
@@ -700,12 +767,14 @@ class RealLock(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp, mock.patch.dict(os.environ, {"TMP": tmp, "TEMP": tmp, "TMPDIR": tmp}):
             out = os.path.join(tmp, "a game")
             os.mkdir(out)
-            other = "import sys; sys.path.insert(0, sys.argv[1]); import make_game as m; m.LINUX = sys.argv[3] == 'True'; m.hold_game(sys.argv[2])"
+            other = "import sys; sys.path.insert(0, sys.argv[1]); import make_game as m; m.LINUX = sys.argv[3] == 'True'; " \
+                "m.ON_WINDOWS = not m.LINUX; m.hold_game(sys.argv[2])"
             for linux in (False, True) if sys.platform.startswith("linux") else (False,):
                 def tries(linux=linux):
                     return subprocess.run([sys.executable, "-I", "-B", "-c", other, str(ROOT / "nx2"), out, str(linux)],
                                           capture_output=True, text=True, timeout=60)
-                with self.subTest(linux=linux), mock.patch.object(make_game, "LINUX", linux), mock.patch.object(tempfile, "tempdir", None):
+                with self.subTest(linux=linux), mock.patch.object(make_game, "LINUX", linux), \
+                        mock.patch.object(make_game, "ON_WINDOWS", not linux, create=True), mock.patch.object(tempfile, "tempdir", None):
                     make_game.hold_game(out)
                     self.addCleanup(make_game.release_game)
                     refused = tries()
@@ -735,6 +804,7 @@ class ProgramFirst(UpdateMark):
                 self.skipTest("/proc")
             with self.subTest(linux=linux), mock.patch.object(make_game.os, "fsync", fsync), \
                     mock.patch.object(make_game.os, "replace", replace), mock.patch.object(make_game, "LINUX", linux), \
+                    mock.patch.object(make_game, "ON_WINDOWS", not linux, create=True), \
                     mock.patch.object(make_game, "lock_file", lambda f: None, create=True):
                 log.clear()
                 (self.out / make_game.INSTALLED_NOTE).unlink(missing_ok=True)
