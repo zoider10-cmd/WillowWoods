@@ -584,7 +584,7 @@ public static class SaveSlots {
             return;
         }
         if (none) Protect(dir, kept, "Chests were turned off for \"" + name + "\".", KeptLines(dir, name), false);   // (nothing takes its place)
-        else if (!chosen && SeedWhole(kept).Length > 0 && (ItemsOf(kept).Count == 0 || Moved(kept, mod))) Protect(dir, kept, "Another seed was made for \"" + name + "\".", KeptLines(dir, name), false);
+        else if (!chosen && (ItemsOf(kept).Count == 0 || Moved(kept, mod))) Protect(dir, kept, "Another seed was made for \"" + name + "\".", KeptLines(dir, name), false);
         if (other) {
             if (File.Exists(aside)) File.Delete(aside);
             File.Move(text, aside);

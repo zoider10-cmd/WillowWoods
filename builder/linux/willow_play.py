@@ -585,7 +585,7 @@ def seed_keep(game, name, chosen=False):
         return
     if none:   # (nothing takes its place, so a whole one is safe first)
         protect(game, files, "Chests were turned off for \"%s\"." % name, read_lines(text))
-    elif not chosen and seed_whole(files) and (items_of(files) is None or items_moved(files, mod)):
+    elif not chosen and (items_of(files) is None or items_moved(files, mod)):
         protect(game, files, "Another seed was made for \"%s\"." % name, read_lines(text))
     if os.path.isfile(text) and read_lines(text) != lines:
         os.replace(text, aside)

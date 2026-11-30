@@ -548,22 +548,24 @@ class Linux(Base):
                 self.assertIn("rando_seed=8", self.tree()["hookshot_options.ini"].decode())
                 self.assertIn("WAITS", [self.body("user/save_slots/.g/B"), self.body("user/save_slots/seeds/B")], "it was thrown away")
 
-    def test_a_damaged_copy_whose_list_cannot_be_read_never_stops_play(self):
-        self.make(seed_cases.case("list", progress=False, options=seed_cases.ON % 9, settings={"A": seed_cases.ON % 5},
-                                  kept={"A": (5, "HALF", seed_cases.X, "no b")}))
-        real = play.items_of
-
-        def items(files):
-            if files.endswith("seeds/A"):
-                raise PermissionError(13, "Permission denied")
-            return real(files)
-        with mock.patch.object(play, "items_of", items):
-            self.assertTrue(play.prepare(self.game, self.ask(), self.tool("other")))
-            self.assertEqual("MADE 9", self.body("user/save_slots/seeds/A"))
-            # (a whole one must be set aside, so it still stops: rule 1)
-            self.make(next(c for c in seed_cases.CASES if c["name"].startswith("keep: an empty save's")))
-            self.assertFalse(play.prepare(self.game, self.ask("no"), self.tool("other")))
-            self.assertEqual("FIVE", self.body("user/save_slots/seeds/A"))
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can read all")
+    def test_a_whole_kept_seed_that_cannot_be_read_is_never_replaced(self):
+        # (really unreadable: "whole" also says no when it can't be read, so it can't be what decides. Known, and left: with only its
+        #  manifest, or only its stamp, unreadable, it is still replaced)
+        for names in (("checks.txt",), ("rando_manifest.txt", "checks.txt"), ("rando_manifest.txt", "rando_stamp.txt", "checks.txt", "romfs/a.bin", "romfs/b.bin")):
+            with self.subTest(names=names):
+                self.make(next(c for c in seed_cases.CASES if c["name"].startswith("keep: an empty save's")))
+                files = [self.dir / "user/save_slots/seeds/A" / name for name in names]
+                for path in files:
+                    path.chmod(0)
+                try:
+                    self.assertFalse(play.prepare(self.game, self.ask("no"), self.tool("other")))
+                finally:
+                    for path in files:
+                        if path.exists():
+                            path.chmod(0o644)
+                self.assertEqual("FIVE", self.body("user/save_slots/seeds/A"))
+                self.assertIn("FIVE", self.whole())
 
     def test_a_kept_seed_is_set_aside_with_its_own_settings(self):
         self.make(next(c for c in seed_cases.CASES if c["name"].startswith("keep: an empty save's")))
