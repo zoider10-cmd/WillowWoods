@@ -7,12 +7,17 @@ need anything of the game. Without the mark, they go on to what isn't there.
 
 python -I -B tests/test_rando_update_mark.py
 """
+import contextlib
+import importlib.util
+import io
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_ALL_ARGS = []
@@ -51,6 +56,45 @@ class Tools(unittest.TestCase):
                                 self.assertEqual(before, {str(p): p.read_bytes() if p.is_file() else None for p in game.rglob("*")})
                             else:
                                 self.assertNotIn(SAYS, done.stdout + done.stderr)
+
+
+class SecondLook(unittest.TestCase):
+    """a tool that was started before the mark looks again just before it writes, and a first seed whose second go doesn't come
+    out (its check rules' lines are only in that one) is never left as a finished one"""
+
+    def test_each_tool_looks_again_just_before_its_first_write(self):
+        for script, first in (("rando_seed.py", "    removed = remove_old(mod)\n"), ("rando_cosmetics.py", "    removed = remove_old(mod) + remove_old(model_mod)\n")):
+            source = (ROOT / "tools" / "rando" / script).read_text(encoding="utf-8")
+            self.assertEqual(1, source.count(first), script)
+            self.assertTrue(source[:source.index(first)].endswith("    stop_if_cut_short(game)   # (again: it may have begun since)\n"), script)
+            for early in re.findall(r"\n( +)n = 0 if a\.dry_run else remove_old", source):   # (nothing to make: the old one goes)
+                at = source.index("\n" + early + "n = 0 if a.dry_run else remove_old")
+                self.assertTrue(source[:at + 1].endswith(early + "stop_if_cut_short(game)   # (again: it may have begun since)\n"), script)
+
+    def test_a_first_go_whose_second_fails_is_not_left_as_finished(self):
+        spec = importlib.util.spec_from_file_location("rando_seed_mark", ROOT / "tools" / "rando" / "rando_seed.py")
+        seed = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, str(ROOT / "tools" / "rando"))
+        try:
+            spec.loader.exec_module(seed)
+        except ImportError as e:
+            self.skipTest("the seed tool needs %s" % e.name)
+        for code, stays in ((0, True), (1, False)):
+            with self.subTest(second_go_exits=code), tempfile.TemporaryDirectory(prefix="willow-mark-") as tmp:
+                stamp = Path(tmp) / "rando_stamp.txt"
+
+                def first():
+                    stamp.write_text("finished", encoding="utf-8")
+                    seed.STAMP_PATH, seed.USER_AGAIN = str(stamp), True
+                with mock.patch.object(seed, "main", first), mock.patch.object(seed, "go", lambda name: (code, [], "stopped", None)), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    if code:
+                        with self.assertRaises(SystemExit) as stopped:
+                            seed.make()
+                        self.assertEqual("stopped", stopped.exception.code)
+                    else:
+                        seed.make()
+                self.assertEqual(stays, stamp.exists())
 
 
 if __name__ == "__main__":

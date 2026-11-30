@@ -355,6 +355,17 @@ class CutShort(unittest.TestCase):
         self.open()
         self.assertEqual(["started"], self.did, "without a mark it starts")
 
+    def test_one_that_comes_before_the_lock_is_held_changes_nothing(self):
+        real = self.play.fcntl.flock
+
+        def locked(*a):   # (a build that held the lock made the mark, and was stopped, just before this got it)
+            (self.game / ".willow-update").write_text("{}")
+            return real(*a)
+        with mock.patch.object(self.play.fcntl, "flock", locked):
+            self.assertEqual(1, self.open(lambda game: self.did.append("menu"), lambda game: self.did.append("seed")))
+        self.assertEqual([], self.did)
+        self.assertIn("didn't finish", self.told[0])
+
     def test_an_install_cut_short_twice_is_finished_as_an_install(self):
         # (its second try goes over a program of its own, and makes an update's mark too; there is no update to run again)
         for name in (".willow-update", ".willow-install"):

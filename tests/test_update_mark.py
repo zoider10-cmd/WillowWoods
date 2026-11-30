@@ -497,6 +497,44 @@ class HardCases(UpdateMark):
         self.update()
         self.assertEqual([b"new"] * 3, self.contents())
 
+    def test_the_two_tools_come_next_the_seed_tool_first_and_on_the_drive(self):
+        rando = self.root / "tools" / "tools" / "rando"
+        rando.mkdir(parents=True)
+        (self.out / "rando").mkdir()
+        names = ("rules.json", "rando_cosmetics.py", "rando_seed.py")
+        for n in names:
+            (rando / n).write_text("new " + n)
+            (self.out / "rando" / n).write_text("old " + n)
+        real_sync, real_replace, log = os.fsync, os.replace, []
+
+        def fsync(fd):
+            log.append(("sync", os.readlink("/proc/self/fd/%d" % fd)))
+            return real_sync(fd)
+
+        def replace(src, dst, *a, **k):
+            real_replace(src, dst, *a, **k)
+            log.append(("replace", str(dst)))
+        for unchanged in (False, True):   # (programs that are the same already aren't swapped: the tools still come first)
+            with self.subTest(programs_unchanged=unchanged):
+                if unchanged:
+                    for n in names:
+                        (self.out / "rando" / n).write_text("old " + n)
+                    (self.out / "image.bin").write_bytes(b"old image")
+                log.clear()
+                with mock.patch.object(make_game.os, "fsync", fsync), mock.patch.object(make_game.os, "replace", replace), \
+                        mock.patch.object(make_game, "RANDO_FILES", names), mock.patch.object(make_game, "ROOT", str(self.root / "tools")):
+                    self.update(staged_randomizer=make_game.staged_randomizer)
+                swaps = [(i, os.path.relpath(path, self.out)) for i, (what, path) in enumerate(log) if what == "replace"]
+                order = [n for _, n in swaps]
+                programs = [] if unchanged else ["bin/hookshot", "hookshot"]
+                self.assertEqual(programs + ["rando/rando_seed.py", "rando/rando_cosmetics.py"], order[:len(programs) + 2])
+                at = {n: i for i, n in swaps}
+                cosmetics, after = at["rando/rando_cosmetics.py"], swaps[len(programs) + 2][0]
+                synced = {path for what, path in log[cosmetics:after] if what == "sync"}
+                self.assertIn(str(self.out / "rando" / "rando_cosmetics.py"), synced)
+                synced = {path for what, path in log[at["rando/rando_seed.py"]:cosmetics] if what == "sync"}
+                self.assertIn(str(self.out / "rando" / "rando_seed.py"), synced)
+
     def test_every_program_is_on_the_drive_before_any_other_file_is_swapped(self):
         for n in self.files:   # (from before bin/: the one at the top is replaced, and a new one comes in bin/)
             (self.out / "bin" / n).replace(self.out / n)
@@ -668,6 +706,37 @@ class Windows(UpdateMark):
 
 
 class BesideTheFinish(unittest.TestCase):
+    def test_a_list_that_stays_held_stops_nothing_and_leaves_the_old_one(self):
+        import pipeline_states
+        for what, name in (("seed_pipelines", "cache/hookshot_pipelines.bin"), ("ship_state_list", "hookshot_pipeline_states_shipped.bin")):
+            for tries in (3, 999):
+                with self.subTest(step=what, held_for=tries), tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:
+                    (Path(tmp) / "hookshot_pipelines_seed.bin").write_bytes(b"newstamp")
+                    mine = Path(tmp) / "game" / name
+                    mine.parent.mkdir(parents=True)
+                    mine.write_bytes(b"old")
+                    replace, seen = os.replace, []
+
+                    def held(src, dst, *a, **k):
+                        seen.append(dst)
+                        if len(seen) <= tries:
+                            raise PermissionError(errno.EACCES, "held")
+                        return replace(src, dst, *a, **k)
+                    with mock.patch.object(make_game, "ROOT", tmp), mock.patch.object(make_game, "ON_WINDOWS", True), \
+                            mock.patch.object(make_game.time, "sleep", lambda s: None), mock.patch.object(make_game.os, "replace", held), \
+                            mock.patch.object(pipeline_states, "sources_dir", lambda root: tmp), \
+                            mock.patch.object(pipeline_states, "merged", lambda src, strict: [1]), \
+                            mock.patch.object(pipeline_states, "pack", lambda recs: b"new list"), mock.patch("builtins.print"):
+                        getattr(make_game, what)(os.path.join(tmp, "game"))
+                    self.assertEqual(tries == 999, mine.read_bytes() == b"old")
+                    self.assertEqual([mine.name], [f.name for f in mine.parent.iterdir() if f.is_file() and f.name.startswith(mine.name)])
+
+    def test_a_language_file_that_cannot_be_read_is_no_language(self):
+        with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:
+            for data in (b"# \xe9\xff\n\nfr\n", "fr\n".encode("utf-16")):
+                (Path(tmp) / "language.txt").write_bytes(data)
+                self.assertIsNone(make_game.folder_language(tmp))
+
     def test_a_moments_hold_of_the_pipeline_list_stops_nothing(self):
         with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:
             (Path(tmp) / "hookshot_pipelines_seed.bin").write_bytes(b"newstamp")
@@ -689,17 +758,38 @@ class BesideTheFinish(unittest.TestCase):
         # (--romfs-from: the folders of a build that is there already; what is checked of them isn't looked at here)
         import fcntl
         source = between(SOURCE.read_text(encoding="utf-8"), "def romfs_from_build(", "\ndef ")
-        self.assertIn("close_to_games(out)", source)
-        self.assertLess(source.index("close_to_games(out)"), source.index("shutil.rmtree(final)"))
-        with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:
-            (Path(tmp) / "user").mkdir()
-            fd = os.open(os.path.join(tmp, "user", "willow_play.lock"), os.O_RDWR | os.O_CREAT, 0o644)
-            fcntl.flock(fd, fcntl.LOCK_EX)
-            try:
-                with mock.patch("builtins.print"), self.assertRaises(SystemExit):
-                    make_game.close_to_games(tmp)
-            finally:
-                os.close(fd)
+        start = source.index("    try:\n        link_or_copy(src_romfs, staged_romfs)")
+        code = compile("def swap(other, out, src_romfs, src_kept, staged_romfs, staged_kept, romfs, kept, exefs, marks, stamp):\n" + source[start:],
+                       "romfs_from_build", "exec")
+        for opened in (True, False):
+            with self.subTest(open=opened), tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:
+                names = ("other/romfs", "other/kept", "game/romfs", "game/kept", "game/user")
+                for n in names:
+                    (Path(tmp) / n).mkdir(parents=True)
+                (Path(tmp) / "other/romfs/a").write_text("new")
+                (Path(tmp) / "game/romfs/a").write_text("old")
+                out = os.path.join(tmp, "game")
+                (Path(out) / ".hookshot_romfs").write_text("stamp")
+                fd = os.open(os.path.join(out, "user", "willow_play.lock"), os.O_RDWR | os.O_CREAT, 0o644)
+                space = dict(make_game.__dict__, link_or_copy=shutil.copytree)
+                exec(code, space)
+                p = lambda n, tmp=tmp: os.path.join(tmp, n)   # noqa: E731
+                args = (p("other"), out, p("other/romfs"), p("other/kept"), p("game/romfs.part"), p("game/kept.part"), p("game/romfs"),
+                        p("game/kept"), p("exefs"), [os.path.join(out, n) for n in make_game.ROMFS_MARKS], "new stamp")
+                try:
+                    with mock.patch("builtins.print"), mock.patch.object(make_game, "running_games", lambda folders: []):
+                        if opened:
+                            fcntl.flock(fd, fcntl.LOCK_EX)
+                            with self.assertRaises(SystemExit):
+                                space["swap"](*args)
+                        else:
+                            self.assertTrue(space["swap"](*args))
+                finally:
+                    os.close(fd)
+                    make_game.release_game()
+                self.assertEqual("old" if opened else "new", (Path(out) / "romfs/a").read_text())
+                self.assertEqual("stamp" if opened else "new stamp", (Path(out) / ".hookshot_romfs").read_text().strip())
+                self.assertEqual([], [n for n in os.listdir(out) if n.endswith(".part")], "its copies are left behind")
 
     def test_the_pipeline_list_is_the_old_one_or_a_whole_new_one(self):
         with tempfile.TemporaryDirectory(prefix="hookshot-mark-") as tmp:

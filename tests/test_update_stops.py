@@ -24,7 +24,7 @@ LAUNCHER = "Willow Woods Launcher.exe"
 PROGRAM, LIB, MARK = "hookshot", "hookshot_vk.so", ".willow-update"
 KILLED, OK, FAILED, CRASHED = 77, 0, 1, 2
 # (where the old game's files are: folders, "." the top; and whether the new build is the packaged one, with a starter and bin)
-LAYOUTS = {"no program, to top": ((".",), False), "no program, to bin": (("bin",), True), "top": ((".",), False), "bin": (("bin",), True), "top to bin": ((".",), True), "bin to top": (("bin",), False),
+LAYOUTS = {"no program or image, to top": ((".",), False), "no program, to top": ((".",), False), "no program, to bin": (("bin",), True), "top": ((".",), False), "bin": (("bin",), True), "top to bin": ((".",), True), "bin to top": (("bin",), False),
            "both, to bin": ((".", "bin"), True), "both, to top": ((".", "bin"), False)}
 TOOL, RULES = "rando/rando_seed.py", "rando/rules.json"   # (the seed tool: an older launcher runs it before it starts the game)
 # (LINUX: what the game is built for; ON_WINDOWS: what the build runs on)
@@ -64,7 +64,7 @@ class Case:
     def __init__(self, module, code, top, layout, update, system, marked):
         self.mg, self.code, self.top, self.update, self.marked = module, code, top, update, marked
         self.linux, self.on_windows = SYSTEMS[system]
-        self.no_program = layout.startswith("no program")
+        self.no_program, self.no_image = layout.startswith("no program"), "no program or image" in layout
         self.folders, self.packaged = LAYOUTS[layout]
         self.out, self.work, self.tools = top + "/game", top + "/work", top + "/tools"
 
@@ -77,7 +77,8 @@ class Case:
             write("%s/%s/%s" % (self.out, f, LIB), "old lib")
         if self.packaged and "." not in self.folders:
             write(self.out + "/" + PROGRAM, "old starter")
-        write(self.out + "/image.bin", "old image")
+        if not self.no_image:
+            write(self.out + "/image.bin", "old image")
         for n, what in ((TOOL, "tool"), (RULES, "rules")):
             write(self.out + "/" + n, "old " + what)
             write(self.tools + "/tools/" + n, "new " + what)

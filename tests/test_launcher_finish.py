@@ -19,6 +19,7 @@ Not checked: the window, the download, and the builder's work. No game data.
 """
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -91,6 +92,7 @@ def source(failed):
     check('public const string Mark = ".willow-update";' in src and 'UPDATE_MARK = ".willow-update"\n' in make_game, "the mark has two names")
     check("if (UpdatesOn || UpdateState.Unfinished(dir)) CheckUpdate();" in src, "with update checks off, the mark isn't looked for")
     stop = "if (StopForUpdate()) return;"
+    button = block(src, "void OnUpdateButton() {")
     for name, before in (("void OnChoose() {", "new PlayChoiceForm"), ("void OnNewSeed() {", "new PlayChoiceForm"),
                          ("void OpenSlots(string saveFolder) {", "new SaveSlotsForm"), ("void OpenCopies() {", "new SaveCopiesForm")):
         if name not in src:
@@ -98,6 +100,39 @@ def source(failed):
             continue
         body = block(src, name)
         check(ordered(body, stop, before) and body.index(stop) < 80, "%s can change a save or a seed where an update was cut short" % name)
+    # (one look before each whole change, never in the middle of one: a save moved without its seed would be worse. So also with a
+    #  window that was open already. SeedKeep, SeedIn and SeedPutBack are parts of such changes: whoever calls them has looked)
+    slots, copies = block(src, "public static class SaveSlots {"), block(src, "public static class SaveCopies {")
+    for text, names in ((slots, ("SeedSet", "Free", "Move", "Add", "Rename", "Copy", "Delete", "StartOver", "Select")),
+                        (copies, ("Keep", "Update", "Restore", "Delete"))):
+        for name in names:
+            found = [m.start() for m in re.finditer(r"\n    public static string %s\(string dir\b" % name, text)]
+            check(len(found) == 1, "there are %d %s" % (len(found), name))
+            for at in found:
+                body = text[text.index("{", at):][:130]
+                check("{\n        if (UpdateState.Unfinished(dir)) return " in body, "%s changes a save where an update was cut short" % name)
+    for name in ("SeedKeep", "SeedIn", "SeedPutBack"):
+        at = slots.index("public static %s %s(string dir" % ("bool" if name == "SeedPutBack" else "void", name))
+        check("UpdateState" not in slots[at:at + 500].split("\n    }\n")[0], "%s can stop in the middle of a change" % name)
+    check("if (UpdateState.Unfinished(dir)) {" in block(src, "class RandoSeedForm : Form {"), "a new seed's window writes its settings there")
+    play = block(src, "void OnPlay(bool masterQuest) {")
+    check(ordered(play, stop, "new SeedDiffForm", stop[:0] + "if (answer < 0) return;", "if (StopForUpdate()) return;   // (it can stay open long)",
+                  "SaveSlots.SeedIn", "RunRandomizer()", "if (StopForUpdate()) return;   // (begun while the tool ran", "SaveSlots.SeedPutBack",
+                  "SaveSlots.SeedKeep", "RunCosmetics()", "if (StopForUpdate()) return;   // (and once more", "Process.Start"),
+          "Play changes a seed, or starts the game, after a question or a tool without looking again")
+    choose = block(src, "void OnChoose() {")
+    check(ordered(choose, stop, "ShowDialog(this)", "if (StopForUpdate()) return;   // (it can stay open long)", "SetPlayMode("),
+          "Choose game and save changes what is played after its window without looking again")
+    # (one look online at a time: none during a download, and an older one's answer is left out)
+    looking = block(src, "void CheckUpdate() {")
+    check(ordered(looking, "if (fetching) return;", "int mine = ++looks;", "BeginInvoke(", "if (mine != looks || fetching) return;"),
+          "a look can begin during a download, or an older one's answer can replace a newer one's")
+    fetch = block(src, "void StartRebuild() {")
+    check(ordered(fetch, "if (fetching) return;", "fetching = true;", "new Thread(", "fetching = false;") and
+          ordered(button, "fetching = true;", "InstallPatch(", "fetching = false;"), "a download doesn't keep other looks and downloads away")
+    check("UpdateState.ReadyVersion(have, builders)" in looking and "string[] builders = Builders();" in looking and
+          "UpdateState.Ready(tag, Builders())" in fetch and "Directory.GetDirectories(FetchedRoot())" in block(src, "string[] Builders() {"),
+          "a builder that was downloaded for another version isn't found")
     for form in ("PlayChoiceForm(", "SaveSlotsForm(", "SaveCopiesForm("):
         ways = [n for n in src.split("new " + form)[1:]]
         check(len(ways) == {"PlayChoiceForm(": 2, "SaveSlotsForm(": 1, "SaveCopiesForm(": 1}[form], "another way to open %s) than the ones looked at" % form)
@@ -118,17 +153,16 @@ def source(failed):
     check("if (!unfinished && (tag.Length == 0 || tag == have || Older(tag, have))) status = \"current\";" in look,
           "a launcher of the newest version says it is up to date with the mark there")
     check("if (!unfinished && manifest != null && dll != null)" in look, "a small graphics update is offered with the mark there")
-    check(ordered(look, "if (unfinished) {", "string[] builders = { madeBy, FetchedBuilder(have), FetchedBuilder(tag) };",
+    check(ordered(look, "if (unfinished) {",
                   "bool can = zip != null || UpdateState.Ready(tag, builders) != null;",
                   "target = UpdateState.Target(online, tag, can, have, UpdateState.ReadyVersion(have, builders));"),
           "a release with no builder to download, and none of it on the PC, can be chosen to finish with")
     check(ordered(look, "} catch { status = \"offline\"; }", "if (unfinished) {", "UpdateState.Target(", "BeginInvoke("),
           "what finishes it isn't decided after the look online, also when that fails")
-    button = block(src, "void OnUpdateButton() {")
     check(ordered(button, "updateButton.Text != Finish", "if (GameRunning())", "patchDll != null && UpdateState.Unfinished(dir)", "InstallPatch("),
           "the button doesn't take Finish update, or puts a graphics update in a folder that got the mark since")
     start = block(src, "void StartRebuild() {")
-    check(ordered(start, '".hookshot_exefs"', "UpdateState.Ready(tag, builder, FetchedBuilder(tag))",
+    check(ordered(start, '".hookshot_exefs"', "UpdateState.Ready(tag, Builders())",
                   "if (ready != null) { RunBuilder(ready, tag); return; }", "File.Exists(builder)", "builderZip == null"),
           "a builder that is ready isn't used before anything is downloaded")
 
