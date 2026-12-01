@@ -278,6 +278,10 @@ def main():
     check(-1 not in at and at == sorted(at) and flow.count("SeedKeep(") == 3 and "SaveSlots.SeedKeep(" not in play and
           0 < play.find("SaveSlots.PlaySeed(dir, AskSeed,") < play.find("if (!start) return;") < play.find("if (!RunCosmetics()) return;"),
           "Play asks about a failed seed tool before it puts the save's kept seed back, or keeps a seed the tool failed on (bug 167): %r" % at)
+    # (a seed that doesn't look whole is looked at again once its list and stamp were read: run on Linux by test_seed_safety.py;
+    #  here it can't be timed from outside)
+    check("            MustRead(files);\n            if (SeedWhole(files).Length == 0) return null;" in src.replace("\r\n", "\n"),
+          "a seed that couldn't be read for a moment is taken for a damaged one")
     # (this one was after the part only Windows runs, where Linux never saw that it was out of date)
     check("return Keeping(name, ask, delegate { SeedKeep(dir, name, chosen); });" in flow and "if (own && SeedDiffers(dir, name)) {" in flow,
           "a save's seed is not kept at its Play, or the seed there is when another save is chosen is taken for its own")

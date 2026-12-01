@@ -312,8 +312,10 @@ def protect(game, files, why, lines=None, half=False):
     same. The folder that holds such a copy, None when there is nothing to protect. An error: it isn't safe, so it must stay"""
     if not half and not seed_whole(files):
         must_read(files)
-        return None
+        if not seed_whole(files):   # (again: it may be that it couldn't be read the first time alone)
+            return None
     if half and not any(names for _, _, names in os.walk(files)):
+        must_read(files)   # (os.walk finds nothing in a folder that can't be opened)
         return None
     for copy in kept_copies(game):
         if os.path.realpath(copy) != os.path.realpath(files) and same_tree(files, copy):
