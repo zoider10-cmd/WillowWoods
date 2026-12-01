@@ -55,6 +55,7 @@ std::atomic<int> cheat_action{0};
 std::atomic<bool> open_now{true};
 static int logic[kTrackerChecks];   // (each check's tracker_in_logic: 1 in logic, 0 not)
 int tracker_in_logic(const TrackerCheck& k, std::string* = nullptr) { return logic[&k - tracker_checks]; }
+int tracker_logic(const TrackerCheck& k) { return tracker_in_logic(k); }   // (kept answers: test_tracker_logic_kept.py)
 static std::string folder;   // (the game folder: the fixture's own, with its separator)
 std::string game_folder_path() { return folder; }
 static ULONGLONG now_ms = 100000;
@@ -282,7 +283,7 @@ def main():
     check('return game_folder_path() + "rando/junk.txt";' in junk and 'mods/rando-seed/rando_stamp.txt' in junk,
           "the junk record is not rando\\junk.txt beside collected.txt, or the stamp is not the seed's")
     panel = block(menu, "float tracker_panel(")
-    check("got ? 2 : tracker_junk[i] ? 3 : tracker_in_logic(tracker_checks[i])" in panel and
+    check("got ? 2 : tracker_junk[i] ? 3 : tracker_logic(tracker_checks[i])" in panel and
           "if (l.state == 3) c.d->AddLine(" in panel and '{3, "junk"}' in panel,
           "the panel does not draw a junk check struck through, or the legend does not say what it is")
     print("PASS: the Tracker's junk marks")

@@ -179,7 +179,7 @@ def main():
           'was.setdefault("turned", words.get("Rotate", (0.0, 0.0, 0.0)))' in script, "a chest's front is not written with its line")
     # ---- what the tab shows: all, the ones left, the ones left and in logic ----
     check("if (tracker_done[i].load(std::memory_order_relaxed) == 1) return false;" in menu and
-          "return tracker_show != kTrackerShowReachable || tracker_in_logic(tracker_checks[i]) != 0;" in menu and
+          "return tracker_show != kTrackerShowReachable || tracker_logic(tracker_checks[i]) != 0;" in menu and
           "if (tracker_show == kTrackerShowAll) return true;" in menu,
           "a check collected is shown when those are hidden, one out of logic when only the reachable are, or one is hidden when all are shown")
     check("if (!strcmp(tracker_checks[i].area, tracker_name[row]) && tracker_check_shown(i) && !--n) return &tracker_checks[i];" in menu and
@@ -210,7 +210,7 @@ def main():
     codes = re.findall(r'^    \{"([A-Z]{2})", "[^"]+", \{[^}]+\}\},$', menu, re.M)
     check(codes == list(seed.CHECK_CODES.values()), "the menu's gating items are not the script's letters: %r" % codes)
     names = set(re.findall(r'OOT_ITEM\("([^"]+)"', (ROOT / "gpu" / "vk" / "oot_cheat_items.h").read_text(encoding="utf-8")))
-    block = menu[menu.index("constexpr LogicItem kLogicItems[] = {"):menu.index("int tracker_in_logic(const TrackerCheck& k, std::string* missing) {")]
+    block = menu[menu.index("constexpr LogicItem kLogicItems[] = {"):menu.index("// (bug 179) The rows ask it of every check")]
     rows_named = set(re.findall(r'"([^"]+)"', "".join(re.findall(r", \{([^}]+)\}\},", block))))
     check(rows_named and rows_named <= names, "a gating item's row is not a row of the Inventory page: %r" % sorted(rows_named - names))
     check("if (k.needs[0] == '?' || item_counts[0].load(std::memory_order_relaxed) < 0) return -1;" in menu and

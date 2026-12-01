@@ -66,12 +66,17 @@ def main():
         return 1
     # (no caller that wants the answer alone works it out itself; those that want the words too still do)
     calls = [line.strip() for line in menu.split("\n") if re.search(r"\btracker_in_logic\((?!const)[^;]*\)", line.split("//")[0]) and "&missing" not in line]
-    if [c for c in calls if not c.startswith("return tracker_in_logic(k)") and "tracker_logic_kept[i] =" not in c]:
+    own = ["if (at >= sizeof tracker_checks) return tracker_in_logic(k);",
+           "if (!tracker_logic_kept[i]) tracker_logic_kept[i] = (signed char)(tracker_in_logic(k) + 2);"]
+    if sorted(calls) != sorted(own):
         print("FAIL: worked out each time: %s" % calls)
         return 1
     load = menu[menu.index("\nvoid tracker_load(bool shown) {"):]
-    if "TrackerLoaded" not in load[:200]:
-        print("FAIL: the checks read again don't clear what was kept")
+    # (it is called each frame, and reads them once a second at most: only a real reading may clear what was kept)
+    early, guard = load.find("    if (last && now - last < 1000) return;\n"), load.find("struct TrackerLoaded")
+    first = load.find("fopen(")
+    if not 0 < early < guard < first:
+        print("FAIL: what was kept isn't cleared when the checks are read again, or is at each call (%d, %d, %d)" % (early, guard, first))
         return 1
     code = menu[menu.index("signed char tracker_logic_kept[kTrackerChecks];"):]
     code = code[:code.index("\n")] + "\n" + block(menu, "int tracker_logic(const TrackerCheck& k) {")

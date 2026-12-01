@@ -402,9 +402,11 @@ std::unordered_map<std::string, std::string> tracker_ways;
 /// A check with what Link carries: 1 in logic (he has all its rule asks for), 0 not (missing, when given: what he has
 /// not, by name), -1 not known (the file does not say, or no save's inventory has been read). Below the inventory's counts
 int tracker_in_logic(const TrackerCheck& k, std::string* missing = nullptr);
+int tracker_logic(const TrackerCheck& k);   // (the same without the words, kept while nothing it depends on changes)
 int tracker_way_held(const char* way, size_t len, std::string* missing);   // (one way of a check's rule: tracker_in_logic)
 TrackerCheck tracker_checks[kTrackerChecks];
 int tracker_check_count = 0;
+unsigned tracker_loads = 0;   // (how often they were read: tracker_logic)
 // (Willow Woods, 2026-11-24) What a check waits for in the story: the rules count items only, and the game holds some checks
 // back until temples are done (the Nocturne's lesson after the Forest, Fire and Water Temples, Zelda's Light Arrows after
 // the Shadow and Spirit Temples). tools/rando/rando_seed.py check_after writes them to check_after.txt beside checks.txt,
@@ -547,14 +549,14 @@ bool tracker_check_shown(int i) {
     if (tracker_show == kTrackerShowAll) return true;
     if (tracker_done[i].load(std::memory_order_relaxed) == 1) return false;
     if (tracker_junk[i]) return false;   // (marked junk: not one left to go for)
-    return tracker_show != kTrackerShowReachable || tracker_in_logic(tracker_checks[i]) != 0;
+    return tracker_show != kTrackerShowReachable || tracker_logic(tracker_checks[i]) != 0;
 }
 /// (the In logic now row) Every check of the seed, the nearest to Link first (tracker_near_sort, at each tracker_load), and
 /// whether a check is one of the row's: left, not junk, in logic
 std::vector<int> tracker_near;
 bool tracker_check_now(int i) {
     return i >= 0 && i < tracker_check_count && tracker_done[i].load(std::memory_order_relaxed) != 1 && !tracker_junk[i] &&
-           tracker_in_logic(tracker_checks[i]) > 0;
+           tracker_logic(tracker_checks[i]) > 0;
 }
 /// How many checks a row's area has to show (every one of the area: any true), and (n from 1) its n-th shown: nullptr past them
 int tracker_row_checks(int row, bool any = false) {
@@ -644,7 +646,7 @@ std::string tracker_says(int row) {
             told += done >= 0, left += done != 1 && !tracker_junk[i], junk += done != 1 && tracker_junk[i];
             if (done == 1) continue;   // (a check collected is not one to go for)
             if (tracker_junk[i]) continue;   // (nor one marked junk: tracker_junk)
-            const int state = tracker_in_logic(tracker_checks[i]);
+            const int state = tracker_logic(tracker_checks[i]);
             known += state >= 0, in += state > 0;
         }
         // (how many are left and how many of those are in logic, and nothing of their kinds: its owner's word. The file's own
@@ -697,7 +699,7 @@ float tracker_panel(ui::Ctx& c, float x0, float x1, float y0, float y_max, int r
         const int i = now ? (at < (int)tracker_near.size() ? tracker_near[at] : -1) : at;
         if (now ? !tracker_check_now(i) : strcmp(tracker_checks[i].area, tracker_name[row]) || !tracker_check_shown(i)) continue;
         const bool got = tracker_done[i].load(std::memory_order_relaxed) == 1;
-        lines.push_back({&tracker_checks[i], got ? 2 : tracker_junk[i] ? 3 : tracker_in_logic(tracker_checks[i])});
+        lines.push_back({&tracker_checks[i], got ? 2 : tracker_junk[i] ? 3 : tracker_logic(tracker_checks[i])});
     }
     const int n = (int)lines.size(), pick = tracker_pick[row];
     const float hh = hint ? ui::para(c, c.f.body, 16 * s, ImVec2(), 0, hint, w - 18 * s, false) : 0;
@@ -1019,7 +1021,7 @@ AreaCount tracker_area_count(const char* area) {
         n.all++;
         if (tracker_done[i].load(std::memory_order_relaxed) == 1 || tracker_junk[i]) continue;
         n.left++;
-        n.in += tracker_in_logic(tracker_checks[i]) > 0;
+        n.in += tracker_logic(tracker_checks[i]) > 0;
     }
     return n;
 }
@@ -1342,7 +1344,7 @@ void tracker_area_map(ui::Ctx& c, float x0, float x1, float y0, float y1, int ro
             if (!shown(k) || pass != (&k == picked ? 2 : faint(k) ? 0 : 1)) continue;
             const ImVec2 at(ox + k.at[0] * scale, oy + k.at[2] * scale);
             const bool got = tracker_done[i].load(std::memory_order_relaxed) == 1, junk = !got && tracker_junk[i];
-            const int state = got ? 2 : junk ? 3 : tracker_in_logic(k) > 0 ? 1 : 0;
+            const int state = got ? 2 : junk ? 3 : tracker_logic(k) > 0 ? 1 : 0;
             // (a check well above or below Link, when he is here and his height is known: an up or a down mark)
             const float up = link && ly != INT_MIN ? k.at[1] - ly / 100.0f : 0;
             tracker_mark(c.d, at, tracker_kind_mark(k.kind), state, up > kMapLevel ? 1 : up < -kMapLevel ? -1 : 0, s, pass == 0, layer_n > 0);
@@ -3421,6 +3423,31 @@ bool tracker_key_held(int n, bool boss, std::string* missing) {
                     (boss ? " Boss Key" : " small keys (" + std::to_string(got) + " of " + std::to_string(all) + ")");
     return false;
 }
+// (bug 179) The rows ask it of every check, several times a frame, and once for all 926 took 5 to 7 ms: 20 to 37 fps. So each
+// answer is kept (+2; 0 none) until something it depends on changes, which is looked at once a frame: the items, the checks
+// done, the temples done, the checks read again (tracker_loads). tests/test_tracker_logic_kept.py
+signed char tracker_logic_kept[kTrackerChecks];
+int tracker_logic(const TrackerCheck& k) {
+    static int seen_frame = -1;
+    static uint64_t seen = 0;
+    if (const int now = ImGui::GetFrameCount(); now != seen_frame) {
+        seen_frame = now;
+        uint64_t sum = 1469598103934665603ull;
+        const auto add = [&](int v) { sum = (sum ^ (uint32_t)v) * 1099511628211ull; };
+        add((int)tracker_loads), add(tracker_check_count), add(tracker_temples.load(std::memory_order_relaxed));
+        for (const auto& count : item_counts) add(count.load(std::memory_order_relaxed));
+        for (int i = 0; i < tracker_check_count; i++) add(tracker_done[i].load(std::memory_order_relaxed));
+        if (sum != seen) {
+            seen = sum;
+            for (signed char& kept : tracker_logic_kept) kept = 0;
+        }
+    }
+    const uintptr_t at = (uintptr_t)&k - (uintptr_t)tracker_checks;
+    if (at >= sizeof tracker_checks) return tracker_in_logic(k);
+    const size_t i = at / sizeof(TrackerCheck);
+    if (!tracker_logic_kept[i]) tracker_logic_kept[i] = (signed char)(tracker_in_logic(k) + 2);
+    return tracker_logic_kept[i] - 2;
+}
 int tracker_in_logic(const TrackerCheck& k, std::string* missing) {
     if (k.needs[0] == '?' || item_counts[0].load(std::memory_order_relaxed) < 0) return -1;
     // (a rule's ways, apart by "/": in logic when one of them is held; missing is said of the way with the fewest)
@@ -3829,6 +3856,7 @@ void tracker_load(bool shown) {
     }
     if (last && now - last < 1000) return;
     last = now;
+    const struct TrackerLoaded { ~TrackerLoaded() { tracker_loads++; } } loaded;   // (however this reading ends: tracker_logic)
     std::string path = game_folder_path() + "mods/rando-seed/tracker.txt";   // (the game folder's, wherever the options are)
     int n = 0;
     // (a seed's files stay in the folder for the next game with the randomizer on: in the normal game and in Master Quest
@@ -9281,7 +9309,7 @@ void draw_minimap_checks(ui::Ctx& c) {
         if (!tracker_of_age(k.ages, age)) continue;
         const ImVec2 at(c.w + (m->u + m->a * k.at[0]) * c.h, (m->v + m->a * k.at[2]) * c.h);
         if (at.x < c.w - 0.5f * c.h || at.x > c.w || at.y < 0.55f * c.h || at.y > c.h) continue;   // (off the minimap's corner: another picture's part; off the screen: Hyrule Castle's Great Fairy)
-        if (tracker_in_logic(k) > 0) {
+        if (tracker_logic(k) > 0) {
             c.d->AddCircleFilled(at, r + 1.5f, ui::rgba(10, 30, 16, 230));
             c.d->AddCircleFilled(at, r, kIn);
         } else {
@@ -9293,7 +9321,7 @@ void draw_minimap_checks(ui::Ctx& c) {
         if (const int lift = up > kMapLevel ? 1 : up < -kMapLevel ? -1 : 0) {
             const float y = at.y - lift * (r + 3.5f), tip = y - lift * r * 0.8f, w = r * 0.8f;
             for (int pass = 0; pass < 2; pass++) {
-                const ImU32 ink = pass ? (tracker_in_logic(k) > 0 ? kIn : kOut) : ui::rgba(10, 10, 10, 220);
+                const ImU32 ink = pass ? (tracker_logic(k) > 0 ? kIn : kOut) : ui::rgba(10, 10, 10, 220);
                 c.d->AddLine(ImVec2(at.x - w, y), ImVec2(at.x, tip), ink, pass ? 1.6f : 3.4f);
                 c.d->AddLine(ImVec2(at.x + w, y), ImVec2(at.x, tip), ink, pass ? 1.6f : 3.4f);
             }
