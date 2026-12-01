@@ -188,6 +188,11 @@ def copy(src, dst):
     shutil.copyfile(src, dst)
 
 
+# (tracked, and never in a download: install.ps1 is an old way to put the fork on a Mako folder. Nothing starts it, and it
+# downloads and builds code from an old address without checking it; Linux's package leaves it out too, scripts/linux/willow_package.py)
+LEFT_OUT = ("tools/rando/install.ps1",)
+
+
 def package(a):
     out = os.path.abspath(a.out)
     if os.path.exists(out):
@@ -198,6 +203,8 @@ def package(a):
     tools = os.path.join(out, "tools")
     # (Willow Woods: tools/rando too, the randomizer and its cosmetics, which nx2/make_game.py puts in a game folder's rando/)
     for f in tracked("gpu", "host", "nx2", "scripts", "third_party", "tools/rando"):
+        if f in LEFT_OUT:
+            continue
         copy(os.path.join(ROOT, f), os.path.join(tools, *f.split("/")))
     if a.launcher:   # (the launcher, built from launcher/ by the workflow: make_game.py copies tools/launcher/<it> beside the game)
         copy(a.launcher, os.path.join(tools, "launcher", "Willow Woods Launcher.exe"))
