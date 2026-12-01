@@ -155,6 +155,24 @@ def add_from(since, key):
     return own_ways(calc.rules(), since)
 
 
+LETTER = "Rutos Letter"
+
+
+def letter_checks(key):
+    """one variant's checks that can't be reached without Ruto's Letter, which the rest counts as held: {"actors": [an actor's
+    hash in decimal (one of a pool: when any of its places is), our own rules' too], "named": [...]}"""
+    forest, gate, door = key.split(",")[:3]
+    calc = Over(forest, gate, door == "1", key.endswith(",ms"))
+    full = {name: top for name, top in TRIED}
+    have = calc.reached("overworld", full)
+    del calc.always[LETTER]
+    need = have - calc.reached("overworld", full)
+    pinned = D.by_actor({"overworld": {loc: [{LETTER: 1}] if loc in need else [{}] for loc in have}}, calc.pins)
+    actors = {h for h, e in pinned.items() if any(name in need for name in e["names"])}
+    actors |= {str(int(loc[len(OWN_PREFIX):], 16)) for loc in need if loc.startswith(OWN_PREFIX)}
+    return {"actors": sorted(actors), "named": sorted(name for name in NAMED if name in need)}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--variant", action="append", help="forest,gate,door[,ms] (e.g. open,open,1); all of them without it")
@@ -163,9 +181,13 @@ def main():
     p.add_argument("--write")
     p.add_argument("--add-from", type=int, help="work out only the rules first used from that placement, and print them as JSON "
                    "({a variant: its \"own_from\" of that placement}): the table's other parts stay as they are")
+    p.add_argument("--letter", action="store_true", help="print each variant's checks that Ruto's Letter is needed for, as JSON")
     a = p.parse_args()
     wanted = a.variant or ([variant_key(f, g, True, True) for f in FORESTS for g in GATES] if a.master_sword else
                            [variant_key(f, g, d) for f in FORESTS for g in GATES for d in DOORS])
+    if a.letter:
+        print(json.dumps({key: letter_checks(key) for key in wanted}, sort_keys=True))
+        return
     if a.add_from:
         print(json.dumps({key: add_from(a.add_from, key) for key in wanted}, sort_keys=True))
         return
@@ -177,6 +199,7 @@ def main():
         out[key] = {"by_actor": D.by_actor({"overworld": {k: v for k, v in rules.items() if not k.startswith(OWN_PREFIX)}}, calc.pins),
                     "named": {n: rules[n] for n in NAMED if n in rules},
                     "own": own_ways(rules, None)}
+        out[key]["letter"] = letter_checks(key)
         later = sorted({e["from"] for e in own_rules().values() if "from" in e})
         if later:   # (each read from its own placement on: rando_seed.py overworld_own)
             out[key]["own_from"] = {str(n): own_ways(rules, n) for n in later}

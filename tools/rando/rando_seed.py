@@ -9665,7 +9665,7 @@ OVERWORLD_KILL = frozenset((S, SL, BM, BB))
 # Dodongo's Cavern), and the game lends its Bombchus: its two prizes ask for a child out of the forest alone, not bombs
 # (the owner, 2026-11-21: they asked for the Bomb Bag).
 BOWLING_FREE = ("bowling_bag", "bowling_heart")   # (any one: the sword (or sticks), the Slingshot, the Boomerang, bombs)
-_OVERWORLD_TABLE, _OVERWORLD_LATER = {}, {}   # (by variant: its table, and its rules of later placements, overworld_own)
+_OVERWORLD_TABLE, _OVERWORLD_LATER, _OVERWORLD_LETTER = {}, {}, {}   # (by variant: its table, its rules of later placements, letter_checks)
 # Ways the other logic doesn't have, found in play (placement 24, OVERWORLD_MORE_FROM): {an actor's hash: [a way, ...]}
 # added to its table ways. Kakariko's watchtower Gold Skulltula (child, night): the Slingshot, bombchus (the Bomb Bag,
 # which stands for them: no bombchu item of its own), or the Boomerang (the owner, 2026-11-21).
@@ -9712,6 +9712,7 @@ def overworld_table(variant):
             _OVERWORLD_TABLE[variant] = ({int(h): e["ways"] for h, e in table["by_actor"].items()}, table.get("named", {}),
                                          {int(h): ways for h, ways in table.get("own", {}).items()})
             _OVERWORLD_LATER[variant] = table.get("own_from", {})
+            _OVERWORLD_LETTER[variant] = table.get("letter", {})
         except (OSError, ValueError, KeyError):
             _OVERWORLD_TABLE[variant] = ({}, {}, {})
     return _OVERWORLD_TABLE[variant]
@@ -9732,6 +9733,28 @@ def overworld_own(variant, placement):
         if placement >= int(since):
             own.update((int(h), w) for h, w in ways.items())
     return own
+
+
+# (two of 100 Standard seeds, the separate solver, 2026-11-30: the Silver Scale in Zora's Fountain.) King Zora moves aside only for
+# Ruto's Letter, from the bottom of Lake Hylia, and the tables count it as held. So each variant's "letter" lists the checks
+# that can't be reached without it (overworld_logic.py letter_checks), and from PLAY_RULES_FROM each of their ways takes
+# letter_takes. (Shuffling the letter, later: the letter itself, there.)
+def letter_takes(progression):
+    """what Ruto's Letter takes: the Silver Scale, to dive for it, where the seed shuffles it"""
+    return frozenset((SSC,)) & frozenset(progression)
+
+
+def letter_rule(rule, progression):
+    """a rule, each of its ways with what Ruto's Letter takes. None (everything) stays"""
+    takes = letter_takes(progression)
+    return each(lambda way: frozenset(way) | takes, rule) if rule is not None and takes else rule
+
+
+def letter_checks(variant):
+    """(the actors' hashes, the names) of the variant's checks that can't be reached without Ruto's Letter"""
+    overworld_table(variant)
+    found = _OVERWORLD_LETTER.get(variant, {})
+    return frozenset(map(int, found.get("actors", ()))), frozenset(found.get("named", ()))
 
 
 def din_place(progression, lessons):
@@ -11295,6 +11318,7 @@ def main():
     over_variant = overworld_variant(a.open_deku, a.open_forest, a.gate_open, a.open_door, a.master_sword and placement >= SWORD_FROM)
     over, over_named, _ = overworld_table(over_variant) if placement >= OVERWORLD_FROM else ({}, {}, {})
     over_own = overworld_own(over_variant, placement) if placement >= OVERWORLD_FROM else {}
+    letter_actors, letter_named = letter_checks(over_variant)
     if placement >= OVERWORLD_FROM and not over:
         print("each overworld check's own rule: %s is not beside the script, so the overworld asks as before" % OVERWORLD_RULES_FILE)
     RULE_AS.clear()
@@ -11324,6 +11348,8 @@ def main():
             return None
         if not name and h in OVERWORLD_MORE and placement >= OVERWORLD_MORE_FROM:   # (ways found in play: OVERWORLD_MORE)
             made = either(list(made if isinstance(made, Either) else [made]) + OVERWORLD_MORE[h])
+        if placement >= PLAY_RULES_FROM and (name in letter_named if name else h in letter_actors):
+            made = letter_rule(made, PROGRESSION)
         made = step(made)
         if a.magic:
             made = each(magic_need, made)
