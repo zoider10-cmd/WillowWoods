@@ -10584,6 +10584,54 @@ def stop_if_cut_short(game):
         sys.exit("An update of this game didn't finish, so nothing was changed. Keep the game folder as it is, with your saves. "
                  "Update the game again to finish it.")
 
+_HELD = {}   # (one_at_a_time's open lock files, by their paths: held until this run ends)
+
+
+def one_at_a_time(game, wait=600, say=print):
+    """One run of this tool at a time writes a game folder's seed: a second waits here until the first has ended, then finds
+    the seed made (--if-changed). Seen in Windows 2026-11-30: a launcher closed by force leaves its tool running, and the
+    next Play started another beside it, up to three at once on the same mods folder. The lock is a file in the temp folder
+    named by the game folder's path, locked by the system: it is let go when this run ends, however it ends. Nothing is
+    added to the game folder. A lock that can't be had (no temp folder, a file system without locks), or that is still held
+    after `wait` seconds, stops nothing: the tool goes on as it did before there was one"""
+    import hashlib
+    import tempfile
+    import time
+    key = os.path.normcase(os.path.abspath(game))
+    try:
+        path = os.path.join(tempfile.gettempdir(), "willow-seed-%s.lock" % hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()[:16])
+    except OSError:
+        return
+    if path in _HELD:   # (main() a second time in one run)
+        return
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
+    except OSError:
+        return
+    told, until = False, time.time() + wait
+    while True:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _HELD[path] = fd
+            return
+        except OSError as e:
+            if e.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK) or time.time() >= until:
+                os.close(fd)
+                return
+        except ImportError:
+            os.close(fd)
+            return
+        if not told:
+            say("another seed is still being made for this game: waiting for it to end")
+            told = True
+        time.sleep(0.25)
+
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -10637,6 +10685,8 @@ def main():
     p.add_argument("--dry-run", action="store_true", help="say what would change, write nothing")
     a = p.parse_args()
     stop_if_cut_short(os.path.abspath(a.game) if a.game else os.path.dirname(os.path.abspath(a.romfs)))
+    if not GO_RUN:
+        one_at_a_time(os.path.abspath(a.game) if a.game else os.path.dirname(os.path.abspath(a.romfs)))
     romfs = os.path.abspath(a.romfs)
     game = os.path.abspath(a.game) if a.game else os.path.dirname(romfs)
     mod = os.path.join(game, "mods", MOD)
@@ -13497,6 +13547,7 @@ def main():
 FIRST_STAMP = "rando_stamp.first.txt"   # (the first of two goes' stamp: the second reads it, and nothing else does)
 USER_AGAIN = False   # (the check rules' file named checks this writing's list names otherwise: main's second go)
 SECOND_GO = False    # (that go: not ended by --if-changed)
+GO_RUN = False       # (a go after the first: started by the run that holds one_at_a_time's lock, so it takes none)
 RULES_PICK = None    # (a seed from before USER_RULES_FOUND, written again: its spoiler's lines)
 RULES_NONE = False   # (the way tried: with none of the check rules' lines)
 RULES_SURE = False   # (the way is chosen: written however near it is)
@@ -13554,6 +13605,7 @@ def make():
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1].startswith(GO):
         SECOND_GO, RULES_NONE, RULES_SURE = GOES[sys.argv.pop(1)[len(GO):]]
+        GO_RUN = True
         main()
         if RULES_APART:
             print(GO_APART + str(RULES_APART))
