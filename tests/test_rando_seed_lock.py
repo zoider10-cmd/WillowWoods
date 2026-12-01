@@ -94,6 +94,19 @@ class OneAtATime(unittest.TestCase):
         second = self.start(str(self.game.parent / "other" / ".." / self.game.name) + "\\" if sys.platform == "win32" else str(self.game) + "/")
         said, _ = lines_within(second, 3)
         self.assertEqual(1, len(said), said)
+        self.assertTrue(said[0].startswith("SAID "), "it took a lock of its own: %r" % said)   # (["GOT"] is one line too)
+
+    @unittest.skipIf(sys.platform == "win32", "a link to a folder needs a right most Windows accounts lack")
+    def test_the_same_folder_through_a_link_is_the_same_lock(self):
+        # (seen 2026-12-01: on Bazzite /home is a link to /var/home, and a menu started by each spelling took a lock of its own)
+        link = self.game.parent / "link"
+        link.symlink_to(self.game, target_is_directory=True)
+        first = self.start(self.game)
+        self.assertEqual(["GOT"], lines_within(first, 30)[0])
+        second = self.start(link)
+        said, _ = lines_within(second, 3)
+        self.assertEqual(1, len(said), said)
+        self.assertTrue(said[0].startswith("SAID "), "it took a lock of its own: %r" % said)
 
     def test_one_process_takes_it_once_and_a_folder_that_takes_no_lock_stops_nothing(self):
         spec = importlib.util.spec_from_file_location("rando_seed_lock_here", SOURCE)
@@ -121,6 +134,8 @@ class OneAtATime(unittest.TestCase):
         main = main[:main.index("\n    romfs = os.path.abspath(a.romfs)\n")]
         self.assertIn("    if not GO_RUN:\n        one_at_a_time(", main)
         self.assertLess(main.index("stop_if_cut_short("), main.index("one_at_a_time("), "a folder cut short is said at once, never waited in")
+        after = main[main.index("one_at_a_time("):]
+        self.assertIn("stop_if_cut_short(", after, "an update may have begun during the wait: looked for again before anything is read or written")
         end = src[src.index('\nif __name__ == "__main__":\n'):]
         self.assertLess(end.index("GO_RUN = True"), end.index("main()"))
         self.assertNotIn("GO_RUN = True", end[end.index("    else:\n"):])
