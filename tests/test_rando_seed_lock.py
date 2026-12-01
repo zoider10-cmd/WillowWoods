@@ -1,7 +1,7 @@
 """One seed tool at a time writes a game folder's seed.
 
 Seen in Windows, 2026-11-30 (known problem 11): the launcher closed by force while it made a seed leaves the seed tool running,
-and Play in a new launcher started another beside it, up to three at once on the same mods\rando-seed; the launcher then found
+and Play in a new launcher started another beside it, up to three at once on the same mods/rando-seed; the launcher then found
 a seed that was still being written. The tool now holds a lock for its game folder, and a second one waits until the first has
 ended (or was ended: the system lets the lock go with it), then finds the seed made. Its further goes are runs of their own,
 started by the one that holds the lock: they take none.
