@@ -4181,6 +4181,27 @@ static void oot_teleport_followup(Ctx *c) {
             events && recomp_load64(c, events + 104) ? 1 : 0);
 }
 
+/* (bug 187, a player's report 2026-11-30: Soil Skulltulas without bugs did nothing with Talon's bottle of milk) The setting
+   makes each bean-soil Gold Skulltula wait for the save's IsGet.Item_Bottle (tools/rando/rando_seed.py SOIL_BOTTLE), which
+   the game sets only when the Empty Bottle itself is got. A bottle handed over filled is another item: Talon's prize is
+   Item_Bottle_Milk (Minigame_FindOutCucco: GetInEventInBottle), Ruto's Letter Item_Bottle_Letter (the save copy "Child King
+   Zora with Ruto's Letter": its flag 1, IsGet.Item_Bottle 0). With only such a bottle the Skulltulas stayed away, bugs did
+   nothing (their map no longer waits for the soil's flag) and the Tracker, which counts the bottles Link holds (bug 156,
+   hos_oot_bottles), had them in logic. So on a seed, each second, a bottle held with the flag not set sets it: "a bottle
+   got" is then one thing for the setting, the Tracker and the row's words ("empty or full"). The game's other readers of
+   the flag are the Business Scrubs' potion sale, which asks it or the letter's for "has a bottle": the same meaning. */
+#define OOT_BOTTLE_GOT 0x1106b082u   /* IsGet.Item_Bottle */
+static void oot_bottle_got(Ctx *c, int64_t now) {
+    int hos_oot_bottles(Ctx *c);   /* host/oot_wheel.c */
+    static int64_t next_at;
+    if (oot_check_count <= 0 || now < next_at) return;
+    next_at = now + 1000000000LL;   /* (each second) */
+    int got = 0;
+    if (!oot_gamedata_bool(c, OOT_BOTTLE_GOT, &got) || got) return;
+    if (hos_oot_bottles(c) > 0 && oot_gamedata_set_bool(c, OOT_BOTTLE_GOT, 1))
+        hos_log("rando: a bottle is held and IsGet.Item_Bottle was not set (a bottle got filled): set, for the bean-soil Gold Skulltulas");
+}
+
 /* (hookshot) the control bridge (host/control.c): the map the game is in (Sequence_CurrentBanc), read on the game's thread
    with the player's update every 250 ms and kept for the bridge's thread; the last one known (it stays through loads and
    menus, where Link is not updated). And the debug teleport by destination, as the Cheats page asks for it: taken at the
@@ -4821,6 +4842,7 @@ static void oot_update_player_cheats(Ctx *c, uint64_t actor, uint64_t components
     oot_time_door(c, now, actor);
     oot_ganon_bridge(c, now);
     oot_open_death_mountain(c, now);
+    oot_bottle_got(c, now);
     oot_player_speed(c, components);
     oot_map_refresh(c, now);
     {   /* (a test's: HOS_OOT_CLOCK_LOG=1 logs the world's clock every 5 seconds: the object at the world manager's +0x510,
