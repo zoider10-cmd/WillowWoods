@@ -156,6 +156,8 @@ class NupCacheHarness(unittest.TestCase):
             stack.enter_context(mock.patch.object(make_game, "drop_stale_objects"))
             stack.enter_context(mock.patch.object(make_game, "no_throttle"))
             stack.enter_context(mock.patch("ctypes.WinDLL", create=True))
+            # (Windows: with WinDLL a stand-in, the walk over the PC's processes never ends: its "next" is always true)
+            stack.enter_context(mock.patch.object(make_game, "end_stale_games", return_value=[]))
             # (the hot list, link order, PGO profile and chunk boundaries come from <checkout>/work: an empty one here. The lift's
             # key hashes nx2/ relative to the checkout, which relpath refuses across drives (Windows CI): not what is checked here)
             for name in make_game.RANDO_FILES:   # (stand-ins: a build without its randomizer stops, tests/test_randomizer_shipped.py)
