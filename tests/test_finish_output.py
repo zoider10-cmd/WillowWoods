@@ -327,7 +327,9 @@ class FinishOutputTests(unittest.TestCase):
     def test_readonly_destination_is_not_removed_or_unlocked(self):
         self.destination.chmod(stat.S_IREAD)
         message = self.stopped_output()
-        self.assertIn("writable", message)
+        # (Windows doesn't replace a read-only file: since ad650b0c the finish names it before it stages anything)
+        self.assertIn("%s is read-only" % self.destination, message)
+        self.assertIn("No installed files were replaced", message)
         self.assertNotIn("the game is running", message)
         self.assert_installed_unchanged()
         self.assertFalse(self.destination.stat().st_mode & stat.S_IWRITE)
