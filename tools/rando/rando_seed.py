@@ -10597,7 +10597,10 @@ def one_at_a_time(game, wait=600, say=print):
     import hashlib
     import tempfile
     import time
-    key = os.path.normcase(os.path.abspath(game))
+    try:
+        key = os.path.normcase(os.path.realpath(game))   # (through links: /home is one on some systems, and each spelling took a lock of its own)
+    except (OSError, ValueError):
+        key = os.path.normcase(os.path.abspath(game))
     try:
         path = os.path.join(tempfile.gettempdir(), "willow-seed-%s.lock" % hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()[:16])
     except OSError:
@@ -10687,6 +10690,7 @@ def main():
     stop_if_cut_short(os.path.abspath(a.game) if a.game else os.path.dirname(os.path.abspath(a.romfs)))
     if not GO_RUN:
         one_at_a_time(os.path.abspath(a.game) if a.game else os.path.dirname(os.path.abspath(a.romfs)))
+        stop_if_cut_short(os.path.abspath(a.game) if a.game else os.path.dirname(os.path.abspath(a.romfs)))   # (again: an update may have begun during the wait)
     romfs = os.path.abspath(a.romfs)
     game = os.path.abspath(a.game) if a.game else os.path.dirname(romfs)
     mod = os.path.join(game, "mods", MOD)
