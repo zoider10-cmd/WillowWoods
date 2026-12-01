@@ -184,9 +184,11 @@ class UpdateMark(unittest.TestCase):
                 Path(dst).write_bytes(b"new lau")
                 raise OSError(errno.ENOSPC, "full")
             return copy(src, dst, *a, **k)
-        with mock.patch.object(make_game.shutil, "copy2", half):
-            self.update()   # (the game is whole without it, as before)
-        self.assertEqual((b"old launcher", True, False), (mine.read_bytes(), older.exists(), self.mark.exists()))
+        # (an update that leaves the launcher there was is not finished: that one offers the update again and has none of the new
+        #  one's care for saves and seeds. Said, and the mark stays, so the next update goes on from here)
+        with mock.patch.object(make_game.shutil, "copy2", half), self.assertRaises(SystemExit):
+            self.update()
+        self.assertEqual((b"old launcher", True, True), (mine.read_bytes(), older.exists(), self.mark.is_file()))
         self.assertEqual([], [p.name for p in self.out.iterdir() if p.name.endswith(".new")], "no part of it is left")
         synced, sync = [], make_game.sync_path
 
@@ -697,6 +699,49 @@ class Windows(UpdateMark):
             self.update()
         self.assertTrue(self.mark.is_file())
         self.assertEqual(10, sum(self.slept), "seconds it is tried for")
+
+    def test_a_launcher_that_stays_held_is_not_a_finished_update(self):
+        """(known problem 12, seen in Windows 2026-11-30: the launcher's file held by another program, the update tried for 10 s,
+        wrote one line and ended as a success with the old launcher beside the new game. The player was told nothing)"""
+        new = self.root / "tools" / "launcher" / make_game.LAUNCHER
+        new.parent.mkdir()
+        new.write_bytes(b"new launcher")
+        mine, replace, said = self.out / new.name, os.replace, []
+        mine.write_bytes(b"old launcher")
+
+        def held(src, dst, *a, **k):
+            if Path(dst).name == new.name:
+                raise PermissionError(errno.EACCES, "held")
+            return replace(src, dst, *a, **k)
+        with mock.patch.object(make_game.os, "replace", held), mock.patch.object(make_game, "say", lambda kind, text: said.append((kind, text))), \
+                self.assertRaises(SystemExit) as stopped:
+            self.update()
+        self.assertEqual(1, stopped.exception.code)
+        self.assertEqual((b"old launcher", [b"new"] * 3), (mine.read_bytes(), self.contents()))
+        self.assertTrue(self.mark.is_file(), "the game stays shut until an update puts the new launcher there")
+        self.assertEqual(10, sum(self.slept), "seconds it is tried for")
+        self.assertEqual([], [p.name for p in self.out.iterdir() if p.name.endswith(".new")], "no part of it is left")
+        errors = [text for kind, text in said if kind == "error"]
+        self.assertEqual(1, len(errors), said)
+        for words in ("launcher", "Tracker", "update this game again"):   # (what holds it most often, and what to do)
+            self.assertIn(words, errors[0])
+        self.update()   # (the next update, nothing holding it)
+        self.assertEqual((b"new launcher", False), (mine.read_bytes(), os.path.lexists(self.mark)))
+
+    def test_a_first_build_without_its_launcher_is_still_a_game(self):
+        # (no launcher was there: nothing old is left to mislead, and hookshot.exe starts the game itself)
+        new = self.root / "tools" / "launcher" / make_game.LAUNCHER
+        new.parent.mkdir()
+        new.write_bytes(b"new launcher")
+        copy = shutil.copy2
+
+        def full(src, dst, *a, **k):
+            if "Launcher.exe" in str(dst):
+                raise OSError(errno.ENOSPC, "full")
+            return copy(src, dst, *a, **k)
+        with mock.patch.object(make_game.shutil, "copy2", full):
+            self.update(False)
+        self.assertEqual(([b"new"] * 3, False, False), (self.contents(), (self.out / new.name).exists(), os.path.lexists(self.mark)))
 
     def test_one_build_at_a_time_changes_a_folder(self):
         self.lock = True
