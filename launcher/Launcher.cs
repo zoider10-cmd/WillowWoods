@@ -352,7 +352,7 @@ public static class SaveSlots {
     static string Protect(string dir, string files, string why, IEnumerable<string> lines, bool half) {
         if (!half && SeedWhole(files).Length == 0) {
             MustRead(files);
-            return null;
+            if (SeedWhole(files).Length == 0) return null;   // (again: it may be that it couldn't be read the first time alone)
         }
         if (half && !HasFiles(files)) return null;
         foreach (string copy in KeptCopies(dir)) if (!Same(Path.GetFullPath(copy), Path.GetFullPath(files)) && SameTree(files, copy)) return copy;
