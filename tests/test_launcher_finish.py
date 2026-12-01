@@ -194,8 +194,30 @@ def source(failed):
           "the button doesn't take Finish update, or puts a graphics update in a folder that got the mark since")
     start = block(src, "void StartRebuild() {")
     check(ordered(start, '".hookshot_exefs"', "UpdateState.Ready(tag, Builders())",
-                  "if (ready != null) { RunBuilder(ready, tag); return; }", "File.Exists(builder)", "builderZip == null"),
+                  "if (ready != null) { RunBuilder(ready, tag); return; }", "builderZip == null", "File.Exists(builder)"),
           "a builder that is ready isn't used before anything is downloaded")
+    # (the builder that made the folder is another version's once Ready() has passed it by: it would build that version's game.
+    #  Seen by reading in Windows, 2026-11-30: Finish update in a folder made by v0.1.10's builder would have started that one)
+    older = start[max(start.find("if (builderZip == null) {"), 0):]
+    older = older[:max(older.find("\n        }\n"), 0)]
+    check("File.Exists(builder)" not in start[:max(start.find("if (builderZip == null) {"), 0)] and
+          "if (builder.Length > 0 && File.Exists(builder) && !UpdateState.Unfinished(dir)) { RunBuilder(builder, tag); return; }" in older and
+          older.rstrip().endswith("OpenUrl(Fork.Page); return;"),
+          "an older builder is started where the new one can be downloaded, or to finish an update cut short")
+    # (the seed tool works for about a minute at Play. Windows called the launcher's window "not responding" all that time, and a
+    #  player may close such a window by force (seen in Windows, 2026-11-30: 51 of 55 looks). It answers Windows now, and
+    #  nothing in it can be pressed or closed meanwhile)
+    at_play = block(src, "string RunAtPlay(string name, string mod, bool on, string log) {")
+    check("StandardOutput.ReadToEnd()" not in at_play and
+          ordered(at_play, "Enabled = false; atPlay = true;", "p.BeginOutputReadLine();", "p.BeginErrorReadLine();",
+                  "while (!p.WaitForExit(50)) Application.DoEvents();", "p.WaitForExit();", "lock (output) said = output.ToString();",
+                  "finally { atPlay = false; Enabled = enabledBefore; Cursor = Cursors.Default; }"),
+          "the launcher's window doesn't answer Windows while the seed tool works, or can be used meanwhile")
+    check("FormClosing += (s, e) => { if (atPlay) e.Cancel = true; };" in block(src, "public LauncherForm(string dir) {"),
+          "the launcher's window can be closed while the seed tool works")
+    keeping = block(slots, "static bool Keeping(string name, Func<string, string, string> ask, Action act) {")
+    check(ordered(keeping, "the seed may still be being made", "choose Retry", "the drive may be full"),
+          "a seed that can't be copied because it is still being made is only called a full drive")
 
 
 def main():
