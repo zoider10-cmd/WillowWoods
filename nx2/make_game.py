@@ -2938,10 +2938,13 @@ def place_launcher(out):
     """(Mako: the launcher beside the game; the builder's shortcuts open it. Willow Woods: its own, Willow Woods Launcher.exe; the
     Mako-named one of a folder built before, and the Hookshot-named one of the amd-fix 2.x folders, go)
     Swapped in whole, after everything else: until then an older launcher offers the update again, as the version it looks at
-    is its own. From then on the new one finds UPDATE_MARK itself (Launcher.cs, UpdateState). Not worth stopping a build for"""
+    is its own. From then on the new one finds UPDATE_MARK itself (Launcher.cs, UpdateState). A first build is a game without it.
+    An older launcher that can't be replaced stops the update here, the mark still there (seen in Windows 2026-11-30, its file held:
+    the update ended as a success and the player was told nothing; the old one offers the update again, which finishes it)"""
     launcher, mine = os.path.join(ROOT, "launcher", LAUNCHER), os.path.join(out, LAUNCHER)
     if not os.path.isfile(launcher):
         return
+    was_there = os.path.isfile(mine)
     try:
         shutil.copy2(launcher, mine + ".new")
         sync_path(mine + ".new")
@@ -2951,9 +2954,13 @@ def place_launcher(out):
             if os.path.isfile(old_launcher):
                 os.remove(old_launcher)
     except OSError as e:
-        print("the launcher was not copied (%s): start hookshot.exe directly" % e, flush=True)
         with contextlib.suppress(OSError):
             os.remove(mine + ".new")
+        if was_there and os.path.isfile(mine):
+            fail("The update isn't finished: the launcher in %s could not be replaced (%s). Another program may have it open: close the "
+                 "Willow Woods launcher and its Tracker window, then update this game again. Your saves and settings are kept."
+                 % (out, e.strerror or e))
+        print("the launcher was not copied (%s): start hookshot.exe directly" % e, flush=True)
 
 
 def unmark_update(out, placed):
