@@ -66,10 +66,10 @@ class FinishOutputTests(unittest.TestCase):
             if path.is_file():
                 path.chmod(stat.S_IREAD | stat.S_IWRITE)
 
-    def finish(self, launcher=False):
+    def finish(self, launcher=False, beside=("hookshot.exe",)):
         if launcher:
             (self.root / "HookshotBuilder-Setup.exe").write_bytes(b"new synthetic launcher")
-        with mock.patch.object(make_game, "BESIDE", ["hookshot.exe"]):
+        with mock.patch.object(make_game, "BESIDE", list(beside)):
             # Comprehensions use globals. Keep one namespace, as in production, and discover only authored setup files.
             namespace = dict(make_game.__dict__, built=str(self.built), out=str(self.out), work=str(self.work),
                              ROOT=str(self.root / "tools"), LINUX=False if launcher else make_game.LINUX,
@@ -130,6 +130,36 @@ class FinishOutputTests(unittest.TestCase):
         self.assertEqual(self.destination.read_bytes(), self.source.read_bytes())
         self.assertEqual((self.out / "image.bin").read_bytes(), self.image.read_bytes())
         self.assert_no_staging_files()
+
+    def second_library(self, launcher):
+        """(Willow Woods, bug 188) an update of a folder that has SDL2.dll alone, as every release up to v0.1.10 left it, by
+        a build that brings SDL3.dll too: the library new to the folder goes in beside the others, by the same staging and
+        swap, and is noted for the next finish"""
+        windows = ["hookshot.exe", "hookshot_vk.dll", "SDL2.dll", "SDL3.dll"]
+        game = self.out / "bin" if launcher else self.out
+        game.mkdir(exist_ok=True)
+        for name in windows[1:]:
+            (self.built / name).write_bytes(b"new synthetic " + name.encode())
+        for name in windows[:3] if launcher else windows[1:3]:
+            (game / name).write_bytes(b"existing synthetic " + name.encode())
+        self.finish(launcher=launcher, beside=windows)
+        for name in windows[1:]:
+            self.assertEqual((game / name).read_bytes(), b"new synthetic " + name.encode())
+        self.assertEqual((game / "hookshot.exe").read_bytes(), b"new synthetic executable")
+        self.assertEqual((self.out / "image.bin").read_bytes(), b"new synthetic image")
+        self.assertEqual([path.name for path in self.out.rglob("*.new")], [])
+        note = make_game.read_installed(str(self.out))
+        for name in windows[2:]:
+            self.assertIn(("bin/" if launcher else "") + name, note)
+        # (a second finish of the same build: nothing of it is copied again, the new library neither)
+        with mock.patch.object(make_game.shutil, "copy2", side_effect=AssertionError("copied again")):
+            self.finish(launcher=launcher, beside=windows)
+
+    def test_a_library_new_to_the_folder_is_staged_swapped_and_noted(self):
+        self.second_library(launcher=False)
+
+    def test_a_library_new_to_the_folder_goes_into_bin_with_the_launcher(self):
+        self.second_library(launcher=True)
 
     def test_launcher_stages_all_three_files_before_replacement(self):
         binary = self.out / "bin" / "hookshot.exe"
