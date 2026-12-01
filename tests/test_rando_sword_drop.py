@@ -99,7 +99,7 @@ int main(void) {
     NEED(puts_ == 1, "the early drop's sword is put in");
     looks(40, 1, 0, 2, 1);                    /* (the scene begins with the sword in the pouch) */
     NEED(takes == 1, "the sword put in is taken out though a scene plays");
-    looks(OOT_DROP_QUIET + 40, 1, 0, 0, 0);
+    looks(OOT_DROP_QUIET, 1, 0, 0, 0);        /* (no longer: the pouch then holds the sword put in, which the next looks say) */
     NEED(puts_ == 2, "a scene that played after the drop: the drop is made again when it is over");
     looks(40, 1, 0, 0, 1);
     NEED(takes == 2, "and its sword taken out again");
@@ -151,10 +151,11 @@ int main(void) {
     looks(40, 1, 0, 0, 1);
     NEED(puts_ == 1 && takes == 1, "the trip's own drop");
     for (int minute = 0; minute < 60; minute++) {
-        looks(8, minute < 2, 0, minute % 2 ? 2 : 1, 0);   /* (a talk, or a door: in the Market for the first two only) */
-        looks(4, minute < 2, 0, 0, 0);
-        looks(12, minute < 2, 0, 0, puts_ > takes);
-        looks(160, minute < 2, 0, 0, 0);
+        looks(8, 1, 0, 2, 0);   /* (a talk, in the Market's shops and streets; and a door) */
+        looks(8, 1, 0, 1, 0);
+        looks(4, 1, 0, 0, 0);
+        looks(12, 1, 0, 0, puts_ > takes);
+        looks(160, 1, 0, 0, 0);
     }
     NEED(puts_ <= 2 && takes == puts_, "an hour of doors and talks after the trip: the drop is made again once at most (it was made 60 times)");
 
@@ -220,6 +221,16 @@ int main(void) {
     looks(4, 1, 0, 0, 0);
     looks(40, 1, 0, 0, 0);
     NEED(puts_ == 1 && takes == 0, "nothing is taken out of a pouch that holds no Master Sword");
+
+    /* 16. the age not known for a moment when the sword is to be taken out: waited for, then taken out of the adult's pouch */
+    fresh();
+    looks(8, 1, 1, 0, 0);
+    looks(40, 1, 0, 2, 0);
+    looks(4, 1, 0, 0, 0);
+    looks(6, 1, -1, 0, 1);
+    NEED(takes == 0, "nothing is taken out while the age is not known");
+    looks(8, 1, 0, 0, 1);
+    NEED(puts_ == 1 && takes == 1, "and the sword put in is taken out once the age is known again");
 
     /* the bundles' counted items */
     NEED(!strcmp(base("Item_DekuStickBundle_Small"), "Item_DekuStick"), "a bundle of sticks is Deku Sticks");
@@ -294,7 +305,7 @@ def main():
     # (the pouch not ready: nothing was given, so the check stays to be given and nothing is said)
     need("if (status < 0)" in give and give.index("if (status < 0)") < give.index("oot_gamedata_keyed_set_bool(") and give.index("if (status < 0)") < give.index("oot_pedestal_notice ="),
          "a pouch that refused the pedestal's item is still marked given, or said to have got it")
-    need("OOT_DROP_GONE" in door and "oot_pedestal_notice = 0" in door[door.index("OOT_DROP_GONE"):], "a notice that waits is kept for the next save loaded")
+    need("OOT_DROP_SAVE_GONE" in door and "oot_pedestal_notice = 0" in door[door.index("OOT_DROP_SAVE_GONE"):door.index("notice_quiet =")], "a notice that waits is kept for the next save loaded")
     need("#define OOT_PEDESTAL_GAVE" in items and "#define OOT_PEDESTAL_EMPTY 0x10000" in items, "the notice has no id")
     need("id == OOT_PEDESTAL_GAVE" in block(menu, "void menu_option_set("), "the menu does not take the pedestal's notice")
     for record in ("void menu_record(", "void menu_record_image("):

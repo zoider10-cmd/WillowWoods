@@ -39,7 +39,7 @@ def main():
     host = (ROOT / "host" / "hos_main.c").read_text(encoding="utf-8")
     # (bug 185: the drop follows Link's age, whoever asked for the trip, and waits for quiet looks in a row:
     #  oot_sword_drop_step, walked through by tests/test_rando_sword_drop.py; here, that it is called and acted on)
-    ok = ('oot_sword_drop_step(&drop, now, shuffled, child_now, busy, oot_pouch_count(c, "Weapon_Sword_Master"))' in host and
+    ok = ('oot_sword_drop_step(&drop, now, shuffled, child_now, (busy ? 1 : 0) | (scene ? 2 : 0), oot_pouch_count(c, "Weapon_Sword_Master"))' in host and
           'if (what == OOT_DROP_PUT)' in host and 'oot_pouch_change(c, "Weapon_Sword_Master", 1));' in host and
           'else if (what == OOT_DROP_TAKE)' in host and 'oot_pouch_change(c, "Weapon_Sword_Master", -1));' in host)
     if not ok:
