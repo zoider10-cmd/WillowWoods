@@ -813,7 +813,8 @@ public static class SaveSlots {
             catch (Exception ex) {
                 if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
                 if (ask("keep", "The seed of \"" + name + "\" could not be copied to keep it safe, so the game was not started:\n" + ex.Message +
-                        "\n\nThe drive may be full. Make some room on it, then try again. If it says a path is too long, move the game to a folder with a " +
+                        "\n\nIf the launcher was closed while it made a seed, the seed may still be being made: wait a minute, then choose Retry. " +
+                        "Else the drive may be full: make some room on it, then try again. If it says a path is too long, move the game to a folder with a " +
                         "shorter path, or give the save a shorter name.") != "again") return false;
             }
         }
@@ -5525,6 +5526,7 @@ class LauncherForm : Form {
 
         Text = "Willow Woods";
         FormBorderStyle = FormBorderStyle.None;
+        FormClosing += (s, e) => { if (atPlay) e.Cancel = true; };
         ClientSize = new Size(W, H);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Theme.Bg0;
@@ -6859,6 +6861,7 @@ class LauncherForm : Form {
 
     int looks;        // (CheckUpdate's, by number: only the newest one's answer is shown)
     bool fetching;    // (a builder or graphics update is being downloaded: no look or second download begins)
+    bool atPlay;      // (RunAtPlay's tool is working: the window stays until it has ended)
 
     // every builder that can be on this PC for this folder: the one that made it, and all that were downloaded here
     string[] Builders() {
@@ -7024,8 +7027,12 @@ class LauncherForm : Form {
         }
         string ready = UpdateState.Ready(tag, Builders());   // (that version's: it downloads nothing)
         if (ready != null) { RunBuilder(ready, tag); return; }
-        if (builder.Length > 0 && File.Exists(builder)) { RunBuilder(builder, tag); return; }
-        if (builderZip == null) { OpenUrl(Fork.Page); return; }
+        // (the builder that made the folder is another version's here, Ready() looked at it too: it is only started when
+        //  there is nothing to download, and never to finish an update cut short)
+        if (builderZip == null) {
+            if (builder.Length > 0 && File.Exists(builder) && !UpdateState.Unfinished(dir)) { RunBuilder(builder, tag); return; }
+            OpenUrl(Fork.Page); return;
+        }
         SetUpdate(Theme.Blue, "Getting the Willow Woods builder…", "", "Update", true, false);
         updProgress = 0;
         string url = builderZip; long size = builderZipSize;
@@ -7915,6 +7922,8 @@ class LauncherForm : Form {
         if (!on && !Directory.Exists(Path.Combine(dir, "mods", mod))) return null;   // (nothing to place, nothing to take away)
         string said = "", problem = null;
         Cursor = Cursors.WaitCursor;
+        bool enabledBefore = Enabled;
+        Enabled = false; atPlay = true;   // (nothing in the window can be pressed, and it can't be closed, while the tool works)
         try {
             foreach (string python in new[] { "python", "py" }) {
                 try {
@@ -7923,11 +7932,17 @@ class LauncherForm : Form {
                         RedirectStandardOutput = true, RedirectStandardError = true };
                     var errors = new System.Text.StringBuilder();
                     using (var p = new Process { StartInfo = psi }) {
+                        var output = new System.Text.StringBuilder();
+                        p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
                         p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (errors) errors.AppendLine(e.Data); };
                         p.Start();
+                        p.BeginOutputReadLine();
                         p.BeginErrorReadLine();
-                        said = p.StandardOutput.ReadToEnd();
-                        p.WaitForExit();
+                        // (the window goes on answering Windows while the tool works, about a minute: it was called "not
+                        //  responding", and a player may close such a window by force)
+                        while (!p.WaitForExit(50)) Application.DoEvents();
+                        p.WaitForExit();   // (and all it said is read)
+                        lock (output) said = output.ToString();
                         lock (errors) said += errors.ToString();
                         problem = p.ExitCode == 0 ? null : said.Trim();
                     }
@@ -7937,7 +7952,7 @@ class LauncherForm : Form {
                 }
             }
         } catch (Exception ex) { problem = ex.Message; }
-        finally { Cursor = Cursors.Default; }
+        finally { atPlay = false; Enabled = enabledBefore; Cursor = Cursors.Default; }
         try { File.WriteAllText(Path.Combine(dir, "rando", log), said); } catch { }
         return problem != null && problem.Length > 900 ? problem.Substring(problem.Length - 900) : problem;
     }
