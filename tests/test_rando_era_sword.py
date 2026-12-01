@@ -37,10 +37,11 @@ def main():
     # (bug 106, the owner's second look: the slot was empty, but the way's scene (Dm_TimeTemple_0080) still left the
     #  sword in the adult's hand until a load. The game's side drops it: in the pouch and out again after the scene)
     host = (ROOT / "host" / "hos_main.c").read_text(encoding="utf-8")
-    ok = ('if (child && shuffled == 1) drop_stage = 1' in host and
-          'oot_pouch_change(c, "Weapon_Sword_Master", 1));\n                drop_stage = 100' in host and
-          'oot_pouch_change(c, "Weapon_Sword_Master", -1));\n            drop_stage = 0;' in host and
-          'if (oot_pouch_count(c, "Weapon_Sword_Master") > 0) drop_stage = 0;' in host)
+    # (bug 185: the drop follows Link's age, whoever asked for the trip, and waits for quiet looks in a row:
+    #  oot_sword_drop_step, walked through by tests/test_rando_sword_drop.py; here, that it is called and acted on)
+    ok = ('oot_sword_drop_step(&drop, now, shuffled, child_now, busy, oot_pouch_count(c, "Weapon_Sword_Master"))' in host and
+          'if (what == OOT_DROP_PUT)' in host and 'oot_pouch_change(c, "Weapon_Sword_Master", 1));' in host and
+          'else if (what == OOT_DROP_TAKE)' in host and 'oot_pouch_change(c, "Weapon_Sword_Master", -1));' in host)
     if not ok:
         print("FAIL: with the Master Sword shuffled, the sword the scene puts in the adult's hand is not dropped after it")
         sys.exit(1)

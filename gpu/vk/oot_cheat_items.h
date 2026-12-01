@@ -122,7 +122,13 @@
 /* (and where Link is: rx_option_set(OOT_TRACKER_HERE, i), a check of the seed's file that is in the map he is in, or -1:
    the Tracker tab puts that check's area first) */
 #define OOT_TRACKER_HERE 8190
-#define OOT_TRACKER_MAX 1024   /* (was 512: with Pots, every pot of the game a check, 877, 2026-11-25) */
+/* (Shuffle the Master Sword, bug 186) what the Master Sword's pedestal just gave, to be said on the screen:
+   rx_option_set(OOT_PEDESTAL_GAVE, the check's place in the seed's checks file | OOT_PEDESTAL_EMPTY when it was a bundle Link
+   has no bag for, so nothing was added) from the game side, once, when the way's scene is over (host/hos_main.c
+   oot_pedestal_give, oot_time_door) */
+#define OOT_PEDESTAL_GAVE 8189
+#define OOT_PEDESTAL_EMPTY 0x10000
+#define OOT_TRACKER_MAX 1024  /* (was 512: with Pots, every pot of the game a check, 877, 2026-11-25) */
 #define OOT_CHEAT_AGE_ID 4090      /* rx_option_set(OOT_CHEAT_AGE_ID, age) from the game side: 0 child, 1 adult, -1 unknown */
 /* (Willow Woods, asked 2026-11-21) the game's time of day for the In-game clock row: rx_option_set(OOT_CLOCK_ID, seconds since
    midnight) from the game side, twice a second; -1 no save loaded */

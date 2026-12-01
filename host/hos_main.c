@@ -1593,6 +1593,99 @@ static float oot_link_place[3];   /* (where Link is: oot_tracker_refresh, below)
 static int oot_pouch_count(Ctx *c, const char *name);
 static int oot_pouch_change(Ctx *c, const char *name, int by);
 static int oot_pedestal_give(Ctx *c);   /* (below: Shuffle the Master Sword) */
+static int oot_pedestal_check(char *item, size_t size, uint64_t *key, int *index);
+static int oot_pedestal_notice;   /* (bug 186: the pedestal's gift waiting to be said on the screen, OOT_PEDESTAL_GAVE's value + 1; 0 none) */
+
+/* (Shuffle the Master Sword, bugs 106 and 185) The scene of the way to an adult (Dm_TimeTemple_0080) puts the Master
+   Sword in Link's hand to sheathe it, whatever his slot says, and he keeps it until a save is loaded though the
+   Equipment screen has none. So after the scene an adult without the sword gets it put in the pouch and taken out
+   again: the pouch's removal of an item drops it from his hand, as a burnt Deku Shield's does.
+   This is that drop's state, one look each OOT_DROP_LOOK_NS, with no call of the game's (tests/
+   test_rando_sword_drop.py walks it). It follows Link's age, so a trip the game answers itself is followed as one
+   asked for here; the sword is put in only after OOT_DROP_QUIET looks in a row with no scene and no map loading (one
+   look could fall between the map's load and the scene, and the scene then put the sword in his hand after the drop);
+   once put in it is always taken out; and a scene that plays within OOT_DROP_WATCH_NS of the drop has it made again
+   when that scene is over.
+   shuffled: the seed has the pedestal's check and Link is in the Market. child: 1, 0, or -1 not known. busy: a scene
+   plays or a map loads. owned: the Master Swords in the pouch. Returns what to do now. */
+typedef struct {   /* (the scene's sword's drop: oot_sword_drop_step) */
+    int stage;       /* 0 nothing; 1 an adult just made, waiting for quiet; 2 the sword in the pouch; 3 dropped, watching for a scene after it */
+    int quiet;       /* quiet looks in a row */
+    int was_child;   /* Link's age at the last look that knew it; -1 none yet */
+    int busy_seen;   /* (stage 3) a scene has played since the drop */
+    int waited;      /* (stage 2) looks since the sword was put in */
+    int64_t until;   /* (stages 1 and 3) given up then */
+} OotSwordDrop;
+#define OOT_DROP_LOOK_NS 250000000LL
+#define OOT_DROP_QUIET 4          /* (a second of quiet before the sword is put in) */
+#define OOT_DROP_TAKE_QUIET 3     /* (and three quiet looks before it is taken out) */
+#define OOT_DROP_TAKE_MOST 12     /* (or three seconds, a scene playing or not: never left in the pouch) */
+#define OOT_DROP_WAIT_NS 180000000000LL
+#define OOT_DROP_WATCH_NS 60000000000LL
+enum { OOT_DROP_NOTHING, OOT_DROP_PUT, OOT_DROP_TAKE };
+static int oot_sword_drop_step(OotSwordDrop *d, int64_t now, int shuffled, int child, int busy, int owned) {
+    if (d->stage == 2) {   /* (the sword in the pouch: taken out, whatever else is true by now) */
+        if (child >= 0) d->was_child = child;
+        d->waited++;
+        d->quiet = busy ? 0 : d->quiet + 1;
+        if (d->quiet < OOT_DROP_TAKE_QUIET && d->waited < OOT_DROP_TAKE_MOST) return OOT_DROP_NOTHING;
+        d->stage = 3, d->quiet = 0, d->busy_seen = 0, d->until = now + OOT_DROP_WATCH_NS;
+        return OOT_DROP_TAKE;
+    }
+    if (child < 0) return OOT_DROP_NOTHING;
+    const int went = d->was_child == 1 && child == 0;   /* (a child at the last look, an adult now: a trip, whoever asked) */
+    d->was_child = child;
+    if (child) {
+        d->stage = 0;
+        return OOT_DROP_NOTHING;
+    }
+    if (went && shuffled) d->stage = 1, d->quiet = 0, d->until = now + OOT_DROP_WAIT_NS;
+    if (!d->stage) return OOT_DROP_NOTHING;
+    if (now > d->until) {
+        d->stage = 0;
+        return OOT_DROP_NOTHING;
+    }
+    if (busy) {
+        d->quiet = 0;
+        if (d->stage == 3) d->busy_seen = 1;
+        return OOT_DROP_NOTHING;
+    }
+    if (d->stage == 3 && !d->busy_seen) return OOT_DROP_NOTHING;
+    if (++d->quiet < OOT_DROP_QUIET) return OOT_DROP_NOTHING;
+    if (owned > 0) {   /* (he found it, or the story's drawing gave it: his own) */
+        d->stage = 0;
+        return OOT_DROP_NOTHING;
+    }
+    d->stage = 2, d->quiet = 0, d->waited = 0;
+    return OOT_DROP_PUT;
+}
+
+/* (bug 186) The counted item a bundle's name stands for, NULL when it is no bundle: the game takes none of a counted item
+   whose holder Link has not (oot_item_holder), and says nothing. Seen without a window, 2026-11-30: the pedestal's
+   Item_DekuStickBundle_Small with no stick bag, "pouch add Item_DekuStick x0" */
+static const char *oot_bundle_base(const char *item) {
+    static const char *const pairs[][2] = {
+        {"DekuStick", "Item_DekuStick"}, {"DekuNut", "Item_DekuNut"}, {"Bombchu", "Item_Bombchu"}, {"Bomb", "Item_Bomb"},
+        {"ArrowBundle", "Item_Arrow_Normal"}, {"Arrow_Normal", "Item_Arrow_Normal"}, {"Seed", "Item_DekuSeed"},
+    };
+    if (strstr(item, "Bag") || strstr(item, "Quiver")) return NULL;   /* (a holder itself) */
+    for (unsigned i = 0; i < sizeof pairs / sizeof pairs[0]; i++)
+        if (strstr(item, pairs[i][0])) return pairs[i][1];
+    return NULL;
+}
+/* (and whether Link can carry it: 1 unless it is a bundle and he has no holder of any size for it) */
+static int oot_carries(Ctx *c, const char *item) {
+    const char *base = oot_bundle_base(item), *holder = base ? oot_item_holder(base) : NULL;
+    if (!holder || strlen(holder) < 6) return 1;
+    static const char *const sizes[] = {"Small", "Medium", "Large"};
+    const size_t stem = strlen(holder) - 5;   /* (..._Small: the same name with _Medium and _Large) */
+    for (unsigned i = 0; i < 3; i++) {
+        char name[64];
+        snprintf(name, sizeof name, "%.*s%s", (int)stem, holder, sizes[i]);
+        if (oot_pouch_count(c, name) > 0) return 1;
+    }
+    return 0;
+}
 #define OOT_SWORD_X 137.6f
 #define OOT_SWORD_Z (-34.0f)
 #define OOT_SWORD_NEAR 1.8f
@@ -1643,23 +1736,32 @@ static void oot_time_door(Ctx *c, int64_t now, uint64_t actor) {
        screen has none (the owner's test, 2026-11-21: the slot was empty after the flow's fix, the hand was not). When
        the scene is over and Link, an adult, holds no Master Sword in the pouch, it is put in the pouch and taken out
        again: the pouch's removal of an item drops it from his hand, as a burnt Deku Shield's does. Each trip to an adult) */
-    static int drop_stage;
-    static int64_t drop_at;
-    if (drop_stage && now >= drop_at) {
-        int loading_now = 0, child_now = 1;
-        if (oot_event_playing(c) || (oot_gamedata_bool(c, 0xef2b60c2u, &loading_now) && loading_now) ||
-            !oot_gamedata_bool(c, 0xcea220d3u, &child_now) || child_now) {
-            drop_at = now + 500000000LL;   /* (the scene, the map's load, or not an adult yet: later) */
-            if (child_now && !oot_event_playing(c) && !loading_now && ++drop_stage > 40) drop_stage = 0;   /* (a child for 20 s: no trip after all) */
-        } else if (drop_stage < 100) {
-            if (oot_pouch_count(c, "Weapon_Sword_Master") > 0) drop_stage = 0;   /* (he found it: his own) */
-            else {
-                hos_log("rando: Shuffle the Master Sword: the scene's sword is put in the pouch (%d) to be taken out", oot_pouch_change(c, "Weapon_Sword_Master", 1));
-                drop_stage = 100, drop_at = now + 700000000LL;
-            }
-        } else {
+    /* (bug 185, a player's report on v0.1.10: an adult with the sword in hand all the same. The drop was armed only by
+       this function's own request for the trip, and looked once each half second: oot_sword_drop_step, above, follows
+       Link's age instead, whoever asked, and waits for quiet looks in a row. The Market: where Link was in the last ten
+       seconds, the map's name being none while one loads) */
+    static OotSwordDrop drop = {0, 0, -1, 0, 0, 0};
+    static int64_t look_at, market_at;
+    static int notice_quiet;
+    if (now >= look_at) {
+        look_at = now + OOT_DROP_LOOK_NS;
+        int loading_now = 0, child_now = -1;
+        if (!oot_gamedata_bool(c, 0xcea220d3u, &child_now)) child_now = -1;   /* Sequence_IsChildhood */
+        const int busy = oot_event_playing(c) || (oot_gamedata_bool(c, 0xef2b60c2u, &loading_now) && loading_now);   /* Sequence_IsLoadingBanc */
+        char map[80];
+        if (oot_gamedata_string(c, 0x1d6189dau, map, sizeof map) && !strncmp(map, "Market_", 7)) market_at = now;   /* Sequence_CurrentBanc */
+        const int shuffled = market_at && now - market_at < 10000000000LL && oot_pedestal_check(NULL, 0, NULL, NULL) == 1;
+        const int what = oot_sword_drop_step(&drop, now, shuffled, child_now, busy, oot_pouch_count(c, "Weapon_Sword_Master"));
+        if (what == OOT_DROP_PUT)
+            hos_log("rando: Shuffle the Master Sword: the scene's sword is put in the pouch (%d) to be taken out", oot_pouch_change(c, "Weapon_Sword_Master", 1));
+        else if (what == OOT_DROP_TAKE)
             hos_log("rando: Shuffle the Master Sword: the scene's sword is taken out of the pouch and Link's hand (%d)", oot_pouch_change(c, "Weapon_Sword_Master", -1));
-            drop_stage = 0;
+        /* (bug 186: what the pedestal gave, said on the screen once the way's scene is over: oot_pedestal_give) */
+        notice_quiet = oot_pedestal_notice && child_now == 0 && !busy ? notice_quiet + 1 : 0;
+        if (notice_quiet >= OOT_DROP_QUIET) {
+            void rx_option_set(int id, int value);
+            rx_option_set(OOT_PEDESTAL_GAVE, oot_pedestal_notice - 1);
+            oot_pedestal_notice = 0;
         }
     }
     const int a = hos_pad_a_held(), pressed = a && !held;
@@ -1684,7 +1786,7 @@ static void oot_time_door(Ctx *c, int64_t now, uint64_t actor) {
     const int shuffled = child ? oot_pedestal_give(c) : 0;   /* (Shuffle the Master Sword: the pedestal's own item) */
     if (child && shuffled == 0 && oot_pouch_count(c, "Weapon_Sword_Master") == 0)
         hos_log("rando: Open Door of Time: the Master Sword is given (event status %d)", oot_pouch_change(c, "Weapon_Sword_Master", 1));
-    if (child && shuffled == 1) drop_stage = 1, drop_at = now + 2000000000LL;   /* (the scene's sword dropped after it, bug 106) */
+    /* (the scene's sword is dropped after it, bug 106: the looks above see Link turn adult, bug 185) */
     hos_log("rando: Open Door of Time: %s asked for at the Master Sword (%s)", event, oot_event_request(c, actor, event) ? "sent" : "NOT SENT");
 }
 
@@ -3348,30 +3450,42 @@ static void oot_tracker_forget(void) {
    the seed's check in the Market at the sword's place. Its item is put in the pouch once, its key in the save marking it
    given (a gift's key: kept by the save, so another save of the seed has its own). 1: the seed has the check (given now
    or before), 0: it has none (the sword is not shuffled), -1: the checks are not read yet */
-static int oot_pedestal_give(Ctx *c) {
-    char item[64] = "";
-    uint64_t key = 0;
+static int oot_pedestal_check(char *item, size_t size, uint64_t *key, int *index) {   /* (the check itself: 1, 0 or -1 as below) */
     int found = 0;
     AcquireSRWLockExclusive(&oot_checks_lock);
     const int loaded = oot_check_count >= 0;
     for (int i = 0; i < oot_check_count && !found; i++) {
         const float dx = oot_checks[i].place[0] - OOT_SWORD_X, dz = oot_checks[i].place[2] - OOT_SWORD_Z;
         if (!strcmp(oot_checks[i].folder, "Market") && dx * dx + dz * dz < 1.0f && oot_checks[i].key && oot_checks[i].item[0]) {
-            found = 1, key = oot_checks[i].key;
-            snprintf(item, sizeof item, "%s", oot_checks[i].item);
+            found = 1;
+            if (key) *key = oot_checks[i].key;
+            if (index) *index = i;
+            if (item) snprintf(item, size, "%s", oot_checks[i].item);
         }
     }
     ReleaseSRWLockExclusive(&oot_checks_lock);
-    if (!found) return loaded ? 0 : -1;
+    return found ? 1 : loaded ? 0 : -1;
+}
+static int oot_pedestal_give(Ctx *c) {
+    char item[64] = "";
+    uint64_t key = 0;
+    int index = 0;
+    const int found = oot_pedestal_check(item, sizeof item, &key, &index);
+    if (found != 1) return found;
     int given = 0;
     if (!oot_gamedata_keyed_bool(c, key, &given)) {
         hos_log("rando: the Master Sword's pedestal: its key %016llx is not in the save's list: nothing given", (unsigned long long)key);
         return 1;
     }
     if (given) return 1;
+    /* (bug 186: the item goes in with no window of the game's, and a bundle with no bag for it adds nothing: the menu
+       says which on the screen once the way's scene is over, OOT_PEDESTAL_GAVE, sent by oot_time_door's looks) */
+    const int carried = oot_carries(c, item);
     const int status = oot_pouch_change(c, item, 1);
     const int marked = oot_gamedata_keyed_set_bool(c, key, 1);
-    hos_log("rando: the Master Sword's pedestal gives %s (event status %d)%s", item, status, marked ? "" : ", its key NOT SET");
+    hos_log("rando: the Master Sword's pedestal gives %s (event status %d)%s%s", item, status, marked ? "" : ", its key NOT SET",
+            carried ? "" : ": Link has nothing to carry it in, so nothing is added");
+    oot_pedestal_notice = 1 + (index | (carried ? 0 : OOT_PEDESTAL_EMPTY));
     return 1;
 }
 

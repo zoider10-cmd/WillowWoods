@@ -7682,7 +7682,17 @@ constexpr const char* kBossNames[] = {
 #undef OOT_BOSS_NAME
 };
 std::atomic<int> game_clock{-1};   // (the game side's time of day in seconds, OOT_CLOCK_ID: -1 no save loaded)
+/// (Shuffle the Master Sword, bug 186) what the Master Sword's pedestal gave (OOT_PEDESTAL_GAVE: the check's place in the
+/// seed's file, with OOT_PEDESTAL_EMPTY when nothing was carried; -1 nothing to say) and when the game side said so
+std::atomic<int> pedestal_gave{-1};
+std::atomic<int64_t> pedestal_gave_at{0};
+constexpr int64_t kPedestalShown = 9000000000;   // (how long the line shows, in ns)
 void menu_option_set(int id, int value) {
+    if (id == OOT_PEDESTAL_GAVE) {   // (the pedestal's item, said on the screen: draw_pedestal_notice)
+        pedestal_gave_at.store(prof_now(), std::memory_order_relaxed);
+        pedestal_gave.store(value, std::memory_order_release);
+        return;
+    }
     if (id >= OOT_HEALTH_AT && id < OOT_HEALTH_AT + OOT_HEALTH_SLOTS) {   // (the Health bars row: a slot's place, life and kind)
         health_at[id - OOT_HEALTH_AT].store(value, std::memory_order_relaxed);
         return;
@@ -9101,6 +9111,36 @@ void draw_clock(ui::Ctx& c) {
     c.d->AddText(c.f.strong, size, ImVec2(x, y), ui::rgba(255, 255, 255), text);
 }
 
+/// (Shuffle the Master Sword, bug 186: the owner, 2026-11-30, "I don't think it does") The Master Sword's pedestal puts its
+/// item straight in the pouch, with no window of the game's (every "You got" of the game needs the item's own actor in the
+/// world), so nothing said what it gave, or that it gave anything. The game side says which check it was once the way's
+/// scene is over (OOT_PEDESTAL_GAVE), and for kPedestalShown this line names its item in the middle of the screen, white
+/// with a dark outline as the clock's; a bundle Link has no bag for, of which the game adds nothing, is said so. Not while
+/// the menu is open. The words alone:
+std::string pedestal_notice_text(const std::string& item, bool empty) {
+    return empty ? "The Master Sword's pedestal held " + item + ", but Link has nothing to carry it in"
+                 : "The Master Sword's pedestal gave " + item;
+}
+bool pedestal_notice_shows() {
+    return pedestal_gave.load(std::memory_order_acquire) >= 0 &&
+           prof_now() - pedestal_gave_at.load(std::memory_order_relaxed) < kPedestalShown;
+}
+void draw_pedestal_notice(ui::Ctx& c) {
+    const int value = pedestal_gave.load(std::memory_order_acquire), i = value & (OOT_PEDESTAL_EMPTY - 1);
+    if (value < 0) return;
+    const bool known = i < tracker_check_count && tracker_checks[i].gives[0];
+    const std::string text = pedestal_notice_text(known ? tracker_item_name(tracker_checks[i].gives) : std::string("its item"),
+                                                  (value & OOT_PEDESTAL_EMPTY) != 0);
+    const float s = fps_scale(c), o = std::max(1.0f, s);
+    float size = 24 * s;
+    if (const float wide = ui::size_of(c.f.strong, size, text.c_str()).x; wide > c.w - 2 * c.safe) size *= (c.w - 2 * c.safe) / wide;
+    const float x = (c.w - ui::size_of(c.f.strong, size, text.c_str()).x) * 0.5f, y = c.h * 0.22f;
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (dx || dy) c.d->AddText(c.f.strong, size, ImVec2(x + dx * o, y + dy * o), ui::rgba(0, 0, 0, 230), text.c_str());
+    c.d->AddText(c.f.strong, size, ImVec2(x, y), ui::rgba(255, 255, 255), text.c_str());
+}
+
 /// (Willow Woods) The Damage numbers row: each hit of the last kDamageShown (damage_hit) as its number over the enemy it hit
 /// (damage_place: where the game's camera saw it, across the game's picture, kept in the middle of the window at the game's
 /// width over height when the window is wider or taller), rising and fading; a few quick hits on one place step aside so
@@ -9338,7 +9378,8 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h) {
     const bool health = health_shows() && !start && !open;   // (the Health bars row)
     const bool minimap = minimap_shows() && !start && !open;   // (the Minimap checks row)
     const bool slots = !start && !open && item_buttons_shows();   // (the Item buttons row's L and R)
-    if (!start && !fps && !open && !clock && !damage && !health && !minimap && !slots) {   // (nothing shows: no ImGui frame, no render pass)
+    const bool pedestal = !start && !open && pedestal_notice_shows();   // (what the Master Sword's pedestal gave: bug 186)
+    if (!start && !fps && !open && !clock && !damage && !health && !minimap && !slots && !pedestal) {   // (nothing shows: no ImGui frame, no render pass)
         // (but a new window size or Menu size since the last bake: one frame with nothing drawn that bakes the menu's glyphs
         // and measures its page for the new size, so the next open has no hitch whatever was resized while nothing showed)
         if (prebake_needed(w, h) && ui::begin(w, h)) {
@@ -9369,6 +9410,7 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h) {
     if (slots) draw_item_buttons(c);
     if (health) draw_health(c);   // (under the numbers)
     if (damage) draw_damage(c);
+    if (pedestal) draw_pedestal_notice(c);
     ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (Dear ImGui records into cmd directly, its backend through its own pointers: what this thread recorded through vk_work.h reaches cmd first)
     ui::record(cmd, index, w, h);
 }
@@ -9381,7 +9423,8 @@ void menu_record_image(VkCommandBuffer cmd, VkImage image, VkImageView view, uin
     const bool health = health_shows() && !open && !startup_on.load(std::memory_order_acquire);   // (the Health bars row)
     const bool minimap = minimap_shows() && !open && !startup_on.load(std::memory_order_acquire);   // (the Minimap checks row)
     const bool slots = !open && !startup_on.load(std::memory_order_acquire) && item_buttons_shows();   // (the Item buttons row's L and R)
-    if (!open && !fps && !clock && !damage && !health && !minimap && !slots) return;
+    const bool pedestal = !open && !startup_on.load(std::memory_order_acquire) && pedestal_notice_shows();   // (bug 186)
+    if (!open && !fps && !clock && !damage && !health && !minimap && !slots && !pedestal) return;
     if (!ui::begin(w, h)) return;
     ui::Ctx c = ui_ctx(w, h);
     if (open) draw_menu(c);
@@ -9391,6 +9434,7 @@ void menu_record_image(VkCommandBuffer cmd, VkImage image, VkImageView view, uin
     if (slots) draw_item_buttons(c);
     if (health) draw_health(c);   // (under the numbers)
     if (damage) draw_damage(c);
+    if (pedestal) draw_pedestal_notice(c);
     ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (Dear ImGui records into cmd directly, its backend through its own pointers: what this thread recorded through vk_work.h reaches cmd first)
     ui::record_to(cmd, image, view, w, h);
 }

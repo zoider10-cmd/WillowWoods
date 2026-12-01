@@ -61,12 +61,14 @@ bool damage_shows() { return false; }
 bool health_shows() { return false; }
 bool minimap_shows() { return false; }
 bool item_buttons_shows() { return false; }   // (the Item buttons' L and R)
+bool pedestal_notice_shows() { return false; }   // (what the Master Sword's pedestal gave: bug 186)
 void draw_perf(ui::Ctx&) { calls += "P"; }
 void draw_clock(ui::Ctx&) { calls += "C"; }
 void draw_minimap_checks(ui::Ctx&) { calls += "M"; }
 void draw_item_buttons(ui::Ctx&) { calls += "I"; }
 void draw_health(ui::Ctx&) { calls += "H"; }
 void draw_damage(ui::Ctx&) { calls += "D"; }
+void draw_pedestal_notice(ui::Ctx&) {}
 ''' + fn + r'''
 int main() {
     for (bool startup : {false, true}) for (bool fps : {false, true}) for (bool menu : {false, true}) for (bool can : {true, false}) {
