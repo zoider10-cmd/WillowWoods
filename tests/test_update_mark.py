@@ -227,12 +227,17 @@ class UpdateMark(unittest.TestCase):
 
     def test_something_else_in_the_marks_place_stops_before_any_swap(self):
         (self.root / "elsewhere").write_bytes(b"the player's")
-        self.mark.symlink_to(self.root / "elsewhere")
+        try:
+            self.mark.symlink_to(self.root / "elsewhere")
+            still = self.mark.is_symlink
+        except OSError:   # (Windows makes a link only for an administrator or in Developer Mode: a folder there instead)
+            self.mark.mkdir()
+            still = self.mark.is_dir
         with self.assertRaises(SystemExit):
             self.update()
         self.assertEqual(self.contents(), [b"old"] * 3)
         self.assertEqual((self.root / "elsewhere").read_bytes(), b"the player's")
-        self.assertTrue(self.mark.is_symlink())
+        self.assertTrue(still())
 
     def test_a_rebuild_over_a_game_makes_one_and_a_first_build_does_not(self):
         for there in (True, False):
@@ -260,7 +265,7 @@ class UpdateMark(unittest.TestCase):
                 real = make_game.mark_update
 
                 def lose(out, staged, gone=gone):
-                    next(Path(dst + ".new") for _, dst in staged if dst.endswith("/" + gone)).unlink()
+                    next(Path(dst + ".new") for _, dst in staged if os.path.basename(dst) == gone).unlink()   # (Windows joins with its own separator)
                     return real(out, staged)
                 with self.assertRaises(SystemExit):
                     self.update(mark_update=lose)
