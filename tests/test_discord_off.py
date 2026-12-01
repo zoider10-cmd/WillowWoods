@@ -59,7 +59,7 @@ typedef int Ipc;
 #define ANSWER_CAP 64
 #define HOS_OPT_DISCORD 7
 typedef struct DiscordSettings { char app_id[8]; } DiscordSettings;
-static int on = 1, off_at, opened, sent, activities, turns;
+static int on = 1, off_at, opened, activities, turns;
 static uint64_t clock_ms;
 static int rx_option(int id, int otherwise) { (void)otherwise; return id == HOS_OPT_DISCORD && on; }
 static void hos_log(const char *f, ...) { (void)f; }
@@ -73,7 +73,7 @@ static void sleep_ms(unsigned ms) {
 }
 static Ipc ipc_connect(int i) { did("a pipe was opened"); opened++; at(1); return i; }
 static void ipc_close(Ipc p) { (void)p; opened--; }
-static int write_frame(Ipc p, uint32_t op, const char *json) { (void)p, (void)json; did(op == OP_PONG ? "a pong was sent" : "a handshake was sent"); sent++; at(2); at(6); return off_at != 6; }
+static int write_frame(Ipc p, uint32_t op, const char *json) { (void)p, (void)json; did(op == OP_PONG ? "a pong was sent" : "a handshake was sent"); at(2); at(6); return off_at != 6; }
 static int pings;
 static int read_one_frame(Ipc p, uint32_t *op, char *buf, size_t cap, uint64_t deadline) {
     (void)p, (void)buf, (void)cap, (void)deadline; at(3); *op = pings++ % 2 ? OP_FRAME : OP_PING; return 1;
