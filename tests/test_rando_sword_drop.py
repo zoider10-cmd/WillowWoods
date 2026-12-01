@@ -19,7 +19,7 @@ An independent check of that fix (2026-12-01) walked the same state and found: t
 talk for as long as one came within a minute (73 times in an hour, the sword in the pouch 1 to 3 s each time, an
 autosave's chance); a pouch that could not be counted taken for one without the sword; another save's own sword taken
 out when it was loaded between the put and the take; an adult's save loaded after a child's taken for a trip; and a trip
-whose first adult look fell in a long load never followed. Cases 9 to 15. busy: 0 quiet, 1 a map loads, 2 a scene plays.
+whose first adult look fell in a long load never followed. Cases 9 to 17. busy: 0 quiet, 1 a map loads, 2 a scene plays.
 
 Bug 186 (the owner, 2026-11-30): the pedestal's item is put in the pouch with no word on the screen, and a bundle (the
 owner's seed: Item_DekuStickBundle_Small) adds nothing when Link has no bag for it (seen without a window: "pouch add
@@ -52,15 +52,17 @@ static OotSwordDrop d;
 static int64_t now;
 static int puts_, takes;
 /* looks: that many looks a quarter second apart, each with this state; the puts and takes counted */
+static int near_ = 1;   /* (Link stands by the pedestal: all cases but those that say otherwise) */
 static void looks(int n, int shuffled, int child, int busy, int owned) {
     for (int i = 0; i < n; i++) {
         now += OOT_DROP_LOOK_NS;
+        d.beside = near_;
         const int what = oot_sword_drop_step(&d, now, shuffled, child, busy, owned);
         if (what == OOT_DROP_PUT) puts_++;
         if (what == OOT_DROP_TAKE) takes++;
     }
 }
-static void fresh(void) { memset(&d, 0, sizeof d); d.was_child = -1; puts_ = takes = 0; }
+static void fresh(void) { memset(&d, 0, sizeof d); d.was_child = -1; puts_ = takes = 0; near_ = 1; }
 #define NEED(ok, what) do { if (!(ok)) { printf("FAIL: %s (puts %d, takes %d, stage %d)\n", what, puts_, takes, d.stage); return 1; } } while (0)
 static const char *base(const char *item) { const char *b = oot_bundle_base(item); return b ? b : "-"; }
 int main(void) {
@@ -182,24 +184,24 @@ int main(void) {
     looks(8, 1, 0, 0, 0);
     NEED(puts_ == 1, "and the drop is made once it can be counted");
 
-    /* 12. the sword put in, and the save gone before it is taken out (the title: the age not known for seconds); the
-       save loaded then owns a Master Sword: it keeps it */
+    /* 12. a child again while the sword is in the pouch (the pedestal at once, or the Debug tab): it is not left with him */
     fresh();
     looks(8, 1, 1, 0, 0);
     looks(40, 1, 0, 2, 0);
     looks(4, 1, 0, 0, 0);
     NEED(puts_ == 1, "the sword is put in");
-    looks(1, 1, 0, 0, 1);
-    looks(40, 1, -1, 0, -1);  /* (the title) */
-    looks(80, 1, 0, 0, 1);    /* (another save: an adult with his own sword) */
-    NEED(takes == 0 && puts_ == 1, "another save's own Master Sword is not taken out for the one put in before it was loaded");
+    looks(4, 1, 1, 2, 1);
+    NEED(takes == 1, "a child again before the sword was taken out: it is taken out of his pouch");
+    looks(80, 1, 1, 0, 0);
+    NEED(puts_ == 1 && takes == 1, "and nothing more");
 
-    /* 13. a child's save, then (by the title) an adult's save in the Market: no trip through time */
+    /* 13. a child's save somewhere, then (by the title, where nothing looks) an adult's save in the Market: no trip */
     fresh();
-    looks(8, 1, 1, 0, 0);
-    looks(40, 1, -1, 0, -1);
+    near_ = 0;
+    looks(8, 0, 1, 0, 0);
+    near_ = 1;
     looks(80, 1, 0, 0, 0);
-    NEED(puts_ == 0 && takes == 0, "an adult's save loaded after a child's is not a trip through time");
+    NEED(puts_ == 0 && takes == 0, "an adult's save loaded after a child's that was not at the pedestal is not a trip through time");
 
     /* 14. the first look that sees the adult falls in a long load (no map's name, so no Market): the trip is still followed */
     fresh();
@@ -210,6 +212,7 @@ int main(void) {
     NEED(puts_ == 1, "a trip whose first adult look had no map's name is followed once the Market is seen");
     /* (and an adult made away from the Market, by the Debug tab, is left alone) */
     fresh();
+    near_ = 0;
     looks(8, 0, 1, 0, 0);
     looks(400, 0, 0, 0, 0);
     NEED(puts_ == 0, "an adult made away from the Market gets no sword put in");
@@ -231,6 +234,16 @@ int main(void) {
     NEED(takes == 0, "nothing is taken out while the age is not known");
     looks(8, 1, 0, 0, 1);
     NEED(puts_ == 1 && takes == 1, "and the sword put in is taken out once the age is known again");
+
+    /* 17. the pouch can't be counted when the sword is to be taken out: waited for, then taken out */
+    fresh();
+    looks(8, 1, 1, 0, 0);
+    looks(40, 1, 0, 2, 0);
+    looks(4, 1, 0, 0, 0);
+    looks(14, 1, 0, 0, -1);
+    NEED(puts_ == 1 && takes == 0, "nothing is taken out of a pouch that can't be counted");
+    looks(4, 1, 0, 0, 1);
+    NEED(takes == 1, "and the sword put in is taken out once it can");
 
     /* the bundles' counted items */
     NEED(!strcmp(base("Item_DekuStickBundle_Small"), "Item_DekuStick"), "a bundle of sticks is Deku Sticks");
@@ -305,7 +318,8 @@ def main():
     # (the pouch not ready: nothing was given, so the check stays to be given and nothing is said)
     need("if (status < 0)" in give and give.index("if (status < 0)") < give.index("oot_gamedata_keyed_set_bool(") and give.index("if (status < 0)") < give.index("oot_pedestal_notice ="),
          "a pouch that refused the pedestal's item is still marked given, or said to have got it")
-    need("OOT_DROP_SAVE_GONE" in door and "oot_pedestal_notice = 0" in door[door.index("OOT_DROP_SAVE_GONE"):door.index("notice_quiet =")], "a notice that waits is kept for the next save loaded")
+    need("now - notice_since > OOT_NOTICE_KEPT_NS) oot_pedestal_notice = 0" in door, "a notice that waits is kept for the next save loaded")
+    need("\n        drop.beside = market_at == now && hypotf(" in door and door.index("drop.beside =") < door.index("oot_sword_drop_step(&drop"), "the looks are not told whether Link stands by the pedestal")
     need("#define OOT_PEDESTAL_GAVE" in items and "#define OOT_PEDESTAL_EMPTY 0x10000" in items, "the notice has no id")
     need("id == OOT_PEDESTAL_GAVE" in block(menu, "void menu_option_set("), "the menu does not take the pedestal's notice")
     for record in ("void menu_record(", "void menu_record_image("):
