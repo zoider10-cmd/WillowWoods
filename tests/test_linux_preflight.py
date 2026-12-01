@@ -100,7 +100,9 @@ class LinuxPreflightTests(unittest.TestCase):
             return isfile(path)
 
         self.stack.enter_context(mock.patch.object(os.path, "isfile", side_effect=file_exists))
-        for name in ("no_throttle", "warn_slow_disk", "stop_stray_compilers", "drop_stale_objects"):
+        # (close_to_games, a build's look for an open game since ad650b0c: not what is checked here, and in Windows its walk
+        # over the PC's processes never ends with WinDLL a stand-in (below), and a pretended Linux build reads /proc)
+        for name in ("no_throttle", "warn_slow_disk", "stop_stray_compilers", "drop_stale_objects", "close_to_games"):
             self.stack.enter_context(mock.patch.object(self.make, name))
         self.stack.enter_context(mock.patch("ctypes.WinDLL", create=True))
         self.stack.enter_context(mock.patch.object(os, "system", side_effect=AssertionError("shell command")))
