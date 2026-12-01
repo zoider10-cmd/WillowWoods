@@ -124,6 +124,12 @@ static int pads_start(void) {
        Controller's A, on the right, at the bottom button's place: A acted as B and X as Y: SkyboundTotk issue 12. SDL3's
        are by position always) */
     hos_sdl_hint("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "0");
+    /* (Willow Woods, bug 188: a player's Steam Controller did nothing) SDL's own driver for the first (2015) Steam
+       Controller, which SDL leaves off unless asked: without Steam's stand-in pad that controller is only a mouse and a
+       keyboard, and the game saw no pad. Under Steam the real pad then opens beside its stand-in and gives its motion
+       only (host/steam_pads.h), as before. A plain hint: SDL_JOYSTICK_HIDAPI_STEAM=0 in the environment turns it off.
+       (The 2026 Steam Controller needs no hint, but an SDL 3 that knows it: third_party/sdl2's SDL3.dll) */
+    hos_sdl_hint("SDL_JOYSTICK_HIDAPI_STEAM", "1");
     /* (with no window nothing reads SDL's quit event: SDL's own SIGINT/SIGTERM handlers turned a timeout's or a service
        manager's SIGTERM into that event, and the run went on until SIGKILL. Without them the signals end it as usual) */
     if (env_on("HOS_HEADLESS")) hos_sdl_hint("SDL_NO_SIGNAL_HANDLERS", "1");
