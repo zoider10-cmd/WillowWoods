@@ -377,7 +377,7 @@ volatile uint64_t hos_step_probe = 0;   /* (f_80706be0's object, set by the lift
 volatile uint32_t hos_frame_seconds_bits = 0;   /* (the frame's seconds as a float's bits for that hook, 0: the game's own step) */
 /* A movie's frame count while the frames' time is given (a Frame rate cap above 60): how many 60ths of a second this update of
    that movie player is worth, the rest carried to its next one, so the count the cutscene's cues are placed by keeps the clock
-   as the movie's picture does (issue 1742: the narration ran ahead above 60 fps). 1, the game's own step, otherwise, and with
+   as the movie's picture does (issue 1742: the narration ran ahead above 60 fps). 1, the game's own step, at 60 fps, and with
    HOS_FPS_MOVIE=0 (for comparisons). Called by the lifted f_83b7c710 (nx2/oot_patches.py).
    The step is more than 1 when a frame takes longer than a 60th (up to 4, realtime_step's longest), and the count then passes
    values over. The timeline does not need each one: it fires the events whose time lies between its last frame and the new one,
@@ -391,7 +391,19 @@ uint32_t hos_movie_frames(uint64_t player) {
        normal path - it still needs the pacing) */
     __atomic_store_n(&movie_seen_at, (uint64_t)hos_now_ns(), __ATOMIC_RELAXED);
     const uint32_t bits = __atomic_load_n(&hos_frame_seconds_bits, __ATOMIC_RELAXED);   /* (realtime_step writes it at each present) */
-    if (!bits) return 1;
+    /* (Triforce v0.9.0, 822ee91) Below 60 fps, with no frame time given: the game's own step, 60 / <the rate it steps by now,
+       the graphics module's +0x2c8, realtime_step's>. The count grew by 1 a frame, half the movie's 60ths at 30 fps, while the
+       picture keeps the clock (nn_video.c skips the pictures behind it). The ending's second staff roll places its UI by that
+       count and opens its end screen late in it: at 30 fps the movie ended with the count half way, the end screen was never
+       opened, and the event that waits for input on it waited for good: "The End" never came (their players under 60 fps, and
+       their lab at 30). Not while the fast forward holds the rate at 15: the movie is not four times as fast then. The
+       Game speed row's Per frame at a cap of 60 keeps the rate at 60, so the count is 1 there as before. */
+    int rate = 0;
+    if (!bits) {
+        const uint64_t mod = hos_gfx_module;
+        if (mod && !fast_forward_was) rate = __atomic_load_n((const int *)GP(mod + 0x2c8), __ATOMIC_RELAXED);
+        if (rate < 15 || rate >= 60) return 1;
+    }
     static SRWLOCK lock = SRWLOCK_INIT;
     static int timed = -1;   /* (these four under the lock) */
     static struct { uint64_t player, used; double part; } carry[PLACES];
@@ -419,7 +431,13 @@ uint32_t hos_movie_frames(uint64_t player) {
             carry[i].player = player, carry[i].part = x / 4294967296.0;
         }
         carry[i].used = ++calls;
-        carry[i].part += (double)secs * 60.0;
+        if (!bits) {
+            static int said;
+            if (!said++)
+                hos_log("video: a movie's count of 60ths below 60 fps: %.3f an update at the game's rate %d (HOS_FPS_MOVIE=0: 1, as shipped)",
+                        60.0 / rate, rate);
+        }
+        carry[i].part += bits ? (double)secs * 60.0 : 60.0 / rate;
         n = (uint32_t)carry[i].part;
         carry[i].part -= n;
     }
