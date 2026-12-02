@@ -50,6 +50,9 @@ COLOUR_ROWS = (
      "The colour of the Master Sword's purple hilt, in Link's hand and in its pedestal. Its blade and gold keep their own."),
     ("cosmetic_colour_sword_biggoron", "Biggoron's Sword grip", _all(COLOURS),
      "The colour of the blue grip of Biggoron's Sword. Its gold and its blade keep their own."),
+    ("cosmetic_navi", "Navi", _all(COLOURS),
+     "The colour of Navi's glow and trail. Her middle and wings stay white, and she still turns yellow or green on a "
+     "target."),
 )
 SHIELD_ROWS = (
     ("cosmetic_shield_deku", "Deku Shield looks like", _all(SHIELD_LOOKS),

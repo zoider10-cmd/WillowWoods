@@ -5412,6 +5412,8 @@ class LauncherForm : Form {
             "The colour of the Master Sword's purple hilt, in Link's hand and in its pedestal. Its blade and gold keep their own." },
         new object[] { "cosmetic_colour_sword_biggoron", "Biggoron's Sword grip", TunicColours, TunicValues,
             "The colour of the blue grip of Biggoron's Sword. Its gold and its blade keep their own." },
+        new object[] { "cosmetic_navi", "Navi", TunicColours, TunicValues,
+            "The colour of Navi's glow and trail. Her middle and wings stay white, and she still turns yellow or green on a target." },
     };
     // (the shields' looks: a shield Link carries shown as another's model, and nothing else of it changed. The same
     // looks in the same order as tools/rando/rando_cosmetics.py SHIELD_MODELS; the lines are in hookshot_cosmetics.ini too)

@@ -1,4 +1,4 @@
-"""Cosmetics: the colours of Link's three tunics, the hearts, the magic meter, his shields and swords, and the look of his shields, as a mod.
+"""Cosmetics: the colours of Link's three tunics, the hearts, the magic meter, his shields and swords and Navi, and the look of his shields, as a mod.
 
 Reads the launcher's Cosmetics page (<game folder>\\hookshot_cosmetics.ini: cosmetic_tunic_kokiri, cosmetic_tunic_goron,
 cosmetic_tunic_zora, cosmetic_hearts, cosmetic_magic, each a colour of COLOURS below, 0 the game's own) and writes
@@ -56,8 +56,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rando_seed as seed   # (the game's zstd dictionaries)
 
 MOD = "cosmetics"
-VERSION = 8   # (raised when the same settings would write other textures: the launcher's run at Play then writes them again.
-# 2: the Kokiri Tunic's cloth, and a pinker Pink; 3: its stitching and fringe; 4: the hearts and the magic meter; 5: young Link's vest and stitching; 6: the shields' looks; 7: the shields' and the swords' colours; 8: a shield's look in every pack that has its model's file)
+VERSION = 9   # (raised when the same settings would write other textures: the launcher's run at Play then writes them again.
+# 2: the Kokiri Tunic's cloth, and a pinker Pink; 3: its stitching and fringe; 4: the hearts and the magic meter; 5: young Link's vest and stitching; 6: the shields' looks; 7: the shields' and the swords' colours; 8: a shield's look in every pack that has its model's file; 9: Navi's colour)
 TRIT_AT, TRIT_N = (0, 2, 4, 5, 7), (2, 2, 1, 2, 1)   # (where a trit block's T bits lie between its values' bits)
 QUINT_AT, QUINT_N = (0, 3, 5), (3, 2, 2)
 
@@ -500,6 +500,16 @@ COSMETICS = (
      ("Mt_Weapon_Sword_Master_Alb",)),
     ("biggoron_grip", "cosmetic_colour_sword_biggoron", "Biggoron's Sword grip", (195.0, 255.0), 222.0,
      ("Mt_Weapon_Sword_Biggoron_Alb.00",)),
+    # (Navi's colour is not in her model, whose pictures are grey, nor in an effect of her own: her glow (Npc_Navi_Wait_00
+    # and the like, in Effect/static) reads its colour from a row of a picture every fairy's glow shares, the colour ramp
+    # Gradation_Ramp_Color_01_Fc (2 x 256, BC1: turquoise, blue, violet, pink, peach from the top). Hers are the blue rows:
+    # found in play 2026-12-02 by painting slices of the ramp (hues 195 to 225 and 225 to 262 changed her rim, the rest
+    # did not). A Kokiri's "Blue" fairy is the turquoise above them and keeps its colour (seen); the pink of the bottle
+    # fairies is far from them. Her middle and her wings are white: the colour is her rim, her halo and her trail. The
+    # yellow and green she turns on a target are other effects, left. Any other fairy effect that reads the blue rows
+    # would change with her: none was seen.)
+    ("navi", "cosmetic_navi", "Navi", (195.0, 262.0), 222.0,
+     ("Gradation_Ramp_Color_01_Fc",)),
 )
 # The shields Link carries: its name here, its line in hookshot_cosmetics.ini, its label, its actor (whose pack is
 # changed). And the looks one can be given: a label and the model's name (its project and its model are named alike:
@@ -789,6 +799,26 @@ def recolour(colour, hues, centre, soft=SOFT):
         new = colorsys.hsv_to_rgb(new_h, min(1.0, s * sat), min(1.0, (v + (1.0 - v) * lift) * dim))
         return tuple(c + (n * 255.0 - c) * amount for c, n in zip(rgb, new))
     return change
+
+
+# What is made stronger when it is changed: its name in COSMETICS and the least saturation its changed colours are given.
+# Navi's rows of the ramp are pastel (a third saturated) around a white middle: turned as they are, red was a faint pink
+# rim and green and yellow all but white (seen in play 2026-12-02); at 0.75 her colour shows.
+STRONGER = {"navi": 0.75}
+
+
+def stronger(change, least):
+    """change, with the colours it changes given a saturation of at least `least` (the ones it leaves, and a change to
+    grey, stay as they are)"""
+    def strong(rgb):
+        new = change(rgb)
+        if all(abs(a - b) < 0.5 for a, b in zip(new, rgb)):
+            return new
+        h, s, v = colorsys.rgb_to_hsv(*(min(255.0, max(0.0, c)) / 255.0 for c in new))
+        if s >= least:
+            return new
+        return tuple(c * 255.0 for c in colorsys.hsv_to_rgb(h, least, v))
+    return strong
 
 
 def colour_of(text):
@@ -1082,6 +1112,8 @@ def main():
             elif not isinstance(texture, str):
                 texture, its_hues, its_centre = texture
             change = recolour(COLOURS[chosen[name]], its_hues, its_centre)
+            if name in STRONGER and COLOURS[chosen[name]][1] is not None:   # (not for White and Black: they are greys)
+                change = stronger(change, STRONGER[name])
             rel = texture if "/" in texture else "Tex/%s.bntx.zs" % texture
             if rel in made:   # (a file two settings change: the hearts and the magic meter)
                 data = made[rel]
