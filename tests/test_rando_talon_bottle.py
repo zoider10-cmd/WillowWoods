@@ -12,7 +12,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "rando"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rando_seed as S  # noqa: E402
-from test_rando_scrubs import flow, given  # noqa: E402
+from test_rando_scrubs import flow, given, text_file  # noqa: E402
 
 failed = []
 HAND_OVER = "NpcCommon_HandOver_NpcToPlayer_NoDisplay"
@@ -83,7 +83,38 @@ def main():
               "reach does not count the milk bottle as a bottle")
     finally:
         S.PROGRESSION = was
+    # (his words when he gives another item: "One bottle of Lon Lon milk!" and "After ya finish your milk..." would name
+    #  what he did not give. Plain words in their place, the line's first tags kept, the file never longer)
+    tag = b"\x0e" + struct.pack("<HHH", 0, 3, 2) + b"\x05\x00"
+    milk = tag + b"One bottle of " + tag + b"Lon " + tag + b"Lon milk!" + tag + b" Cheers!"
+    after = tag + b"After ya finish your milk, bring your bottle back,\nand I'll give ya a refill for just 30 rupees."
+    other = tag + b"You're welcome back anytime."
+    text = text_file([("Talk_09_2", milk), ("Talk_28", after), ("Talk_16", other)])
+
+    def line_of(file, label):
+        a, b = S.msbt_text(file, label)
+        return file[a:b].rstrip(b"\0\xab")
+    try:
+        check(set(S.TALON_LINES) == {"Talk_09_2", "Talk_28"} and S.TALON_TEXT == "EventFlowMsg/Npc_Hylia_Talon_Child.msbt",
+              "Talon's lines that name the milk are not the two of his first win")
+        new = text
+        for label, words in S.TALON_LINES.items():
+            new = S.plain_line(new, label, words) or new
+        check(line_of(new, "Talk_09_2") == tag + S.TALON_LINES["Talk_09_2"].encode() and b"milk" not in line_of(new, "Talk_09_2"),
+              "his hand-over line still names the milk: %r" % line_of(new, "Talk_09_2"))
+        check(line_of(new, "Talk_28") == tag + S.TALON_LINES["Talk_28"].encode() and b"finish your milk" not in line_of(new, "Talk_28"),
+              "his line after still says Link got milk: %r" % line_of(new, "Talk_28"))
+        check(line_of(new, "Talk_16") == other and len(new) <= len(text), "another line changed, or the file grew")
+        check(S.plain_line(new, "Talk_09_2", S.TALON_LINES["Talk_09_2"]) is None, "done again, the line changes")
+        try:
+            S.plain_line(text, "Talk_16", "x" * 200)
+            check(False, "a line may grow")
+        except ValueError:
+            pass
+    except (AttributeError, ValueError, struct.error) as e:
+        check(False, "Talon's words are not changed: %s" % e)
     seed = open(os.path.join(ROOT, "tools", "rando", "rando_seed.py"), encoding="utf-8").read()
+    check('if g.key == "talon_bottle" and gives[h] != g.item' in seed, "the seed does not change Talon's words when he gives another item")
     check("any(g.item in (BOTTLE, MILK) for g in gifts.values())" in seed, "a shuffled milk bottle does not make the bottles gating items")
     print("FAIL" if failed else "PASS: Talon's bottle of milk is a check")
     return 1 if failed else 0
