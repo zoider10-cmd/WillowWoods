@@ -8,6 +8,15 @@
    "sure": true,
    "why": "owner 2026-11-23 (tree on the way to the corral) + Atlas"
   },
+  "09ecb6a0150fee97": {
+   "area": "Death Mountain Trail",
+   "from": 54,
+   "name": "Piece of Heart, by the Dodongo's Cavern exit",
+   "region": "Death Mountain",
+   "rule": "is_adult and here(can_plant_bean and (plant_beans or has_explosives or Progressive_Strength_Upgrade))",
+   "sure": false,
+   "why": "bug 178 (the owner 2026-11-30: 'it requires adult i believe') + the other randomizer's be315b8 (the remake removed the child's jump down and the Hover Boots way: an adult with a planted bean alone); not tried in the game here"
+  },
   "0a564328faf93c71": {
    "area": "Death Mountain Crater",
    "name": "Piece of Heart #1",
