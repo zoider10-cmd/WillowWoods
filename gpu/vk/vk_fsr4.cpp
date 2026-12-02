@@ -916,6 +916,12 @@ bool load() {
     std::lock_guard lk(l.mu);
     if (l.tried) return l.ok;
     l.tried = true;
+#ifdef _WIN32
+    // (Triforce v0.8.5, a player's RX 7800 XT: "AMD_FIDELITYFX_FRAMEGENERATION_VK.DLL is not made to run on Windows or has
+    // an error" in a box at every start) a damaged DLL the loader opens, now or at a later query, fails quietly on this
+    // thread instead of in Windows' blocking box: it is refused either way and the game goes on without it, as it did
+    SetThreadErrorMode(GetThreadErrorMode() | SEM_FAILCRITICALERRORS, nullptr);
+#endif
     const auto no = [](FsrWhy why) {
         g_why = why;
         return false;
@@ -1006,6 +1012,9 @@ bool load() {
 /// A context for outputs of w x h, any render size up to that (the game's dynamic resolution and the Render resolution row
 /// change it every so often: one context takes them all)
 std::shared_ptr<Context> make_context(uint32_t w, uint32_t h, bool hdr) {
+#ifdef _WIN32
+    SetThreadErrorMode(GetThreadErrorMode() | SEM_FAILCRITICALERRORS, nullptr);   // (Triforce v0.8.5) as load()'s: no error box
+#endif
     Library& l = lib();
     auto c = std::make_shared<Context>();
     c->backend.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK;
@@ -1291,6 +1300,9 @@ bool rs_start() {
     Redstone& r = rs();
     if (r.tried) return r.ok;
     r.tried = true;
+#ifdef _WIN32
+    SetThreadErrorMode(GetThreadErrorMode() | SEM_FAILCRITICALERRORS, nullptr);   // (Triforce v0.8.5) as load()'s: no error box
+#endif
     if (!load()) {
         logf("vk: Redstone: AMD's FSR library is not there (the launcher's FSR tab): the renderer's own frame generation");
         return false;
@@ -1349,6 +1361,9 @@ bool rs_context(uint32_t w, uint32_t h, float far_z) {
     Redstone& r = rs();
     if (r.context && r.w == w && r.h == h) return true;
     rs_drop_context();
+#ifdef _WIN32
+    SetThreadErrorMode(GetThreadErrorMode() | SEM_FAILCRITICALERRORS, nullptr);   // (Triforce v0.8.5) as load()'s: no error box
+#endif
     Library& l = lib();
     ffxCreateBackendVKDesc backend{};
     backend.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK;
