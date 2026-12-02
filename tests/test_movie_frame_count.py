@@ -7,6 +7,12 @@ answers 1 while the host gives no frame time (a cap of 60: as shipped) and the f
 player's next update, while it does (HOS_FPS_MOVIE=0: 1 then too, for comparisons). A game version whose code differs keeps
 its own code and the build goes on with a warning.
 
+Below 60 fps the same count ran behind the movie (one an update, half the movie's 60ths at 30 fps, while the picture keeps
+the clock): the ending's staff roll places its end screen by that count, the movie ended before the count got there, and the
+game waited for good on a screen that never opened (Triforce v0.9.0). With no frame time given the count's step is the
+game's own step, 60 / <the rate the game steps by, the graphics module's +0x2c8>: 2 an update at 30. Not while the fast
+forward holds that rate at 15, and 1 where the rate is 60 or not known.
+
 python -I -B tests/test_movie_frame_count.py [--cc gcc]
 """
 import argparse
@@ -62,6 +68,14 @@ volatile uint32_t hos_frame_seconds_bits;
 static volatile uint64_t movie_seen_at;   /* (the host's: the extracted code reads and writes it) */
 static int64_t clock_ns = 1000000000LL;
 static int64_t hos_now_ns(void) { return clock_ns; }
+/* (below 60 fps: the graphics module, its rate at +0x2c8, and the fast forward's mark) */
+#define MODULE 0x9000000ull
+static int module_words[0x400];
+#define GP(a) ((void *)((char *)module_words + ((a) - MODULE)))
+volatile uint64_t hos_gfx_module;
+static int fast_forward_was __attribute__((unused));
+__attribute__((unused)) static void hos_log(const char *f, ...) { (void)f; }
+static void game_rate(int fps) { module_words[0x2c8 / 4] = fps; }
 @HOST@
 /* (the lifted update with the patch, on a small guest: the count at +760 of the player) */
 typedef struct { uint64_t x[31]; } Ctx;
@@ -88,6 +102,9 @@ int main(int argc, char **argv) {
         seconds(1.0 / 120);
         for (int i = 0; i < 600; i++) n = update(0);
         CHECK(n == 600);
+        seconds(0), hos_gfx_module = MODULE, game_rate(30);   /* (and below 60) */
+        for (int i = 0; i < 600; i++) n = update(0);
+        CHECK(n == 1200);
         printf("PASS: off\n");
         return 0;
     }
@@ -99,6 +116,41 @@ int main(int argc, char **argv) {
     /* (issue #73: the stamp happens before the frame time is read, so a movie player updating at the console's cap is
        seen by the pacing even though the count keeps the game's own step) */
     CHECK(movie_seen_at == (uint64_t)clock_ns);
+    /* below 60 fps with no frame time given: the game's own step. 30: two 60ths an update, so the count keeps up with the movie */
+    hos_gfx_module = MODULE, game_rate(30);
+    before = n;
+    for (int i = 0; i < 300; i++) {
+        const uint32_t was = n;
+        n = update(0);
+        CHECK(n - was == 2);
+    }
+    CHECK(n - before == 600);
+    game_rate(45);   /* (a 60th and a third) */
+    before = n;
+    for (int i = 0; i < 450; i++) {
+        const uint32_t was = n;
+        n = update(0);
+        CHECK(n - was == 1 || n - was == 2);
+    }
+    CHECK(within(n - before, 600));
+    game_rate(20);
+    before = n;
+    for (int i = 0; i < 200; i++) n = update(0);
+    CHECK(n - before == 600);
+    /* the fast forward holds the rate at 15 on every frame: the movie's picture is not four times as fast, so 1 as before */
+    game_rate(15), fast_forward_was = 1;
+    before = n;
+    for (int i = 0; i < 100; i++) n = update(0);
+    CHECK(n - before == 100);
+    fast_forward_was = 0;
+    /* 60, a rate that is no rate, and no module known: 1 */
+    game_rate(60);
+    CHECK(hos_movie_frames(0x5000) == 1 && hos_movie_frames(0x5000) == 1);
+    game_rate(7);
+    CHECK(hos_movie_frames(0x5000) == 1 && hos_movie_frames(0x5000) == 1);
+    game_rate(30), hos_gfx_module = 0;
+    CHECK(hos_movie_frames(0x5000) == 1 && hos_movie_frames(0x5000) == 1);
+    hos_gfx_module = MODULE;   /* (a frame time given wins over the rate, below) */
     /* 120 fps: half a 60th an update, a whole one every second update */
     seconds(1.0 / 120);
     before = n;
@@ -167,8 +219,8 @@ int main(int argc, char **argv) {
     before = n;
     for (int i = 0; i < 600; i++) n = update(0);
     CHECK(within(n - before, 300));
-    /* back at a cap of 60: one an update again */
-    seconds(0);
+    /* back at a cap of 60, the game at its full rate: one an update again */
+    seconds(0), game_rate(60);
     before = n;
     for (int i = 0; i < 10; i++) n = update(0);
     CHECK(n - before == 10);
