@@ -7750,6 +7750,13 @@ def pin_item(item):
     return (base, folder) if at and base in MAPS_LOOSE else (item, None)
 
 
+def pin_many(spots, item):
+    """whether more than one spot holds the item a pin names: it is then no bound group of place (a group is by the item's
+    name: every copy would be kept for the one pinned spot, and the spots that may hold nothing else left empty-handed:
+    bug 191, a pinned Piece of Heart refused every arrangement) but traded in after the shuffle, pin_swaps"""
+    return not pin_item(item)[1] and sum(1 for s in spots.values() if s[1] == item) > 1
+
+
 def pin_owners(spots, pins):
     """{a pinned spot's hash: its map's or compass's dungeon} for the pins that name one (pin_item)"""
     out = {}
@@ -7760,19 +7767,25 @@ def pin_owners(spots, pins):
     return out
 
 
-def pin_swaps(spots, gives, pins):
-    """a map or compass pinned (pin_item) put in its spot after the shuffle: traded with a spot the shuffle gave one of
-    them, which takes the pinned spot's item (refused when that is a gating item: the logic placed it there)"""
+def pin_swaps(spots, gives, pins, may=None):
+    """a map or compass pinned (pin_item), or an item many spots hold (pin_many), put in its spot after the shuffle: traded
+    with a spot the shuffle gave one of them, which takes the pinned spot's item (refused when that is a gating item: the
+    logic placed it there). may: None, or whether a spot may hold an item (the Gold Skulltulas', pieces' and lessons' kinds):
+    the trade is with a spot that may hold what the pinned one had"""
+    pinned = {pin_spot(spots, area, where) for area, where, _ in pins}
     for area, where, item in pins:
         base, folder = pin_item(item)
-        if not folder:
+        if not folder and not pin_many(spots, item):
             continue
         h = pin_spot(spots, area, where)
         if gives.get(h) == base:
             continue
         if h not in gives or gives[h] in PROGRESSION:
             sys.exit("test pin %s | %s: its spot holds %s, which the logic placed: pin another spot" % (area, where, gives.get(h)))
-        other = next(o for o in sorted(gives) if gives[o] == base and o not in pin_owners(spots, pins))
+        other = next((o for o in sorted(gives) if gives[o] == base and o not in pinned and (may is None or may(o, gives[h]))), None)
+        if other is None:
+            sys.exit("test pin %s | %s: no spot the shuffle gave %s may take this spot's %s in trade: pin another spot or item" % (
+                area, where, base, gives[h]))
         gives[h], gives[other] = base, gives[h]
         print("test pin: %s at %s %s (its %s to %s)" % (base, area, where, gives[other], spots[other][5]))
 
@@ -7791,7 +7804,9 @@ def pin_groups(spots, pins):
     a map or compass told its dungeon (pin_item)"""
     groups = []
     for area, where, item in pins:
-        if pin_item(item)[1]:   # (a map or compass: one of several alike, put there after the shuffle, pin_swaps)
+        if pin_item(item)[1] or pin_many(spots, item):   # (a map or compass, or an item many spots hold: one of several alike, put there after the shuffle, pin_swaps)
+            if not pin_item(item)[1]:
+                print("test pin: %s at %s %s (one of several: traded in after the shuffle)" % (item, area, spots[pin_spot(spots, area, where)][5]))
             continue
         found = [pin_spot(spots, area, where)]
         if len(found) != 1:
@@ -12108,7 +12123,8 @@ def main():
                 sys.exit("Magic and the fairies' gifts: magic on a shelf, and no place to trade it with. Nothing written.")
             gives[h], gives[mate] = gives[mate], gives[h]
 
-    pin_swaps(spots, gives, read_pins())   # (a map or compass pinned: there now)
+    # (a map or compass pinned, or an item many spots hold: there now, traded with a spot that may hold what the pin's had)
+    pin_swaps(spots, gives, read_pins(), lambda o, item: o not in shelves and o not in lesson_only and (not holds or o not in holds or item in holds[o]))
     # (Maps and compasses: Anywhere: the dungeon each now belongs to, DUNGEON_ITEMS_FILE)
     owners = dungeon_owners(random.Random("dungeon items:%d" % seed), spots, gives, loose & MAPS_LOOSE) if loose & MAPS_LOOSE else {}
     for h, folder in pin_owners(spots, read_pins()).items():   # (a pinned map's or compass's dungeon: traded with the one that had it)
