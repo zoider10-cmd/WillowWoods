@@ -216,6 +216,9 @@
       "Off", "On") \
     X(NO_LOGIC, "No logic", "rando_no_logic", \
       "Off: the logic places the items so that the seed can always be finished, as before. On: no logic. Every item goes anywhere it can physically be, with no thought for what you need to reach it, and Dungeon entrances and Boss shuffle drop their own safety rules too (any dungeon behind any door of the chosen groups, any boss in any room of its group). A seed made this way may be impossible to finish. The Tracker still shows its usual rules, but they no longer promise anything. Not tried in play yet.", \
+      "Off", "On") \
+    X(GERUDO_CARD, "Shuffle the Gerudo's Card", "rando_gerudo_card", \
+      "The carpenters' thanks after the rescue at Gerudo's Fortress is a check, and the Gerudo's Card is an item of the shuffle, found in a chest, as a character's gift or as a Piece of Heart lying in the world. Finding it makes the Gerudo friendly without the rescue; the rescue still does too. The card is needed for nothing. Not tried in play yet.", \
       "Off", "On")
 
 enum {

@@ -13,7 +13,8 @@ SECTIONS = (
     ("What's shuffled", "Where items can be", (
         "rando_chests", "rando_skulltulas", "rando_skulltulas_day", "rando_quests", "rando_light_arrows", "rando_songs",
         "rando_ocarinas", "rando_shops", "rando_shop_shelves", "rando_fairy_prices", "rando_heart_pieces", "rando_scrubs",
-        "rando_major", "rando_sword_shield", "rando_master_sword", "rando_magic", "rando_keys", "rando_keyrings",
+        "rando_major", "rando_sword_shield", "rando_master_sword", "rando_gerudo_card", "rando_magic", "rando_keys",
+        "rando_keyrings",
         "rando_boss_keys", "rando_maps", "rando_pots", "rando_dungeon_rewards", "rando_entrances", "rando_entrances_mix",
         "rando_boss_shuffle", "rando_no_logic")),
     ("Open world", "What's open from a new game's start", (
@@ -36,7 +37,8 @@ SHOULD_WORK = frozenset((                                     # (the yellow dot)
     "rando_ganon_bridge", "rando_bridge_medallions", "rando_hints", "rando_water_gate", "rando_magic", "rando_ageless_items",
     "rando_ageless_tunics", "rando_chest_size", "rando_master_sword", "rando_infinite_ammo", "rando_epona_song",
     "rando_ocarinas", "rando_any_fish", "rando_skull_kid_fast", "rando_skip_tower", "rando_fairy_prices",
-    "rando_archery_wins", "rando_fast_push", "rando_maps", "rando_boss_keys", "rando_fast_crawl", "rando_pots"))
+    "rando_archery_wins", "rando_fast_push", "rando_maps", "rando_boss_keys", "rando_fast_crawl", "rando_pots",
+    "rando_gerudo_card"))
 EXPERIMENTAL = frozenset((                                    # (the red one: NotYetKeys)
     "rando_keys", "rando_dungeon_rewards", "rando_keyrings", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle",
     "rando_no_logic"))
