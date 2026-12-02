@@ -58,6 +58,16 @@ def main():
     check("skull_may = frozenset(i for i in kinds if skulltula_holds(i, PROGRESSION) or drops_more(i, placement))" in src,
           "the Gold Skulltulas' and pots' spots are not told the new drops")
     check("return skulltula_holds(item, gating) or drops_more(item, placement) or pinned or" in src, "drop_may does not count the new drops")
+    # ---- a lying Piece of Heart: the songs and Zelda's Letter (seen without a window: the song's flag and the letter's set) ----
+    check(getattr(S, "PIECES_MORE_FROM", None) == 54 and hasattr(S, "pieces_more"), "the seed tool has no pieces_more of placement 54")
+    if hasattr(S, "pieces_more"):
+        for item in ("Item_Melody_SunSong", "Item_Melody_ZeldaLullaby", "Item_ZeldaLetter"):
+            check(S.pieces_more(item, 54) and not S.pieces_more(item, 53) and not S.piece_holds(item), "%s: not a lying piece's from 54 alone" % item)
+        for item in ("Obj_Armor_Goron", "Item_Ocarina_Fairy", "Obj_Heart_Container", sorted(S.REWARD_ITEMS)[0], sorted(S.DUNGEON_ITEMS)[0]):
+            check(not S.pieces_more(item, 54), "%s may lie as a piece" % item)
+    check("piece_may = frozenset(i for i in kinds if piece_holds(i) or pieces_more(i, placement))" in src and
+          "any(not (piece_holds(i) or pieces_more(i, placement) or h in pinned_all or h in bosses" in src,
+          "the lying pieces' spots are not told the new items, or the last look refuses them")
     print("FAIL" if failed else "PASS: more items on Gold Skulltulas and in pots")
     return 1 if failed else 0
 

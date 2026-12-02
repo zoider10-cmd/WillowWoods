@@ -108,7 +108,7 @@ def main():
     check("heart_asks = lambda h: (skull_door if h in bosses else door)(" in script,
           "a boss's container's weapons are taken for the forest's way out (Gohma's asked for nothing with Open forest exit)")
     check(not S.piece_holds(S.CONTAINER) and "piece_may | {CONTAINER} if h in bosses else piece_may | {SUN_ITEM} if h in suns else piece_may | {RUTO} if h in rutos else piece_may" in script and
-          "any(not (piece_holds(i) or h in bosses and i == CONTAINER or h in suns and i == SUN_ITEM or h in rutos and i == RUTO) for h, i in heart_drops.items())" in script,
+          "any(not (piece_holds(i) or pieces_more(i, placement) or h in pinned_all or h in bosses and i == CONTAINER or h in suns and i == SUN_ITEM or h in rutos and i == RUTO) for h, i in heart_drops.items())" in script,
           "a piece may give a container, or a container's spot may not give its own")
     check('"Heart Container, " + BOSS_HEARTS[bosses[h]][1] if h in bosses else SUN_NAME if h in suns else RUTO_NAME if h in rutos else named("Piece of Heart"' in script and
           'oot_checks[oot_check_count].boss = !strncmp(kind, "Heart Container, ", 17);' in host,

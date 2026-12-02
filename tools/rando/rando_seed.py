@@ -3730,6 +3730,20 @@ def piece_holds(item):
     return not (item in PIECE_NEVER or item.startswith("Item_Melody_") or item in DUNGEON_ITEMS or item in REWARD_ITEMS)
 
 
+# (placement 54, with DROPS_MORE: the owner's "every item in any of the spots") What a Piece of Heart lying in the world may
+# give besides piece_holds: the songs and Zelda's Letter, kept out as "none given by an add's name yet" and never tried.
+# Tried 2026-12-02 without a window (a test pin on Gerudo Valley's piece, the save "Before Owl"): the Sun's Song's own flag
+# (165dd1ad) went from 0 to 1 as the piece was taken, and IsGet.Item_ZeldaLetter (f19393b5) from 0 to 1; each time the check
+# was marked. Still out: the tunics, the ocarinas and the Heart Containers (PIECE_NEVER), a dungeon's keys, map and compass,
+# and the stones and medallions (shuffled among the dungeons' endings only, by their setting).
+PIECES_MORE_FROM = 54
+
+
+def pieces_more(item, placement):
+    """whether a lying Piece of Heart may give this item though piece_holds says no (a song, Zelda's Letter: from placement 54)"""
+    return placement >= PIECES_MORE_FROM and (item.startswith("Item_Melody_") or item == "Item_ZeldaLetter")
+
+
 def skulltulas(data):
     """A map file's Gold Skulltulas: [(hash, position, can be given a drop in place, is a dungeon's)]. In place: it has
     a Dynamic block and the file has the Drop__DropActor key (add_drop_in_place; the file is written anew for the
@@ -8800,7 +8814,7 @@ RUTO_ACTOR = "Obj_Bottle_Letter"
 RUTO_FOLDER = "HyruleField"
 RUTO_NAME = "Ruto's Letter, at the bottom of Lake Hylia"
 RUTO_NEED = CHILD | {SSC}
-SHELF_NEVER = frozenset((RUTO, MILK, "Item_Token_Gerudo"))   # (and the Gerudo's Card, CARD: defined below)
+SHELF_NEVER = frozenset((RUTO, MILK))
 
 
 def ruto_letter(data):
@@ -10370,9 +10384,10 @@ OCARINA_TIME_GIFT = Gift("ocarina_time", "Dm_MelodyGet_Time", (OCARINA_TIME,), O
 # while the card is held). The setting makes the rescue's hand-over a check, "the carpenters' thanks" (Dm_Gerudo_0025's
 # step 120, entry C05: a Dm_SY_GetInEvent call naming the card, the shape gift_items swaps), and its card an item of the
 # pool. Its rule is the cells' (CARD_CELL: one of the jail keys' actors, which share a rule in the tables) without the ways
-# that count the card itself (card_rescue_ways); an adult's where the tables have none. The card on no shop's shelf
-# (SHELF_NEVER: its look and sale there are not known); a Gold Skulltula or a pot drops only listed or gating items, so not
-# the card; a Piece of Heart lying in the world may give it (the add renamed: the pouch holds it, seen 2026-12-02).
+# that count the card itself (card_rescue_ways); an adult's where the tables have none. Where the card may be: a chest, a
+# gift, a Piece of Heart lying in the world (the add renamed: seen 2026-12-02), a shop's shelf (seen on the Kokiri shop's: its
+# banner, "Gerudo Pass", its words and price; the sale itself not seen), and from placement 54 a Gold Skulltula or a pot
+# (DROPS_MORE: its pick-up is made, not seen dropped).
 CARD = "Item_Token_Gerudo"
 CARD_GIFT = Gift("gerudo_card", "Dm_Gerudo_0025", (CARD,), CARD, "GerudoFortress", "the carpenters' thanks", GROWN, "card")
 CARD_CELL = 10731814783987785199   # ("Hideout 1 Torch Jail Gerudo Key" and the other three, overworld_rules.json by_actor)
@@ -11913,7 +11928,7 @@ def main():
         joined.update((h, [pots[h][0], pot_own(h, placement), None, None, "pot", pots[h][1], ""]) for h in pots)   # (Pots)
         kinds = {s[1] for s in spots.values()} | {s[1] for s in joined.values()}
         skull_may = frozenset(i for i in kinds if skulltula_holds(i, PROGRESSION) or drops_more(i, placement))
-        piece_may = frozenset(i for i in kinds if piece_holds(i))
+        piece_may = frozenset(i for i in kinds if piece_holds(i) or pieces_more(i, placement))
         for h, s in joined.items():
             spots[h] = s
             needs[h] = skull_asks(h) if s[4] == "skulltula" else heart_asks(h)
@@ -12210,7 +12225,7 @@ def main():
             heart_drops[h] = item
         elif s[4] == "pot":   # (every pot taking part drops its item, its own a Deku Nut bundle: POT_OWN)
             pot_drops[h] = item
-    if joined and any(not drop_ok(h, i) for h, i in skull_drops.items()) | any(not (piece_holds(i) or h in bosses and i == CONTAINER or h in suns and i == SUN_ITEM or h in rutos and i == RUTO) for h, i in heart_drops.items()):
+    if joined and any(not drop_ok(h, i) for h, i in skull_drops.items()) | any(not (piece_holds(i) or pieces_more(i, placement) or h in pinned_all or h in bosses and i == CONTAINER or h in suns and i == SUN_ITEM or h in rutos and i == RUTO) for h, i in heart_drops.items()):
         sys.exit("a Gold Skulltula or a Piece of Heart was given what it may not hold: nothing written")
 
     # ---- the Gold Skulltulas: their tokens and the chests' rupees and supplies change places ----

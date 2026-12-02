@@ -43,9 +43,10 @@ def main():
     check(S.CARD not in S.PROGRESSION, "the card is a gating item: the logic was to stay as it is (the rescue still opens the fortress)")
     # where the card may be: no shop's shelf (its look and its sale are not known), no Gold Skulltula or pot (not a drop's item);
     # a Piece of Heart lying in the world may give it (the add renamed: the pouch holds the card)
-    check(S.CARD in S.SHELF_NEVER, "a shop's shelf may hold the card")
-    check(not S.skulltula_holds(S.CARD, frozenset()) and not S.skulltula_holds(S.CARD, frozenset(S.PROGRESSION)),
-          "a Gold Skulltula or a pot may drop the card")
+    # (a shop's shelf may: seen 2026-12-02 on the Kokiri shop's, its banner, "Gerudo Pass", its words and its price)
+    check(S.CARD not in S.SHELF_NEVER, "a shop's shelf may not hold the card")
+    check(not S.drop_may(S.CARD, frozenset(S.PROGRESSION), False, False, 53) and S.drop_may(S.CARD, frozenset(S.PROGRESSION), False, False, 54),
+          "a Gold Skulltula or a pot drops the card before placement 54, or not from it (tests/test_rando_drops_more.py)")
     check(S.piece_holds(S.CARD), "a Piece of Heart lying in the world may not give the card")
     check("gerudo_card" in S.GIFT_PLACES and S.GIFT_PLACES["gerudo_card"][0] == "A", "the Tracker has no place for the check, or not an adult's")
     # its rule: the cells' rule of the tables, without the ways that already count the card (it is what the rescue gives)
