@@ -2834,6 +2834,33 @@ def scrub_words(data, label, words=SCRUB_WORDS):
     return msbt_set(data, label, new)
 
 
+# (Talon's bottle a gift, placement 53) His two lines of the first win that name the milk, said whatever he hands over:
+# "One bottle of Lon Lon milk! Cheers!" and "After ya finish your milk, bring your bottle back, and I'll give ya a refill
+# for just 30 rupees." Where he gives another item they are plain words (English; no placement: words alone).
+TALON_TEXT = "EventFlowMsg/Npc_Hylia_Talon_Child.msbt"
+TALON_LINES = collections.OrderedDict((
+    ("Talk_09_2", "Here's a little somethin' for ya! Cheers!"),
+    ("Talk_28", "Bring me an empty bottle anytime,\nand I'll fill it with milk for just 30 rupees.")))
+
+
+def plain_line(data, label, words):
+    """The text file with the line `label` saying `words`, the tags at its start kept (its other tags, a colour's, go):
+    the new bytes, or None when it says so already. ValueError: the line would grow, or is not there."""
+    start, end = msbt_text(data, label)
+    a = start
+    while a + 8 <= end and data[a] == 0x0E:   # (the tags the line starts with)
+        a += 7 + struct.unpack_from("<H", data, a + 5)[0]
+    last = end
+    while last > a and data[last - 1] == 0:   # (its closing zero byte, and what fills the section after the last line)
+        last -= 1
+    new = bytes(data[start:a]) + words.encode("utf-8")
+    if len(new) > last - start:
+        raise ValueError("the line %s would grow: the words are longer than its own" % label)
+    if new == bytes(data[start:last]):
+        return None
+    return msbt_set(data, label, new)
+
+
 def scrubs_swapped():
     """SCRUBS with the two Pieces of Heart's area and name as the game has their scrubs (SCRUB_SWAP_FROM): the "Secret"
     entry's in Hyrule Field's grotto, the pouch entry's in Death Mountain Crater"""
@@ -12610,6 +12637,27 @@ def main():
                 gift_files["Mals/" + n] = now
     if lines:
         print("Deku Scrubs: %d sale line%s no longer name the scrub's own item (English)" % (len(lines), "" if len(lines) == 1 else "s"))
+    # ---- Talon, giving another item than his milk, no longer names the milk (English; TALON_LINES) ----
+    talon_other = any(True for h, g in gifts.items() if g.key == "talon_bottle" and gives[h] != g.item)
+    for lang in SCRUB_LANGS if talon_other else ():
+        folder = os.path.join(romfs, "Mals")
+        for n in sorted(n for n in (os.listdir(folder) if os.path.isdir(folder) else []) if n.startswith(lang + ".") and n.endswith(".sarc.zs")):
+            try:
+                was = gift_files["Mals/" + n] if "Mals/" + n in gift_files else unpack(open(os.path.join(folder, n), "rb").read(), zs, dicts)
+                parts = sarc_read(was)
+                text = parts[TALON_TEXT]
+                for label, words in TALON_LINES.items():
+                    text = plain_line(text, label, words) or text
+                parts[TALON_TEXT] = text
+                now = sarc_write(parts)
+            except (OSError, KeyError, ValueError, struct.error) as e:
+                sys.exit("Talon's words, Mals/%s: %s. Nothing written." % (n, e))
+            if len(now) > len(was):   # (smaller it may be: the size table's entry is for the bigger one)
+                sys.exit("Talon's words, Mals/%s: the archive would grow. Nothing written." % n)
+            if now != was:
+                gift_files["Mals/" + n] = now
+    if talon_other:
+        print("Talon's cucco game: his words no longer name the milk he does not give (English)")
 
 
     # ---- Shops: the shelves that take part sell what the shuffle put there, once ----
