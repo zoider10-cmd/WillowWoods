@@ -1235,7 +1235,10 @@ static const OotDestination oot_destinations[] = {   /* (generated: work/oot-tel
     {"GerudoValley_Child", "GerudoValley_Entrance", "FromHyruleField_ArriveGerudoValley",
      "GerudoValley_Adult", "GerudoValley_Entrance", "FromHyruleField_ArriveGerudoValley"},   /* Gerudo Valley */
     {NULL, NULL, NULL,
-     "GerudoFortress_Adult", "GerudoFortress_FromHountedWasteland", "Dm_SY_BancChangeArrive_GerudoFortress_02"},   /* Gerudo Fortress */
+     "GerudoFortress_Adult", "GerudoFortress_FromGerudoValley", "Dm_SY_BancChangeArrive_GerudoFortress_03"},   /* Gerudo Fortress:
+        its way in from Gerudo Valley (the owner, 2026-12-01: the Wasteland's side, FromHountedWasteland and _02, is behind the
+        fortress's gate, shut until the carpenters are freed, so the teleport led nowhere). The names are the game's own:
+        Banc/GerudoValley's exit to the fortress names this start place and this arrival */
     {"HountedWasteland_Child", "HountedWasteland_FromGerudoFortress", "FromGerudoFortress_ArriveWateland",
      "HountedWasteland_Adult", "HountedWasteland_FromGerudoFortress", "FromGerudoFortress_ArriveWateland"},   /* Haunted Wasteland */
     {"DesertColossus_Child", "DesertColossus_FromHountedWasteland", "Dm_SY_BancChangeArrive_DesertColossus_01",
