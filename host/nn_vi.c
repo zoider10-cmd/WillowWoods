@@ -396,8 +396,11 @@ uint32_t hos_movie_frames(uint64_t player) {
        picture keeps the clock (nn_video.c skips the pictures behind it). The ending's second staff roll places its UI by that
        count and opens its end screen late in it: at 30 fps the movie ended with the count half way, the end screen was never
        opened, and the event that waits for input on it waited for good: "The End" never came (their players under 60 fps, and
-       their lab at 30). Not while the fast forward holds the rate at 15: the movie is not four times as fast then. The
-       Game speed row's Per frame at a cap of 60 keeps the rate at 60, so the count is 1 there as before. */
+       their lab at 30). Not while the fast forward holds the rate at 15: the movie is not four times as fast then.
+       (Willow Woods) A net for the settings that leave no frame time, not the usual path: while a movie plays the cap goes
+       to 240 (fps_refresh's movie pacing) and a 30 cap is timed too, so realtime_step gives the frames' time and the count
+       above goes by it already. This is reached with HOS_MOVIE_PACE=0 at a cap of 60 in Real time, with HOS_FPS_STEP=0, in
+       a lift without the step hook, and for the update or two before a movie's first present. */
     int rate = 0;
     if (!bits) {
         const uint64_t mod = hos_gfx_module;
@@ -545,11 +548,11 @@ static void realtime_step(int64_t now) {
     if (!mod) return;
     if (fast_forward_held()) {   /* (the game's longest step on every frame: four times the speed at 60 frames a second) */
         int *slot = (int *)GP(mod + 0x2c8);
+        fast_forward_was = 1;   /* (first: hos_movie_frames) */
         if (*slot >= 15 && *slot <= 60) *slot = 15;
         /* (a frame rate cap above 60 steps the game by the frames' own time, below: not while this is held, or that
            step would win over the long one. With such a cap the game then runs faster than four times, by cap / 60) */
         hos_frame_seconds_bits = 0;
-        fast_forward_was = 1;
         return;
     }
     if (fast_forward_was) {   /* (let go: the real-time average starts again, as after a load) */
