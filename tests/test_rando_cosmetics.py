@@ -182,8 +182,28 @@ def colours(block):
     check(names[0] == "The game's" and len(set(names)) == len(names), "the first colour is the game's own, and each has its own name")
     check(t.colour_of("purple") == names.index("Purple") and t.colour_of("3") == 3 and t.colour_of("mauve") is None, "a colour by its name or number")
     by_name = {row[0]: row for row in t.COSMETICS}
-    check(list(by_name) == ["kokiri", "goron", "zora", "hearts", "magic", "deku_emblem", "hylian_face", "mirror_rim", "kokiri_hilt", "master_hilt", "biggoron_grip"],
-          "the three tunics, the hearts, the magic meter, and the shields' and swords' colours")
+    check(list(by_name) == ["kokiri", "goron", "zora", "hearts", "magic", "deku_emblem", "hylian_face", "mirror_rim", "kokiri_hilt", "master_hilt", "biggoron_grip", "navi"],
+          "the three tunics, the hearts, the magic meter, the shields' and swords' colours, and Navi's")
+    # Navi's colour is her slice (the blues) of the fairies' colour ramp, a picture of 256 rows that every fairy's glow reads a
+    # row of: the Kokiri's turquoise fairy (the ramp's first rows) and the pink of the bottle fairies are other rows, and are left
+    _, key, label, hues, centre, textures = by_name["navi"]
+    check((key, label, textures) == ("cosmetic_navi", "Navi", ("Gradation_Ramp_Color_01_Fc",)) and hues == (195.0, 262.0),
+          "Navi's colour is not the blue rows of the fairies' ramp (%r)" % (by_name["navi"],))
+    navi_red = t.recolour(t.COLOURS[t.colour_of("red")], hues, centre)
+    hers, turquoise, pink, peach = (165, 197, 247), (137, 241, 239), (255, 180, 247), (255, 223, 198)
+    away = abs((hue(navi_red(hers)) - 358.0 + 180.0) % 360.0 - 180.0)
+    check(away < 12.0, "Navi's blue row in red is not red (hue %.0f)" % hue(navi_red(hers)))
+    check(all(navi_red(c) == c for c in (turquoise, pink, peach)), "a row that is not Navi's changed with hers")
+    check(t.VERSION >= 9, "the mod's version was not raised with Navi's colour: a mod made before keeps its stamp")
+    # her rows are pastel around a white middle: her changed colours are made stronger, the ones left are not
+    strong = t.stronger(navi_red, t.STRONGER["navi"])
+    sat = lambda rgb: colorsys.rgb_to_hsv(*(c / 255.0 for c in rgb))[1]
+    check(t.STRONGER == {"navi": 0.75} and sat(strong(hers)) > 0.74 > sat(navi_red(hers)) and abs(hue(strong(hers)) - hue(navi_red(hers))) < 1.0,
+          "Navi's changed colour is not made stronger (%.2f)" % sat(strong(hers)))
+    check(all(strong(c) == c for c in (turquoise, pink, peach)) and max(strong(hers)) == max(hers), "the rows left, or her brightness, changed")
+    source = Path(t.__file__).read_text(encoding="utf-8")
+    check("if name in STRONGER and COLOURS[chosen[name]][1] is not None:" in source and "change = stronger(change, STRONGER[name])" in source,
+          "the mod is not written with Navi's stronger colour")
     _, _, _, hues, centre, textures = by_name["goron"]
     purple = t.recolour(t.COLOURS[t.colour_of("purple")], hues, centre)
     red, gold, grey = (190, 30, 28), (200, 160, 40), (90, 90, 90)
@@ -214,7 +234,7 @@ def mod_and_sources():
     with tempfile.TemporaryDirectory(prefix="rando-cosmetics-") as tmp:
         game = Path(tmp)
         none = {"kokiri": 0, "goron": 0, "zora": 0, "hearts": 0, "magic": 0, "shield_deku": 0, "shield_hylian": 0, "shield_mirror": 0,
-                "deku_emblem": 0, "hylian_face": 0, "mirror_rim": 0, "kokiri_hilt": 0, "master_hilt": 0, "biggoron_grip": 0}
+                "deku_emblem": 0, "hylian_face": 0, "mirror_rim": 0, "kokiri_hilt": 0, "master_hilt": 0, "biggoron_grip": 0, "navi": 0}
         none.update({name: 0 for name, _, _, _, _ in t.CHARACTERS})
         check(t.settings(str(game)) == none, "no file: everything the game's own")
         (game / "hookshot_cosmetics.ini").write_text("cosmetic_tunic_goron=4\ncosmetic_tunic_zora=99\nother=1\ncosmetic_tunic_kokiri=x\ncosmetic_magic=5\n", encoding="utf-8")
