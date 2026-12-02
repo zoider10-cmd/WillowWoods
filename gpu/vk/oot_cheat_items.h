@@ -102,6 +102,7 @@
     OOT_ITEM("Gerudo's Card", "Item_Token_Gerudo", 0) \
     OOT_ITEM("Gold Skulltula Tokens", "Item_Token_Gold", 1) \
     OOT_ITEM("Zelda's Letter", "Item_ZeldaLetter", 0) \
+    OOT_ITEM("Ruto's Letter", "Item_Bottle_Letter", 0) \
     OOT_ITEM("Magic Power", "Item_MagicMeter", 0)
 #endif
 

@@ -65,7 +65,7 @@ ZSTD = b"\x28\xb5\x2f\xfd"
 MOD = "rando-seed"
 # (raised whenever the same settings would place something else than before: the launcher's run at Play, --if-changed,
 # then makes the seed again. A seed being played changes under its save when that happens, so not lightly)
-PLACEMENT = 52  # 52: checks with another place's rule ask for what they take, as seen in play: pots of Hyrule Castle, Hyrule Field and Goron City, and the fire chest by Lake Hylia; the Fire Arrows are a gating item, and a way that takes fire asks for them or for Din's Fire (PLAY_RULES_FROM, bugs 175, 176 and 182). 51: an either age's dungeon behind the Spirit Temple's door asks for the desert or the Requiem, as an adult too (SPIRIT_EITHER_FROM); songs, temples waited for and wallets ask for what they take (FINISH_FROM). 50: Boss shuffle with Twinrova, and the child's and adult's bosses mixed with Either age's items (BOSS_MIX_FROM). 49: 49: the Spirit Temple among the child's dungeons' doors, behind one both ages get through (SPIRIT_FROM). 48: 48: the child's dungeons move with the Door of Time shut, being an adult asking for the moved stones' dungeons (STONES_FROM). 47: 47: Dodongo's Cavern behind an adult's temple's door asks for adult Link's own ways (ADULT_DODONGO_FROM). 46: 46: an adult's temple behind Jabu-Jabu's door only if young Link finishes it, asking for his own ways (CHILD_TEMPLES_FROM). 45: 45: a moved dungeon's checks ask for its new door's own way in, not its chests', and not for its old door's (DOORS_FROM). 44: 44: partial clears: the Deku Tree's and the well's checks by age, an adult's ways too (PARTIAL_FROM). 43: 43: an adult gets through the Deku Tree's and the well's doors: Dodongo's Cavern moves without Either age's items (not behind Jabu-Jabu's door), an adult's dungeon behind those two doors mixed is an adult's to do (ADULT_DOORS_FROM). 42: 42: Jabu-Jabu's belly is one of the child's dungeons that change places (JABU_DOOR_FROM). 41: with Open forest exit a dungeon check keeps the Slingshot or the sword its own way asks for (OWN_KEPT_FROM, bug 163). 40: Dodongo's Cavern's way in is the Bomb Bag or the Goron's Bracelet, not both (FLOWER_ENTRY_FROM, bug 158). 39: the checks a child's map has where a child never comes are no checks (Zora's Fountain's hidden cave's pots, Gerudo Valley's far side's, the Haunted Wasteland's), and the cave's adult pots ask what its Gold Skulltula asks (AGE_NEVER_FROM); 38: an overworld pot the tables don't rule takes its area's easiest ruled check's rule for its age, an adult-only pot an adult-only check's, not the nearest actor's (POT_AREA_FROM, bugs 151 and 154); 37: with Small keys: Anywhere, a pot that borrows the rule of an actor of its own dungeon room reached with no small key asks for none either (POT_KEYLESS_FROM); 36: with Dungeon keys, Boss Keys or Maps and compasses: Anywhere, a Gold Skulltula and a pot may hold them too, a drop of the dungeon's own (DUNGEON_DROPS_FROM); 35: an overworld Gold Skulltula in bean soil asks for a bottle by its table's rule too (SOIL_OVER_FROM, bug 140); 34: a Gold Skulltula may drop the Master Sword, its own pick-up (MASTER_SKULLS_FROM); 33: the Master Sword in pots and lying pieces again, a pot's its own pick-up (MASTER_PICKUP, MASTER_POTS_FROM); 32: the Master Sword in no pot and no lying piece (its pack is no pick-up's); with Small keys: Anywhere, the checks held back until temples are done ask for their keys too, and the keys go anywhere the logic reaches (KEYS_ENDING_FROM); 31: a pot with no ruled actor in its own map file borrows the nearest one's in its folder's other files for its age, not its area's rule (POTS_FOLDER_FROM); 30: with Pots, every pot of the game's maps takes part, one the tables don't rule by the nearest ruled actor's rule, each holding junk of its own (POTS_ALL_FROM, RULE_AS); 29: Lake Hylia's chest there once the Water Temple is done asks for that temple's ending (AFTER_WATER_FROM); 28: Lake Hylia's Fire Arrows (the sun's shot) a check, their Fire Arrows in the pool (SUN_FROM); 27: the rainy Kakariko's own check (the windmill chest #1, there only from the Nocturne scene until the Shadow Temple is done) holds junk only (RAINY_FROM, bug 131), Lake Hylia's lab diving game is a gift of the shuffle (GIFTS_FROM, lab_dive), and the frogs' two prizes are two gifts (FROGS_SPLIT_FROM, bug 132); 26: the remake's own overworld checks by rules of their own (OWN_FROM, bug 118), adult checks ask for the Master Sword only where a fight needs it with the sword shuffled (SWORD_FROM), the Bottom of the Well a young Link's by the Song of Storms (WELL_FROM, bug 121), the Forest Stage by the Happy Mask Shop's masks (MASKS_FROM, bug 120), the two Business Scrubs' hearts where the game has them (SCRUB_SWAP_FROM, bug 126); 25: each dungeon check by the other randomizer's newer dungeons (ootrr a253c9a: the Spirit Temple and Gerudo Training Ground rewritten, Ganon's trials, three of Dodongo's Cavern's), DUNGEON_RULES2_FROM; 24: Kakariko's watchtower Gold Skulltula by the Boomerang too (OVERWORLD_MORE); 23: each overworld check asks for its own ways from a new game's start, from the same logic (OVERWORLD_FROM), Bombchu Bowling a child's alone (BOWLING_FREE), and Kakariko's gate Open is on the stamp; 22: the Spirit Temple's checks by age, each age's ways with its own way in (DUNGEON_AGES_FROM); 21: each dungeon check asks for its own ways, from the other randomizers' logic of the remake (DUNGEON_RULES_FROM); 20: with the Deku Tree and the forest's way out open, Deku Sticks from Goron City's pots do for the Kokiri Sword (STICKS_FROM); 19: with Open Door of Time, an adult's place asks for the Song of Time only where its area has Song of Time blocks (TIME_BLOCK_AREAS); 18: Malon's lesson asks for its own rule again with Songs: Anywhere, not for everything (MALON_FREE_FROM); 17: the tunics by the game's own hot rooms and deep water: the Zora Tunic wherever the Iron Boots sink Link, Zora's Fountain's checks above its water asking for neither (TUNIC_WATER_FROM); 16: the Great Fairies' offerings are rolled as the shops' prices are, and a fairy whose price needs a bigger wallet asks for it (FAIRY_PRICES); 15: the Deku Tree's third floor (room 3: a chest and a Gold Skulltula) asks for the Slingshot (DEKU_THIRD_FLOOR); 14: the Great Fairies of the three spells are gifts of the shuffle with Quest rewards, each holding what a lesson asked about by name may (FAIRY_GIFTS); 13: a bottle is a gating item where the bottles are shuffled (Quest rewards), and a Gold Skulltula in bean soil asks for one, its bugs (BOTTLE, soil_need: bug 84); 12: the Goron and Zora Tunics are gifts of the shuffle, and the rules ask for them (TUNICS); the chests with a substitute take part (SUBSTITUTE_CHESTS); the Gold Skulltulas and the Pieces of Heart lying in the world take part as chests do (SHUFFLED_FROM), and the Skulltula house's rewards, with the 40 tokens' one, ask for their tokens, counted (HOUSE_TOKENS); 2: the chests of LOCKED_ROOMS kept their items; 3: they take part again, their rooms opened by FIXES;
+PLACEMENT = 53  # 53: with Quest rewards, Talon's bottle of Lon Lon Milk is a gift and counts as a bottle (TALON_FROM), and Ruto's Letter is an item of the shuffle, its place at the lake's bottom a check (RUTO_FROM). 52: checks with another place's rule ask for what they take, as seen in play: pots of Hyrule Castle, Hyrule Field and Goron City, and the fire chest by Lake Hylia; the Fire Arrows are a gating item, and a way that takes fire asks for them or for Din's Fire (PLAY_RULES_FROM, bugs 175, 176 and 182). 51: an either age's dungeon behind the Spirit Temple's door asks for the desert or the Requiem, as an adult too (SPIRIT_EITHER_FROM); songs, temples waited for and wallets ask for what they take (FINISH_FROM). 50: Boss shuffle with Twinrova, and the child's and adult's bosses mixed with Either age's items (BOSS_MIX_FROM). 49: 49: the Spirit Temple among the child's dungeons' doors, behind one both ages get through (SPIRIT_FROM). 48: 48: the child's dungeons move with the Door of Time shut, being an adult asking for the moved stones' dungeons (STONES_FROM). 47: 47: Dodongo's Cavern behind an adult's temple's door asks for adult Link's own ways (ADULT_DODONGO_FROM). 46: 46: an adult's temple behind Jabu-Jabu's door only if young Link finishes it, asking for his own ways (CHILD_TEMPLES_FROM). 45: 45: a moved dungeon's checks ask for its new door's own way in, not its chests', and not for its old door's (DOORS_FROM). 44: 44: partial clears: the Deku Tree's and the well's checks by age, an adult's ways too (PARTIAL_FROM). 43: 43: an adult gets through the Deku Tree's and the well's doors: Dodongo's Cavern moves without Either age's items (not behind Jabu-Jabu's door), an adult's dungeon behind those two doors mixed is an adult's to do (ADULT_DOORS_FROM). 42: 42: Jabu-Jabu's belly is one of the child's dungeons that change places (JABU_DOOR_FROM). 41: with Open forest exit a dungeon check keeps the Slingshot or the sword its own way asks for (OWN_KEPT_FROM, bug 163). 40: Dodongo's Cavern's way in is the Bomb Bag or the Goron's Bracelet, not both (FLOWER_ENTRY_FROM, bug 158). 39: the checks a child's map has where a child never comes are no checks (Zora's Fountain's hidden cave's pots, Gerudo Valley's far side's, the Haunted Wasteland's), and the cave's adult pots ask what its Gold Skulltula asks (AGE_NEVER_FROM); 38: an overworld pot the tables don't rule takes its area's easiest ruled check's rule for its age, an adult-only pot an adult-only check's, not the nearest actor's (POT_AREA_FROM, bugs 151 and 154); 37: with Small keys: Anywhere, a pot that borrows the rule of an actor of its own dungeon room reached with no small key asks for none either (POT_KEYLESS_FROM); 36: with Dungeon keys, Boss Keys or Maps and compasses: Anywhere, a Gold Skulltula and a pot may hold them too, a drop of the dungeon's own (DUNGEON_DROPS_FROM); 35: an overworld Gold Skulltula in bean soil asks for a bottle by its table's rule too (SOIL_OVER_FROM, bug 140); 34: a Gold Skulltula may drop the Master Sword, its own pick-up (MASTER_SKULLS_FROM); 33: the Master Sword in pots and lying pieces again, a pot's its own pick-up (MASTER_PICKUP, MASTER_POTS_FROM); 32: the Master Sword in no pot and no lying piece (its pack is no pick-up's); with Small keys: Anywhere, the checks held back until temples are done ask for their keys too, and the keys go anywhere the logic reaches (KEYS_ENDING_FROM); 31: a pot with no ruled actor in its own map file borrows the nearest one's in its folder's other files for its age, not its area's rule (POTS_FOLDER_FROM); 30: with Pots, every pot of the game's maps takes part, one the tables don't rule by the nearest ruled actor's rule, each holding junk of its own (POTS_ALL_FROM, RULE_AS); 29: Lake Hylia's chest there once the Water Temple is done asks for that temple's ending (AFTER_WATER_FROM); 28: Lake Hylia's Fire Arrows (the sun's shot) a check, their Fire Arrows in the pool (SUN_FROM); 27: the rainy Kakariko's own check (the windmill chest #1, there only from the Nocturne scene until the Shadow Temple is done) holds junk only (RAINY_FROM, bug 131), Lake Hylia's lab diving game is a gift of the shuffle (GIFTS_FROM, lab_dive), and the frogs' two prizes are two gifts (FROGS_SPLIT_FROM, bug 132); 26: the remake's own overworld checks by rules of their own (OWN_FROM, bug 118), adult checks ask for the Master Sword only where a fight needs it with the sword shuffled (SWORD_FROM), the Bottom of the Well a young Link's by the Song of Storms (WELL_FROM, bug 121), the Forest Stage by the Happy Mask Shop's masks (MASKS_FROM, bug 120), the two Business Scrubs' hearts where the game has them (SCRUB_SWAP_FROM, bug 126); 25: each dungeon check by the other randomizer's newer dungeons (ootrr a253c9a: the Spirit Temple and Gerudo Training Ground rewritten, Ganon's trials, three of Dodongo's Cavern's), DUNGEON_RULES2_FROM; 24: Kakariko's watchtower Gold Skulltula by the Boomerang too (OVERWORLD_MORE); 23: each overworld check asks for its own ways from a new game's start, from the same logic (OVERWORLD_FROM), Bombchu Bowling a child's alone (BOWLING_FREE), and Kakariko's gate Open is on the stamp; 22: the Spirit Temple's checks by age, each age's ways with its own way in (DUNGEON_AGES_FROM); 21: each dungeon check asks for its own ways, from the other randomizers' logic of the remake (DUNGEON_RULES_FROM); 20: with the Deku Tree and the forest's way out open, Deku Sticks from Goron City's pots do for the Kokiri Sword (STICKS_FROM); 19: with Open Door of Time, an adult's place asks for the Song of Time only where its area has Song of Time blocks (TIME_BLOCK_AREAS); 18: Malon's lesson asks for its own rule again with Songs: Anywhere, not for everything (MALON_FREE_FROM); 17: the tunics by the game's own hot rooms and deep water: the Zora Tunic wherever the Iron Boots sink Link, Zora's Fountain's checks above its water asking for neither (TUNIC_WATER_FROM); 16: the Great Fairies' offerings are rolled as the shops' prices are, and a fairy whose price needs a bigger wallet asks for it (FAIRY_PRICES); 15: the Deku Tree's third floor (room 3: a chest and a Gold Skulltula) asks for the Slingshot (DEKU_THIRD_FLOOR); 14: the Great Fairies of the three spells are gifts of the shuffle with Quest rewards, each holding what a lesson asked about by name may (FAIRY_GIFTS); 13: a bottle is a gating item where the bottles are shuffled (Quest rewards), and a Gold Skulltula in bean soil asks for one, its bugs (BOTTLE, soil_need: bug 84); 12: the Goron and Zora Tunics are gifts of the shuffle, and the rules ask for them (TUNICS); the chests with a substitute take part (SUBSTITUTE_CHESTS); the Gold Skulltulas and the Pieces of Heart lying in the world take part as chests do (SHUFFLED_FROM), and the Skulltula house's rewards, with the 40 tokens' one, ask for their tokens, counted (HOUSE_TOKENS); 2: the chests of LOCKED_ROOMS kept their items; 3: they take part again, their rooms opened by FIXES;
                 # 4: the Market's shops ask for nothing with Open forest exit, the Bombchu Shop not for Dodongo's Cavern (shop_need);
                 # 5: rules with alternatives (Either): Zora's Domain by the river or by the lake, and Open forest exit not
                 #    asking for the forest's way out (forest_open)
@@ -270,8 +270,8 @@ def door_need(need, adult_only, open_forest=False, area=None, song=False, sword_
     if not need >= ADULT:
         return frozenset(need) | sword
     free = {BM}
-    if "Item_Scale_Gold" not in need and area not in DOOR_SCALE:
-        free.add(SSC)
+    if area not in DOOR_SCALE and (LETTER_AS != SSC or "Item_Scale_Gold" not in need):
+        free.add(LETTER_AS)   # (what stands for Ruto's Letter: the Silver Scale, or the letter itself shuffled, RUTO)
     if open_forest:
         free.update((S, SL, DS))
     if area in DOOR_NO_BOMBS:
@@ -786,7 +786,7 @@ USER_ITEMS = {   # (the Tracker's names, gpu/vk/vk_menu.cpp kLogicItems, and a f
     "saria's song": ("Sarias Song", 1), "song of time": ("Song of Time", 1), "song of storms": ("Song of Storms", 1), "sun's song": ("Suns Song", 1),
     "requiem of spirit": ("Requiem of Spirit", 1), "nocturne of shadow": ("Nocturne of Shadow", 1), "bolero of fire": ("Bolero of Fire", 1),
     "minuet of forest": ("Minuet of Forest", 1), "serenade of water": ("Serenade of Water", 1), "prelude of light": ("Prelude of Light", 1),
-    "goron tunic": ("Goron Tunic", 1), "zora tunic": ("Zora Tunic", 1), "bottle": ("Bottle", 1), "a bottle": ("Bottle", 1), "an ocarina": ("Ocarina", 1), "zelda's letter": ("Zeldas Letter", 1),
+    "goron tunic": ("Goron Tunic", 1), "zora tunic": ("Zora Tunic", 1), "bottle": ("Bottle", 1), "a bottle": ("Bottle", 1), "an ocarina": ("Ocarina", 1), "zelda's letter": ("Zeldas Letter", 1), "ruto's letter": ("Rutos Letter", 1),
     "ocarina": ("Ocarina", 1), "fairy ocarina": ("Ocarina", 1), "magic": ("Magic Meter", 1), "master sword": ("Master Sword", 1),
     "din's fire": ("Dins Fire", 1), "fire arrows": ("Fire Arrows", 1)}
 UserRule = collections.namedtuple("UserRule", "area name only ways ages line")   # (ways: [({a table's item: its level}, an adult's way)])
@@ -1418,6 +1418,10 @@ RULES = {
 #   the Gerudo's card                many scenes ask for it: to be looked at
 #   Dampe's Piece of Heart           is dropped from the hole as an actor of its own, then picked up
 BR, SSC = "Item_Gauntlet_Goron", "Item_Scale_Silver"
+# What the rules ask for in Ruto's Letter's place: the Silver Scale, to dive for it, while the letter lies at the lake's
+# bottom; the letter itself where it is shuffled (RUTO, placement 53: main sets it). The Silver Scale named for a dive
+# (zora_ways' lake way, the lake's own spot) stays the Scale.
+LETTER_AS = SSC
 QUEST_GATES = frozenset((BR, SSC))
 # The tunics (bug 65, placement 12): the adult rolling Goron's Goron Tunic and the thawed King Zora's Zora Tunic are
 # gifts of the shuffle. Read in their flows (2026-11-18): each is given once, on its own story's path (SageOfFire's
@@ -1457,13 +1461,15 @@ Gift = collections.namedtuple("Gift", "key flow olds item area name need when en
 # when: None, or the setting of its own it waits for ("frogs", "light"; "scrubs": Deku Scrubs, which does not wait
 # for Quest rewards). entry: None, or the one entry point of the flow whose calls are the gift's (two sales of one
 # flow that name the same item: the Business Scrubs' two Pieces of Heart), or a tuple of them (the frogs' game).
+# "call:<entry>" in place of an entry point: only the calls of the sub-flow's entry of that name (Talon's bottle).
 # (a gift added after seeds were made takes part from the placement that added it: the seeds before keep their shuffle)
 # The Golden Scale a gating item with Quest rewards from placement 27 (GOLD_SCALE_FROM): Lake Hylia's lab dive asks for it
 # (the other logic's "LH Lab Dive": Progressive Scale 2), which overworld_rule drops while it is no gating item (the check
 # then asked for nothing). The fishing pond's adult prize puts it in the pool; the Tracker's letters "GS".
 GOLD_SCALE = "Item_Scale_Gold"
 GOLD_SCALE_FROM = 27
-GIFTS_FROM = {"potion_bottle": 9, "goron_tunic": 12, "zora_tunic": 12, "skulltula_house_40": 12,
+TALON_FROM = 53
+GIFTS_FROM = {"talon_bottle": TALON_FROM, "potion_bottle": 9, "goron_tunic": 12, "zora_tunic": 12, "skulltula_house_40": 12,
               "fairy_din": 14, "fairy_farore": 14, "fairy_nayru": 14, "lab_dive": 27, "frogs_game": 27}
 EVERYTHING = PROGRESSION | QUEST_GATES | TUNICS
 # The Skulltula house's rewards (bug 67, placement 12): each asks for its number of tokens, counted by the logic
@@ -1515,6 +1521,12 @@ GIFTS = (
     Gift("gallery_kakariko", "MiniGame_HitTarget", ("Item_Quiver_Medium", "Item_Quiver_Large"), "Item_Quiver_Medium", "KakarikoVillage",
          "Kakariko's shooting gallery", GROWN | {BOW}, None),
     Gift("cucco_lady", "Minigame_CatchCucco", ("Item_Bottle",), "Item_Bottle", "KakarikoVillage", "the cucco lady", CHILD, None),
+    # (Talon's cucco game at Lon Lon Ranch, placement 53, the owner 2026-12-02. Minigame_FindOutCucco: the first win
+    #  hands over a new bottle filled with milk (step 262, NpcCommon_HandOver_NpcToPlayer_NoDisplay); a later win pours
+    #  milk into an empty bottle (step 190) and Talon sells milk (step 261), both naming the same item and left as they
+    #  are: the gift is that one call's, "call:". Talon at the ranch is Malon's lesson's story: its rule.)
+    Gift("talon_bottle", "Minigame_FindOutCucco", ("Item_Bottle_Milk",), "Item_Bottle_Milk", "HyruleField",
+         "Talon's cucco game", CHILD, None, "call:NpcCommon_HandOver_NpcToPlayer_NoDisplay"),
     Gift("archery_heart", "Minigame_HorsebackArchery", ("Obj_Heart_Piece",), "Obj_Heart_Piece", "GerudoFortress",
          "horseback archery: 1000 points", GROWN | {BOW}, None),
     Gift("archery_quiver", "Minigame_HorsebackArchery", ("Item_Quiver_Medium", "Item_Quiver_Large"), "Item_Quiver_Large", "GerudoFortress",
@@ -2878,7 +2890,7 @@ def quest_need(need, area, tunics=False, deep=False):
     if flower or need >= THIRTEEN:
         need.add(BR)
     if need >= ADULT:
-        need.add(SSC)
+        need.add(LETTER_AS)
     if tunics:   # (placement 12: an adult's check where heat or deep water hurts, and every rule past the Fire and Water Temples)
         if need >= ADULT and area in TUNIC_AREAS and not (deep and area == "ZoraFountain"):
             need.add(TUNIC_AREAS[area])
@@ -3039,14 +3051,35 @@ def token_count(word):
     return int(n) if head == "Tokens" and n.isdigit() else None
 
 
+# (placement 53, TALON_FROM) An item that is another's for the rules: Talon's bottle comes filled with Lon Lon Milk
+# (Item_Bottle_Milk, another item than the Empty Bottle) and is a bottle once drunk. Where it is a gating item, Link
+# with it has what a rule calls a bottle; it stays an item of its own in the spheres, as the Empty Bottle does.
+# Ruto's Letter (RUTO, placement 53) comes in a bottle too, which only empties when King Zora takes the letter: it
+# counts as a bottle with what reaching him takes (KING_ZORA: the rule of the Zoras' diving game, a child's check in
+# his Domain, set by main; None, no way known: it does not count).
+MILK = "Item_Bottle_Milk"
+RUTO = "Item_Bottle_Letter"
+COUNTS_AS = {MILK: "Item_Bottle"}
+KING_ZORA = [None]
+
+
+def counted_as(have):
+    """have (a set), with what its gating items count as (COUNTS_AS; the letter's bottle, KING_ZORA): a new set"""
+    out = set(have) | {COUNTS_AS[i] for i in have if i in COUNTS_AS and i in PROGRESSION}
+    if RUTO in have and RUTO in PROGRESSION and KING_ZORA[0] is not None and met(KING_ZORA[0], out):
+        out.add("Item_Bottle")
+    return out
+
+
 def collect(placed):
     """What Link can get from nothing: placed is [(what the chest asks for, its item)]. Returns the spheres: the
     items each round of opening every chest he can reach adds. The tokens of the places reached are counted, for the
     rules that ask for a number of them (tokens): the words they hold are not in the spheres."""
     have, spheres = set(), []
     while True:
-        new = sorted({item for need, item in placed if item in PROGRESSION and item not in have and met(need, have)})
-        marks = token_marks(sum(1 for need, item in placed if item == TOKEN and met(need, have))) - have
+        seen = counted_as(have)
+        new = sorted({item for need, item in placed if item in PROGRESSION and item not in have and met(need, seen)})
+        marks = token_marks(sum(1 for need, item in placed if item == TOKEN and met(need, seen))) - have
         if not new and not marks:
             return spheres
         have.update(new)
@@ -3060,7 +3093,7 @@ def reach(have, placed):
     with the words of the tokens held (tokens)"""
     have = list(have)
     count = have.count(TOKEN)
-    have = set(have) | token_marks(count)
+    have = counted_as(set(have) | token_marks(count))
     got = [False] * len(placed)
     grew = True
     while grew:
@@ -3071,6 +3104,7 @@ def reach(have, placed):
                 count += item == TOKEN
                 if item not in have:
                     have.add(item)
+                    have |= counted_as(have)
                     grew = True
         marks = token_marks(count) - have
         if marks:
@@ -3522,6 +3556,7 @@ SKULLTULA_MORE = frozenset(("Item_AgonyStone", "Item_Arrow_Fire", "Item_Arrow_Ic
                             "Item_Quiver_Medium", "Item_Quiver_Large", "Item_StickBag_Medium", "Item_StickBag_Large", "Item_NutBag_Medium",
                             "Item_NutBag_Large", "TBox_Shield_Deku", "TBox_Shield_Hylian", "Item_BombchuBundle_Large"))
 SKULLTULA_NEVER = frozenset(("Item_Ocarina_Time", "Item_Ocarina_Fairy", "Item_ZeldaLetter", "Item_Scale_Silver", "Item_Scale_Gold", "Item_Wallet_Medium", "Item_Wallet_Large", "Item_Bottle",
+                             "Item_Bottle_Milk", "Item_Bottle_Letter",   # (the filled bottles, placement 53: as the Empty Bottle)
                              "Obj_Armor_Goron", "Obj_Armor_Zora", "Obj_Heart_Piece", "Obj_Heart_Container") + SKULLTULA_ITEMS_NOT_YET)
 
 
@@ -7421,11 +7456,12 @@ def gift_items(data, swaps, kinds=(4,)):
     sub-flow, the gifts'; 0 an action and 1 a question too, for a name the flow sets or asks about: the songs'). All are found before any is changed, so
     that one gift's new item is not taken for another's old one (a flow with two gifts whose items changed places).
     A key (entry, old) in place of old is only that entry point's calls (flow_reach): two sales of one flow that
-    name the same item. Such a key comes before a plain one for the same name.
+    name the same item. Such a key comes before a plain one for the same name. A key ("call:<entry>", old) is only the
+    calls of the sub-flow entry of that name (Talon's first win, not his refill or his sale).
     Returns (the new bytes, or None when no call has any of them; the keys that were found)."""
     scoped = {}   # an entry point -> the events it comes to
     for key in swaps:
-        if isinstance(key, tuple) and key[0] not in scoped:
+        if isinstance(key, tuple) and key[0] not in scoped and not key[0].startswith("call:"):
             scoped[key[0]] = flow_reach(data, key[0])
     u16 = lambda at: struct.unpack_from("<H", data, at)[0]
     u64 = lambda at: struct.unpack_from("<Q", data, at)[0]
@@ -7453,6 +7489,8 @@ def gift_items(data, swaps, kinds=(4,)):
                 continue
             name = text(u64(item + 0x10))
             key = next(((entry, name) for entry, reach in scoped.items() if i in reach and (entry, name) in swaps), name)
+            if data[e + 8] == 4 and ("call:" + text(u64(e + 0x20)), name) in swaps:   # (a gift of one sub-flow's calls)
+                key = ("call:" + text(u64(e + 0x20)), name)
             if key in swaps:
                 where.append((item + 0x10, swaps[key], key))
     if not where:
@@ -7973,7 +8011,7 @@ CHECK_CODES = collections.OrderedDict((
     ("Item_Melody_SunSong", "SU"), ("Item_Melody_ForestMinuet", "MI"), ("Item_Melody_FireBolero", "BF"),
     ("Obj_Armor_Goron", "GT"), ("Obj_Armor_Zora", "ZT"), (BOTTLE, "BO"), ("Item_ZeldaLetter", "LE"), ("Item_Ocarina_Fairy", "FO"),
     ("Item_FairyBless_MPDouble", "MG"), ("Weapon_Sword_Master", "MW"), (HOOK, "HS"), ("Item_DinFire", "DF"), ("Item_Scale_Gold", "GS"),
-    ("Item_Arrow_Fire", "FA")))   # (FA: the Fire Arrows, placement 52. the tunics, placement 12: TUNICS; MW: Shuffle the Master Sword, MASTER; HS: Shuffle Dampe's Hookshot, HOOK)
+    ("Item_Arrow_Fire", "FA"), ("Item_Bottle_Letter", "RL")))   # (FA: the Fire Arrows, placement 52. the tunics, placement 12: TUNICS; MW: Shuffle the Master Sword, MASTER; HS: Shuffle Dampe's Hookshot, HOOK)
 
 
 def token_codes(way):
@@ -8014,6 +8052,7 @@ GIFT_PLACES = {
     "gallery_market": ("C", (-14.2, 100.1, -12.4)),        # (HitTargetStartPos)
     "gallery_kakariko": ("A", (-58.5, 91.4, 62.6)),        # (HitTargetStartPos)
     "cucco_lady": ("C", (-73.9, 99.5, 82.9)),              # (CatchCucco_GoalPoint)
+    "talon_bottle": ("C", (-52.4, 150.7, 199.3)),          # (Npc_Hylia_Talon_Child, at the ranch once he is home)
     "archery_heart": ("A", (69.5, 115.0, 36.3)),           # (HorsebackArcheryPlayerPos)
     "archery_quiver": ("A", (69.5, 115.0, 36.3)),
     "rolling_goron": ("C", (-10.3, 109.6, -16.5)),         # (Npc_Goron_006_Child)
@@ -8124,7 +8163,7 @@ def marks(data):
                     turned = struct.unpack_from("<3f", data, v + 8)
                 elif k == "Dynamic" and t == 0xC1:
                     dyn = v
-            if gyaml in MARKS or gyaml == SKULLTULA or gyaml.startswith("Obj_TBox") or gyaml in HEART_ACTORS or gyaml == CONTAINER or gyaml == SUN_ACTOR or gyaml.startswith("Obj_Pot"):
+            if gyaml in MARKS or gyaml == SKULLTULA or gyaml.startswith("Obj_TBox") or gyaml in HEART_ACTORS or gyaml == CONTAINER or gyaml == SUN_ACTOR or gyaml == RUTO_ACTOR or gyaml.startswith("Obj_Pot"):
                 words = {}
                 for dk, dt, dv, _ in entries(data, dyn, keys) if dyn is not None else ():
                     words[dk] = (strings[dv] if dv < len(strings) else "") if dt == 0xA0 else dv
@@ -8212,9 +8251,9 @@ def shut_door(rule, progression):
     """a check's rule with the Door of Time shut: a way that takes the stones' items (the Bomb Bag and the Boomerang) takes the
     Silver Scale too, where it gates. The Sapphire needs Ruto's Letter, got by diving, and the tables count it as held
     (too much for a child's way that takes both, never too little)"""
-    if rule is None or SSC not in progression:
+    if rule is None or LETTER_AS not in progression:
         return rule
-    return each(lambda way: frozenset(way) | {SSC} if frozenset((BB, BM)) <= frozenset(way) else way, rule)
+    return each(lambda way: frozenset(way) | {LETTER_AS} if frozenset((BB, BM)) <= frozenset(way) else way, rule)
 
 
 def castle_keys(rule, key_sets):
@@ -8231,7 +8270,7 @@ def time_late(h, area, rule, progression):
     blocks = found and found[0] and all("Song of Time" in way for way in found[0])
     if rule is None or not (area in TIME_LATE_AREAS or area in DOOR_ADULT_AREAS and blocks):
         return rule
-    stones = (ADULT | {SSC}) & frozenset(progression)
+    stones = (ADULT | {LETTER_AS}) & frozenset(progression)
     return each(lambda way: frozenset(way) | stones, rule)
 SONG_GROWN = frozenset((ZL, SARIA, TIME, STORMS))   # (what an adult's check asks for)
 SONG_ADULT = ADULT | {ZL, SARIA, TIME}              # (what an adult's lesson asks for: an adult, without the Song of Storms)
@@ -8683,6 +8722,28 @@ SUN_ITEM = "Item_Arrow_Fire"
 SUN_FOLDER = "HyruleField"
 SUN_NAME = "Fire Arrows, the sun's shot from the lake's island"
 SUN_FROM = 28
+
+
+# ---- Ruto's Letter (placement 53, the owner 2026-12-02: an item of the shuffle, with Quest rewards) ----
+# The letter lies at the bottom of Lake Hylia, an object of the child's Hyrule Field map (Obj_Bottle_Letter, RUTO_SPOT),
+# and is got filled in a bottle (Item_Bottle_Letter). It takes part as the lake's Fire Arrows do: the letter in the
+# pool, the spot giving what a lying piece may give, the game's side giving the seed's item when it is picked up
+# (host/hos_main.c, the check's name "Ruto's Letter, ..."). Its rule: a child with the Silver Scale (the dive). The
+# letter is a gating item: King Zora moves aside for it alone, so what the rules asked the Silver Scale for in its
+# place they ask the letter for (LETTER_AS, letter_takes). No shop's shelf holds it or the milk bottle (SHELF_NEVER:
+# DisplayShop sells a bottle's contents into an empty bottle, bug 113), no Gold Skulltula or pot drops them.
+RUTO_FROM = 53
+RUTO_SPOT = 0x69478be843d2c62
+RUTO_ACTOR = "Obj_Bottle_Letter"
+RUTO_FOLDER = "HyruleField"
+RUTO_NAME = "Ruto's Letter, at the bottom of Lake Hylia"
+RUTO_NEED = CHILD | {SSC}
+SHELF_NEVER = frozenset((RUTO, MILK))
+
+
+def ruto_letter(data):
+    """Ruto's Letter in a map file: [(hash, place)]"""
+    return [(h, pos) for h, gyaml, pos, _, _ in marks(data) if gyaml == RUTO_ACTOR and h == RUTO_SPOT]
 
 
 def sun_arrows(data):
@@ -9854,7 +9915,7 @@ def dungeon_rule(h, area, progression, pool=frozenset(), open_door=False, ages=T
 # NOT SEEN IN PLAY.
 OVERWORLD_FROM = 23
 OVERWORLD_RULES_FILE = "overworld_rules.json"
-OVERWORLD_AP_ITEMS = {("Buy Deku Stick (1)", 1): S, ("Zeldas Letter", 1): "Item_ZeldaLetter"}
+OVERWORLD_AP_ITEMS = {("Buy Deku Stick (1)", 1): S, ("Zeldas Letter", 1): "Item_ZeldaLetter", ("Rutos Letter", 1): "Item_Bottle_Letter"}   # (Rutos Letter: a line of the check rules' file, placement 53)
 OVERWORLD_KILL = frozenset((S, SL, BM, BB))
 # Bombchu Bowling has been open from the start in every seed since fixes 59 (ALWAYS_EXP, CHU_LOGIC: no longer after
 # Dodongo's Cavern), and the game lends its Bombchus: its two prizes ask for a child out of the forest alone, not bombs
@@ -9935,8 +9996,9 @@ def overworld_own(variant, placement):
 # that can't be reached without it (overworld_logic.py letter_checks), and from PLAY_RULES_FROM each of their ways takes
 # letter_takes. (Shuffling the letter, later: the letter itself, there.)
 def letter_takes(progression):
-    """what Ruto's Letter takes: the Silver Scale, to dive for it, where the seed shuffles it"""
-    return frozenset((SSC,)) & frozenset(progression)
+    """what Ruto's Letter takes: the letter itself where the seed shuffles it (RUTO, placement 53); else the Silver
+    Scale, to dive for it, where the seed shuffles that"""
+    return frozenset((RUTO,)) if RUTO in progression else frozenset((SSC,)) & frozenset(progression)
 
 
 def letter_rule(rule, progression):
@@ -11188,6 +11250,7 @@ def main():
     pieces = collections.OrderedDict()  # a Piece of Heart lying in the world: hash -> [area, position]
     bosses = {}                          # the same of a boss's Heart Container in pieces (placement 12): hash -> its dungeon
     suns = set()                         # the same of Lake Hylia's Fire Arrows in pieces (SUN_FROM)
+    rutos = set()                        # the same of Ruto's Letter at the lake's bottom (RUTO_FROM)
     pots = collections.OrderedDict()     # a pot of the tables taking part (Pots): hash -> [area, position]
     pot_table = pot_actors() if a.pots else {}
     placed = collections.defaultdict(list)   # (Pots: a map file -> its actors' (hash, place, dungeon room), for RULE_AS)
@@ -11249,6 +11312,14 @@ def main():
                     maps[h].add(rel.split("/")[-1])
                     pieces.setdefault(h, [folder, pos])
                     suns.add(h)
+            except (ValueError, struct.error, IndexError):
+                pass
+        if placement >= RUTO_FROM and a.quests and folder == RUTO_FOLDER:   # (Ruto's Letter at the lake's bottom, with Quest rewards)
+            try:
+                for h, pos in ruto_letter(data):
+                    maps[h].add(rel.split("/")[-1])
+                    pieces.setdefault(h, [folder, pos])
+                    rutos.add(h)
             except (ValueError, struct.error, IndexError):
                 pass
         try:   # (every Gold Skulltula, whatever the setting: its token is counted for the Skulltula house, placement 12)
@@ -11413,8 +11484,8 @@ def main():
     by_gift = {FAIRY_PRICES[flow][2]: price for flow, price in fairy_cost.items()}
     gifts.update((h, g._replace(need=frozenset(g.need) | wallet_need(by_gift[g.key]))) for h, g in list(gifts.items())
                  if g.key in by_gift and isinstance(g.need, (set, frozenset)))
-    if placement >= BOTTLE_FROM and any(g.item == BOTTLE for g in gifts.values()):   # (a bottle shuffled: a gating item, bug 84)
-        PROGRESSION = PROGRESSION | {BOTTLE}
+    if placement >= BOTTLE_FROM and any(g.item in (BOTTLE, MILK) for g in gifts.values()):   # (a bottle shuffled: a gating item, bug 84)
+        PROGRESSION = PROGRESSION | {BOTTLE} | ({MILK} if any(g.item == MILK for g in gifts.values()) else frozenset())   # (COUNTS_AS)
     # (a string seed: the same on every Python 3. The seeds made before --event-chests keep their shuffle without it)
     logic = logic_now   # (without the event chests or the songs no gating item moves: nothing to ask)
     rng = random.Random("stage2:%d:%d:%d%s%s%s" % (seed, which, min(keys_mode, 1), ":events" if a.event_chests else "", ":logic" if logic else "",
@@ -11428,6 +11499,11 @@ def main():
         PROGRESSION = PROGRESSION | DUNGEON_GATES
     if suns and placement >= PLAY_RULES_FROM:   # (the Fire Arrows, shuffled with their own spot: fire's other way, bug 182)
         PROGRESSION = PROGRESSION | {SUN_ITEM}
+    global LETTER_AS
+    LETTER_AS = SSC
+    if rutos:   # (Ruto's Letter shuffled: a gating item, asked for itself where the Silver Scale stood for it, RUTO_FROM)
+        PROGRESSION = PROGRESSION | {RUTO}
+        LETTER_AS = RUTO
     pool = frozenset(s[1] for s in spots.values())
 
     door_rules = a.open_door or (a.door_song and _TIME in PROGRESSION)   # (DOOR_SONG with the songs shuffled)
@@ -11654,9 +11730,9 @@ def main():
     lying = collections.ChainMap(pieces, pots)   # (the pieces lying in the world, and the pots taking part: their rules alike)
     heart_asks = lambda h: (skull_door if h in bosses else door)(step((lambda n: each(song_need, n, moved_song(h, lying[h][0])) if a.songs else n)(
         (lambda n: each(quest_need, n, lying[h][0], placement >= 12, deep) if a.quests else n)(
-            own_rule(h, lying[h][0], lambda: boss_need(bosses[h]) if h in bosses else (boss_need("WaterTemple") | {BOW}) if h in suns else
+            own_rule(h, lying[h][0], lambda: boss_need(bosses[h]) if h in bosses else (boss_need("WaterTemple") | {BOW}) if h in suns else RUTO_NEED if h in rutos else
                      TUNIC_DRY[h] if deep and h in TUNIC_DRY else heart_rule(h, lying[h][0]))))), h, lying[h][0])
-    piece_own = lambda h: CONTAINER if h in bosses else SUN_ITEM if h in suns else HEART   # (what a piece's, a container's or the sun's spot holds of its own)
+    piece_own = lambda h: CONTAINER if h in bosses else SUN_ITEM if h in suns else RUTO if h in rutos else HEART   # (what a piece's, a container's or the sun's spot holds of its own)
     if a.dampe_hookshot:   # (Shuffle Dampe's Hookshot: a Skulltula's and a piece's rule too, wherever it is written: hook_asks)
         skull_plain, heart_plain = skull_asks, heart_asks
         skull_asks = lambda h, at=None: (lambda n, area: each(hook_need, n, HOOK_OR.get(h)) if hook_asks(area, h=h) else n)(
@@ -11742,7 +11818,7 @@ def main():
     holds = {}
     if placement >= SHUFFLED_FROM:
         joined.update((h, [skulls[h][0], TOKEN, None, None, "skulltula", skulls[h][1], ""]) for h in able)
-        joined.update((h, [pieces[h][0], piece_own(h), None, None, "piece", pieces[h][1], ""]) for h in pieces if a.heart_pieces or h in suns)
+        joined.update((h, [pieces[h][0], piece_own(h), None, None, "piece", pieces[h][1], ""]) for h in pieces if a.heart_pieces or h in suns or h in rutos)
         joined.update((h, [pots[h][0], pot_own(h, placement), None, None, "pot", pots[h][1], ""]) for h in pots)   # (Pots)
         kinds = {s[1] for s in spots.values()} | {s[1] for s in joined.values()}
         skull_may = frozenset(i for i in kinds if skulltula_holds(i, PROGRESSION))
@@ -11750,7 +11826,7 @@ def main():
         for h, s in joined.items():
             spots[h] = s
             needs[h] = skull_asks(h) if s[4] == "skulltula" else heart_asks(h)
-            holds[h] = skull_may if s[4] in ("skulltula", "pot") else piece_may | {CONTAINER} if h in bosses else piece_may | {SUN_ITEM} if h in suns else piece_may
+            holds[h] = skull_may if s[4] in ("skulltula", "pot") else piece_may | {CONTAINER} if h in bosses else piece_may | {SUN_ITEM} if h in suns else piece_may | {RUTO} if h in rutos else piece_may
     if a.master_sword:   # (the pedestal: what the pouch takes by name; the sword on no shelf, no scrub's sale and no Skulltula)
         every = {s[1] for s in spots.values()}
         holds[gift_hash(MASTER_GIFT.key)] = frozenset(i for i in every if pedestal_holds(i))
@@ -11759,6 +11835,11 @@ def main():
                 holds[h] = frozenset(every - {MASTER})
             elif h in holds and (s[4] == "skulltula" and placement < MASTER_SKULLS_FROM or KEYS_ENDING_FROM <= placement < MASTER_POTS_FROM and s[4] in ("pot", "piece")):
                 holds[h] = holds[h] - {MASTER}   # (placement 32 only: a pot's drop was a pick-up's pack, which the sword had none of; MASTER_POTS_FROM)
+    if any(s[1] in SHELF_NEVER for s in spots.values()):   # (a shelf holds no filled bottle: SHELF_NEVER)
+        every = frozenset(s[1] for s in spots.values())
+        for h, s in spots.items():
+            if s[4] == "shop":
+                holds[h] = (holds[h] if h in holds else every) - SHELF_NEVER
     if placement >= RAINY_FROM:   # (a check there only for a while: junk only, RAINY_ONLY)
         junk = frozenset(i for i in {s[1] for s in spots.values()} if junk_holds(i))
         holds.update((h, junk) for h in JUNK_ONLY if h in spots)
@@ -11895,6 +11976,7 @@ def main():
         needs = {h: each(stick_need, n, a.letter, bolero) for h, n in needs.items()}
     if dungeon_on:   # (no more ways than the tracker reads: fit_rule)
         needs = {h: fit_rule(n) for h, n in needs.items()}
+    KING_ZORA[0] = needs.get(gift_hash("diving")) if rutos else None   # (the letter's bottle a bottle once he can take it: counted_as)
     if a.start:   # (Starting items: held from the start, start_need; one of each but the songs out of the pool, START_JUNK)
         needs = {h: start_need(n, start_held(a.start)) for h, n in needs.items()}
         for c in a.start:
@@ -12036,7 +12118,7 @@ def main():
             heart_drops[h] = item
         elif s[4] == "pot":   # (every pot taking part drops its item, its own a Deku Nut bundle: POT_OWN)
             pot_drops[h] = item
-    if joined and any(not drop_ok(h, i) for h, i in skull_drops.items()) | any(not (piece_holds(i) or h in bosses and i == CONTAINER or h in suns and i == SUN_ITEM) for h, i in heart_drops.items()):
+    if joined and any(not drop_ok(h, i) for h, i in skull_drops.items()) | any(not (piece_holds(i) or h in bosses and i == CONTAINER or h in suns and i == SUN_ITEM or h in rutos and i == RUTO) for h, i in heart_drops.items()):
         sys.exit("a Gold Skulltula or a Piece of Heart was given what it may not hold: nothing written")
 
     # ---- the Gold Skulltulas: their tokens and the chests' rupees and supplies change places ----
@@ -12048,7 +12130,7 @@ def main():
             gives, skull_drops, spheres, gated = gate_skulltulas(
                 random.Random("skulltulas gated:%d:%d:%d" % (seed, a.skulltulas, len(able))), gives, skull_drops,
                 able, needs, {h: skull_asks(h) for h in able}, fixed,
-                never=((SSC,) if a.quests else ()) + (tuple(SHOP_GATES) if a.shops else ()) + (tuple(SONG_GATES | SONG_MORE) if a.songs else ()),
+                never=((SSC, RUTO) if a.quests else ()) + (tuple(SHOP_GATES) if a.shops else ()) + (tuple(SONG_GATES | SONG_MORE) if a.songs else ()),
                 keep=frozenset(lesson_only))
             print("Gold Skulltulas: %d gating item%s now dropped by one" % (gated, "" if gated == 1 else "s"))
         for h, item in skull_drops.items():
@@ -12074,7 +12156,7 @@ def main():
             gives, heart_drops, spheres, gated = gate_skulltulas(
                 random.Random("hearts gated:%d:%d" % (seed, len(pieces))), gives, heart_drops, list(pieces), needs,
                 {h: heart_asks(h) for h in pieces}, fixed, token=HEART,
-                never=((SSC,) if a.quests else ()) + (tuple(SHOP_GATES) if a.shops else ()) + (tuple(SONG_GATES | SONG_MORE) if a.songs else ()),
+                never=((SSC, RUTO) if a.quests else ()) + (tuple(SHOP_GATES) if a.shops else ()) + (tuple(SONG_GATES | SONG_MORE) if a.songs else ()),
                 keep=frozenset(lesson_only))
         else:
             print("Heart Pieces: nothing moves without the logic (Major items, or Songs)")
@@ -12089,6 +12171,8 @@ def main():
                 len(pieces) - len(bosses) - len(suns), len(bosses), len(heart_drops), sum(1 for i in heart_drops.values() if i in PROGRESSION)))
     if suns:
         print("Lake Hylia's Fire Arrows: a check, giving %s" % next((heart_drops.get(h, SUN_ITEM) for h in suns)))
+    if rutos:
+        print("Ruto's Letter: an item of the shuffle; its place at the lake's bottom a check, giving %s" % next((heart_drops.get(h, RUTO) for h in rutos)))
 
     if pot_drops:   # (Pots: their drops, pick-ups as a Skulltula's are, with their families' tiers)
         if any(not drop_ok(h, i) for h, i in pot_drops.items()):
@@ -13222,7 +13306,7 @@ def main():
                 return pack_files[rel] if rel in pack_files else unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts)
             folder = os.path.join(romfs, "RSDB")
             for base, look, of_boss in ((HEART, PIECE_LOOK, False), (CONTAINER, CONTAINER_LOOK, True)):
-                given = sorted({i for h, i in heart_drops.items() if (h in bosses) == of_boss and h not in suns and i != base})
+                given = sorted({i for h, i in heart_drops.items() if (h in bosses) == of_boss and h not in suns and h not in rutos and i != base})
                 made = {}
                 for k, item in enumerate(given):
                     name = look % k
@@ -13241,7 +13325,7 @@ def main():
                     table = piece_rows_many(table, kind, list(made.items()), base)
                     shop_files["RSDB/" + n] = table
                     shop_sizes["RSDB/" + (n[:-3] if n.lower().endswith(".zs") else n)] = len(table)
-                renamed = {h: made[i] for h, i in heart_drops.items() if i in made and (h in bosses) == of_boss and h not in suns}
+                renamed = {h: made[i] for h, i in heart_drops.items() if i in made and (h in bosses) == of_boss and h not in suns and h not in rutos}
                 shown = 0
                 for h in renamed:
                     for file in maps.get(h, ()):
@@ -13476,7 +13560,7 @@ def main():
             "  %d. %s" % (k + 1, ", ".join("%s (%s)" % (i, next(spots[h][0] for h in gives if gives[h] == i) if i in gives.values() else
                                                       next(skulls[h][0] for h in skull_drops if skull_drops[h] == i) + ", a Gold Skulltula"
                                                       if i in skull_drops.values() else
-                                                      next(pieces[h][0] + (", the boss's Heart Container" if h in bosses else ", where Lake Hylia's Fire Arrows lay" if h in suns else ", where a Piece of Heart lay") for h in heart_drops if heart_drops[h] == i)
+                                                      next(pieces[h][0] + (", the boss's Heart Container" if h in bosses else ", where Lake Hylia's Fire Arrows lay" if h in suns else ", where Ruto's Letter lay" if h in rutos else ", where a Piece of Heart lay") for h in heart_drops if heart_drops[h] == i)
                                                       if i in heart_drops.values() else "its own chest")
                                            for i in sphere)) for k, sphere in enumerate(spheres)]
     area_now = None
@@ -13496,13 +13580,15 @@ def main():
     if a.heart_pieces:
         spoiler += ["", "Pieces of Heart lying in the world and the bosses' Heart Containers (area, position -> what it gives)"]
         for h in sorted(pieces, key=lambda q: (pieces[q][0], str(pieces[q][1]), q)):
-            spoiler.append("  %-22s %-26s -> %s" % (pieces[h][0], str(pieces[h][1]), heart_drops.get(h, "(its container)" if h in bosses else "(its Fire Arrows)" if h in suns else "(its piece)")))
+            spoiler.append("  %-22s %-26s -> %s" % (pieces[h][0], str(pieces[h][1]), heart_drops.get(h, "(its container)" if h in bosses else "(its Fire Arrows)" if h in suns else "(its letter)" if h in rutos else "(its piece)")))
     if pots:
         spoiler += ["", "Pots (area, position -> what it drops)"]
         for h in sorted(pots, key=lambda q: (pots[q][0], str(pots[q][1]), q)):
             spoiler.append("  %-22s %-26s -> %s" % (pots[h][0], str(pots[h][1]), pot_drops.get(h, POT_OWN)))
     if suns and not a.heart_pieces:
         spoiler += ["", "Lake Hylia's Fire Arrows -> %s" % next(heart_drops.get(h, "(its Fire Arrows)") for h in suns)]
+    if rutos and not a.heart_pieces:
+        spoiler += ["", "Ruto's Letter's place at the lake's bottom -> %s" % next(heart_drops.get(h, "(its letter)") for h in rutos)]
     if a.dry_run:
         print("\n".join(spoiler[:50]))
         print("(dry run: nothing written)")
@@ -13718,7 +13804,7 @@ def main():
                                       [(pots[h][0], pots[h][1], user_ages(check_ages(maps[h]), user_found.get(h)), tneeds.get(h) or heart_asks(h), "Pot", h, pot_drops.get(h, POT_OWN))
                                        for h in pots] +
                                       [(pieces[h][0], pieces[h][1], user_ages(check_ages(maps[h]), user_found.get(h)), tracked(h, needs.get(h) or heart_asks(h), bosses.get(h)),
-                                        "Heart Container, " + BOSS_HEARTS[bosses[h]][1] if h in bosses else SUN_NAME if h in suns else named("Piece of Heart", h, pieces[h][0], pieces[h][1]), h,
+                                        "Heart Container, " + BOSS_HEARTS[bosses[h]][1] if h in bosses else SUN_NAME if h in suns else RUTO_NAME if h in rutos else named("Piece of Heart", h, pieces[h][0], pieces[h][1]), h,
                                         heart_drops.get(h, piece_own(h))) for h in pieces],
                                       [(g.area, gift_place(g.key)[1], gift_place(g.key)[0], tneeds[h], g.name, gift_key[h], gives[h], GIFT_STAND.get(g.key))
                                        for h, g in gifts.items() if h in gives and g.key in GIFT_PLACES] +

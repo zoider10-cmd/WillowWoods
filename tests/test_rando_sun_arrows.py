@@ -21,9 +21,9 @@ def main():
     src = open(S.__file__, encoding="utf-8").read()
     main_src = src[src.index("\ndef main():"):]
     assert "if placement >= SUN_FROM and folder == SUN_FOLDER:" in main_src and "suns.add(h)" in main_src, "the arrows are not read from the map"
-    assert "for h in pieces if a.heart_pieces or h in suns)" in main_src, "the arrows take part only with the Heart Pieces setting"
+    assert "for h in pieces if a.heart_pieces or h in suns or h in rutos)" in main_src, "the arrows take part only with the Heart Pieces setting"
     assert '(boss_need("WaterTemple") | {BOW}) if h in suns else' in main_src, "the arrows' rule is not the Water Temple's and the Bow"
-    assert "SUN_ITEM if h in suns else HEART" in main_src, "the arrows' spot does not hold its Fire Arrows of its own"
+    assert "SUN_ITEM if h in suns else RUTO if h in rutos else HEART" in main_src, "the arrows' spot does not hold its Fire Arrows of its own"
     assert main_src.count("h not in suns") == 2, "the arrows are given a Piece of Heart's look (the scene binds the actor by name)"
     assert "SUN_NAME if h in suns else" in main_src, "the arrows' check is not named for the game's side"
     host = open(os.path.join(ROOT, "host", "hos_main.c"), encoding="utf-8").read()

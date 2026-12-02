@@ -3396,6 +3396,9 @@ constexpr LogicItem kLogicItems[] = {
     {"GS", "Golden Scale", {"Golden Scale"}},
     // (the Fire Arrows, placement 52: fire's other way. tools/rando/rando_seed.py SUN_ITEM, bug 182)
     {"FA", "Fire Arrows", {"Fire Arrow"}},
+    // (Ruto's Letter shuffled, placement 53: tools/rando/rando_seed.py RUTO. Held from when it was got, also after King
+    //  Zora took it: host/hos_main.c counts it by the save's IsGet flag)
+    {"RL", "Ruto's Letter", {"Ruto's Letter"}},
 };
 // (a rule's "T<N>": N Gold Skulltula tokens, by the Inventory page's count of them. tools/rando/rando_seed.py token_codes,
 // placement 12: the Skulltula house's rewards)

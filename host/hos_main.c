@@ -987,6 +987,11 @@ static int oot_item_count(Ctx *c, const char *name) {
         const int had = hos_oot_bottles(c);
         return had > n ? had : n;
     }
+    if (!strcmp(name, "Item_Bottle_Letter")) {   /* (held once got, placement 53: the letter leaves its bottle at King Zora, and
+                                                    what it opened stays open. IsGet.Item_Bottle_Letter, OOT_RUTO_GOT) */
+        int got = 0;
+        return oot_gamedata_bool(c, 0x170b5df2u, &got) && got ? 1 : n;
+    }
     if (!oot_mask_alias(name, alias, sizeof alias)) return n;
     const int m = oot_pouch_count(c, alias);
     return n > m ? n : m;
@@ -2671,6 +2676,8 @@ static uint32_t oot_flag_hash(const char *s) {
 }
 
 #define OOT_SUN_CHECK "Fire Arrows, the sun's shot"   /* (tools/rando/rando_seed.py SUN_NAME's start) */
+#define OOT_RUTO_CHECK "Ruto's Letter, at the bottom"   /* (tools/rando/rando_seed.py RUTO_NAME's start) */
+#define OOT_RUTO_SPOT 0x69478be843d2c62ULL   /* (RUTO_SPOT: the lake's Obj_Bottle_Letter) */
 /* (the lock held) the seed's checks with what each gives, and the record of that seed */
 static void oot_tracker_load(const char *stamp) {
     char path[MAX_PATH + 48], line[1100];
@@ -2689,7 +2696,8 @@ static void oot_tracker_load(const char *stamp) {
         snprintf(oot_checks[oot_check_count].item, sizeof oot_checks[0].item, "%s", got >= 10 ? item : "");
         snprintf(oot_checks[oot_check_count].ages, sizeof oot_checks[0].ages, "%s", ages);
         /* (tools/rando/rando_seed.py names such a check "Piece of Heart", and no other kind begins so) */
-        oot_checks[oot_check_count].piece = got >= 9 && (!strncmp(kind, "Piece of Heart", 14) || !strncmp(kind, OOT_SUN_CHECK, sizeof OOT_SUN_CHECK - 1))
+        oot_checks[oot_check_count].piece = got >= 9 && (!strncmp(kind, "Piece of Heart", 14) || !strncmp(kind, OOT_SUN_CHECK, sizeof OOT_SUN_CHECK - 1) ||
+                                                         !strncmp(kind, OOT_RUTO_CHECK, sizeof OOT_RUTO_CHECK - 1))
                                             ? strtoull(hash, NULL, 16) : 0;   /* (and Lake Hylia's Fire Arrows: oot_is_sun) */
         oot_checks[oot_check_count].boss = !strncmp(kind, "Heart Container, ", 17);   /* (the seed's name for a boss's) */
         oot_checks[oot_check_count].key = got >= 9 ? strtoull(hash, NULL, 16) : 0;   /* ("-": 0) */
@@ -3318,6 +3326,11 @@ static int oot_is_piece(const char *name) {
 static int oot_is_sun(const char *name) {
     return !strcmp(name, "Obj_Arrow_Fire") || !strcmp(name, "Item_Arrow_Fire");
 }
+/* (placement 53, tools/rando/rando_seed.py RUTO_SPOT: Ruto's Letter at the bottom of Lake Hylia takes part as a lying
+   piece does: the check's name begins OOT_RUTO_CHECK, the pick-up's add is the object's or the item's name) */
+static int oot_is_ruto(const char *name) {
+    return !strcmp(name, "Obj_Bottle_Letter") || !strcmp(name, "Item_Bottle_Letter");
+}
 static int oot_is_container(const char *name) {
     return !strcmp(name, OOT_CONTAINER) || !strncmp(name, OOT_CONTAINER "_R", sizeof OOT_CONTAINER "_R" - 1);
 }
@@ -3485,6 +3498,18 @@ static int oot_piece_gives(char *out, size_t size, int boss) {   /* (boss: a bos
     oot_piece_chosen = best;   /* (its own check, whatever it gives: the record's, oot_tracker_item) */
     ReleaseSRWLockShared(&oot_checks_lock);
     return other;
+}
+
+/* (Ruto's Letter, OOT_RUTO_SPOT) What the lake's letter gives when the seed made it another item: only at its own check
+   (a letter the seed put in a chest beside a lying Piece of Heart is the letter), and not when the spot holds the letter
+   itself. 0: the add is left as it is, and no lying check is the record's */
+static int oot_ruto_gives(char *out, size_t size) {
+    const int other = oot_piece_gives(out, size, 0);
+    AcquireSRWLockShared(&oot_checks_lock);
+    const int here = oot_piece_chosen >= 0 && oot_piece_chosen < oot_check_count && oot_checks[oot_piece_chosen].piece == OOT_RUTO_SPOT;
+    ReleaseSRWLockShared(&oot_checks_lock);
+    if (!here) oot_piece_chosen = -1;
+    return here && other && strcmp(out, "Item_Bottle_Letter");
 }
 
 /* The record forgotten (the Tracker tab's first row: a new game of the same seed) */
@@ -5863,9 +5888,10 @@ void hos_oot_get_name(Ctx *c, uint64_t node, int kind) {
            spelling with "You got" words. Seen without a window 2026-11-20: Zora's River's piece of a Gold Skulltula
            token said "You got a Piece of Heart!" and "Four pieces form one container". The piece itself is still what
            Link holds up: it is the world's actor) */
-        if (oot_is_piece(name) || !strcmp(name, OOT_PIECE_VALLEY) || oot_is_container(name) || oot_is_sun(name)) {
+        if (oot_is_piece(name) || !strcmp(name, OOT_PIECE_VALLEY) || oot_is_container(name) || oot_is_sun(name) || oot_is_ruto(name)) {
             char gives[64];
-            if (!oot_piece_gives(gives, sizeof gives, oot_is_container(name))) return;
+            /* (Ruto's Letter at the lake's bottom, RUTO_SPOT: only at its own check, oot_ruto_gives) */
+            if (oot_is_ruto(name) ? !oot_ruto_gives(gives, sizeof gives) : !oot_piece_gives(gives, sizeof gives, oot_is_container(name))) return;
             const char *word = gives;
             if (hos_rando_progressive() || oot_magic_family(gives)) {
                 uint64_t saved[31];
@@ -6610,6 +6636,11 @@ int hos_oot_pouch_add(Ctx *c) {
             hos_log("rando: the Fire Arrows lying here are the seed's %s: that is given", gives);
             view = oot_pouch_name(c, view, gives);
             snprintf(name, sizeof name, "%s", gives);
+        } else if (oot_is_ruto(name) && c->x[30] != 0x828d50acULL && oot_ruto_gives(gives, sizeof gives)) {
+            /* (Ruto's Letter at the lake's bottom that the seed made another item gives that item, RUTO_SPOT) */
+            hos_log("rando: the letter lying at the lake's bottom is the seed's %s: that is given", gives);
+            view = oot_pouch_name(c, view, gives);
+            snprintf(name, sizeof name, "%s", gives);
         }
         oot_pot_chosen = -1;
         if (c->x[30] != 0x828d50acULL && oot_pot_again(c, name)) return 1;   /* (Pots: a pot back after a day gives nothing again; before the record) */
@@ -6621,6 +6652,11 @@ int hos_oot_pouch_add(Ctx *c) {
             oot_tracker_item(c, name, shop, price, c->x[30] != 0x828d50acULL);
         }
     }
+    /* (Ruto's Letter shuffled, placement 53: got from a chest or a gift it is put in its bottle with no scene of its own;
+       its IsGet flag, which the Tracker counts it by, is set here whatever way it came) */
+#define OOT_RUTO_GOT 0x170b5df2u   /* IsGet.Item_Bottle_Letter */
+    if (!strcmp(name, "Item_Bottle_Letter") && oot_gamedata_set_bool(c, OOT_RUTO_GOT, 1))
+        hos_log("rando: Ruto's Letter got: IsGet.Item_Bottle_Letter set");
     if (oot_dungeon_item(c, name)) return 1;   /* (a dungeon's map or compass got in another place: its dungeon's flag) */
     /* (bug 42: with no Bomb Bag, the bombs that follow the bag the game is not let give made the inventory's bombs at
        0/0, a slot that can't be used: a bomb added while Link has no bag adds nothing. Here, after the tracker's record
