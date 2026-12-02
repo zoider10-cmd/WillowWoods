@@ -7864,7 +7864,7 @@ def start_lines(codes):
 
 def settings(game):
     """the randomizer's lines of the options file (0 where it does not say)"""
-    got = {"rando_on": 0, "rando_seed": 0, "rando_chests": 0, "rando_keys": 0, "rando_keyrings": 0, "rando_entrances": 0, "rando_entrances_mix": 0, "rando_boss_shuffle": 0, "rando_no_logic": 0, "rando_major": 0, "rando_open_deku": 0, "rando_open_forest": 0,
+    got = {"rando_gerudo_card": 0, "rando_on": 0, "rando_seed": 0, "rando_chests": 0, "rando_keys": 0, "rando_keyrings": 0, "rando_entrances": 0, "rando_entrances_mix": 0, "rando_boss_shuffle": 0, "rando_no_logic": 0, "rando_major": 0, "rando_open_deku": 0, "rando_open_forest": 0,
            "rando_skip_intro": 0, "rando_skip_cutscenes": 0, "rando_skulltulas": 0, "rando_quests": 0, "rando_frogs": 0, "rando_light_arrows": 0,
            "rando_start_rupees": 0, "rando_scrubs": 0, "rando_shops": 0, "rando_progressive": 0, "rando_songs": 0, "rando_heart_pieces": 0,
            "rando_shop_shelves": 0, "rando_sword_shield": 0, "rando_dungeon_rewards": 0, "rando_open_door": 0,
@@ -8098,6 +8098,7 @@ GIFT_PLACES = {
     "talon_bottle": ("C", (-52.4, 150.7, 199.3)),          # (Npc_Hylia_Talon_Child, at the ranch once he is home)
     "archery_heart": ("A", (69.5, 115.0, 36.3)),           # (HorsebackArcheryPlayerPos)
     "archery_quiver": ("A", (69.5, 115.0, 36.3)),
+    "gerudo_card": ("A", (17.8, 110.0, -73.4)),            # (beside Npc_Gerudo_001 at 15.8 110.0 -73.4, who hands the card over)
     "rolling_goron": ("C", (-10.3, 109.6, -16.5)),         # (Npc_Goron_006_Child)
     "goron_tunic": ("A", (5.8, 109.9, -12.1)),             # (Npc_Goron_DaruniaJr_Adult, where he waits in the city's ring)
     "zora_tunic": ("A", (66.1, 119.5, 12.5)),              # (Npc_Zora_KingZora_adult, on his throne)
@@ -8781,7 +8782,7 @@ RUTO_ACTOR = "Obj_Bottle_Letter"
 RUTO_FOLDER = "HyruleField"
 RUTO_NAME = "Ruto's Letter, at the bottom of Lake Hylia"
 RUTO_NEED = CHILD | {SSC}
-SHELF_NEVER = frozenset((RUTO, MILK))
+SHELF_NEVER = frozenset((RUTO, MILK, "Item_Token_Gerudo"))   # (and the Gerudo's Card, CARD: defined below)
 
 
 def ruto_letter(data):
@@ -10344,6 +10345,27 @@ OCARINA_GIFT = Gift("fairy_ocarina", "Dm_Kokiri_0155", (OCARINA,), OCARINA, "Kok
 OCARINA_TIME = "Item_Ocarina_Time"
 OCARINA_TIME_GIFT = Gift("ocarina_time", "Dm_MelodyGet_Time", (OCARINA_TIME,), OCARINA_TIME, "HyruleField",
                          "Zelda's gift at the moat: the Ocarina of Time", ADULT | {"Item_Melody_ZeldaLullaby", "Item_Melody_SariaSong"}, "ocarina")
+# ---- Shuffle the Gerudo's Card (rando_gerudo_card; bug 189, the owner 2026-12-02: "the card is a shortcut") ----
+# The fortress goes by the quest SageOfSpirit's step, not by the card, and the carpenters' rescue itself takes it to Step02
+# (share/design-gerudo-card.md). So the card shuffled gates nothing: the rescue still makes the Gerudo friendly, and the
+# card found anywhere does too, without the rescue (the event of every seed, GERUDO_CARD_EVENT, asked for by the game's side
+# while the card is held). The setting makes the rescue's hand-over a check, "the carpenters' thanks" (Dm_Gerudo_0025's
+# step 120, entry C05: a Dm_SY_GetInEvent call naming the card, the shape gift_items swaps), and its card an item of the
+# pool. Its rule is the cells' (CARD_CELL: one of the jail keys' actors, which share a rule in the tables) without the ways
+# that count the card itself (card_rescue_ways); an adult's where the tables have none. The card on no shop's shelf
+# (SHELF_NEVER: its look and sale there are not known); a Gold Skulltula or a pot drops only listed or gating items, so not
+# the card; a Piece of Heart lying in the world may give it (the add renamed: the pouch holds it, seen 2026-12-02).
+CARD = "Item_Token_Gerudo"
+CARD_GIFT = Gift("gerudo_card", "Dm_Gerudo_0025", (CARD,), CARD, "GerudoFortress", "the carpenters' thanks", GROWN, "card")
+CARD_CELL = 10731814783987785199   # ("Hideout 1 Torch Jail Gerudo Key" and the other three, overworld_rules.json by_actor)
+CARD_TABLE_NAME = "Gerudo Membership Card"
+
+
+def card_rescue_ways(ways):
+    """the table's ways to the fortress's cells (or None) without those that count the card itself: [] when none is left"""
+    return [w for w in ways or [] if CARD_TABLE_NAME not in w]
+
+
 OCARINA_KINDS = {"Dm_Kokiri_0155": (0, 4), "Dm_MelodyGet_Time": (0, 4)}
 # ---- An ocarina a character hands over (bug 162, 2026-11-27) ----
 # A character's gift (Dm_SY_GetInEvent) makes the item's actor and has Link hold it up. The ocarinas' actors are the ones
@@ -10967,6 +10989,7 @@ def main():
     p.add_argument("--start", default=None, help="as rando_start_items=KS,SL,...: a new game starts with them (START_ITEMS)")
     p.add_argument("--free-scarecrow", action="store_true", help="as rando_free_scarecrow=1: a save without a Scarecrow's Song is given L R L R L (FREE_SCARECROW_FILE); moves no item")
     p.add_argument("--castle-guards", action="store_true", help="as rando_castle_guards=1: a castle guard who spots young Link lets him pass (castle_guards_pass); moves no item")
+    p.add_argument("--gerudo-card", action="store_true", help="as rando_gerudo_card=1: the carpenters' thanks is a check and the Gerudo's Card an item of the shuffle (CARD_GIFT); it gates nothing")
     p.add_argument("--ocarinas", action="store_true", help="as rando_ocarinas=1: both ocarinas are items of the shuffle (OCARINA_GIFT, OCARINA_TIME_GIFT); with Songs on")
     p.add_argument("--epona-song", action="store_true", help="as rando_epona_song=1: the first time an adult plays Epona's Song where Link can ride, Epona is his (epona_song_flows); moves no item")
     p.add_argument("--chest-size", action="store_true", help="as rando_chest_size=1: a chest holding a major item is a big chest, any other a small one (CHEST_SIZES); moves no item")
@@ -11073,6 +11096,7 @@ def main():
     a.door_song = not a.open_door and ini["rando_open_door"] == 2   # (DOOR_SONG: the door by the Song of Time)
     a.open_door = a.open_door or ini["rando_open_door"] == 1
     a.master_sword = a.master_sword or ini["rando_master_sword"] == 1   # (Shuffle the Master Sword: MASTER_GIFT)
+    a.gerudo_card = a.gerudo_card or ini["rando_gerudo_card"] == 1   # (Shuffle the Gerudo's Card: CARD_GIFT)
     # (Dampe's Hookshot: shuffled in every seed from placement 19 (DAMPE_HOOK_FROM); before, by the setting it had for a
     #  day, rando_dampe_hookshot, which a seed made with it keeps: its stamp says " dampe hookshot 1")
     a.dampe_hookshot = a.dampe_hookshot or ini.get("rando_dampe_hookshot", 0) == 1
@@ -11155,7 +11179,8 @@ def main():
                                                                (" test drops %08x" % (zlib.crc32(repr(sorted(drops.items())).encode()) & 0xffffffff) if drops else "") +
                                                                (" test pickups " + ",".join(pickups) if pickups else "") +
                                                                (" test chests %08x" % (zlib.crc32(repr(sorted(test_chests.items())).encode()) & 0xffffffff) if test_chests else "") +
-                                                               (" test gifts %08x" % (zlib.crc32(repr(sorted(test_gifts)).encode()) & 0xffffffff) if test_gifts else ""))
+                                                               (" test gifts %08x" % (zlib.crc32(repr(sorted(test_gifts)).encode()) & 0xffffffff) if test_gifts else "") +
+                                                               (" gerudo card 1" if a.gerudo_card else ""))
     # (the settings that move no item: on the second line, QOL_STAMP)
     qol = "".join(word for word in QOL_STAMP if word + " " in rest or word + "\n" in rest)
     rest = stamp_settings(rest)
@@ -11451,6 +11476,9 @@ def main():
         spots[gift_hash(OCARINA_GIFT.key)] = [OCARINA_GIFT.area, OCARINA_GIFT.item, None, None, "gift", OCARINA_GIFT.name, ""]
         gifts[gift_hash(OCARINA_TIME_GIFT.key)] = OCARINA_TIME_GIFT   # (not a gating item: OCARINA_TIME)
         spots[gift_hash(OCARINA_TIME_GIFT.key)] = [OCARINA_TIME_GIFT.area, OCARINA_TIME, None, None, "gift", OCARINA_TIME_GIFT.name, ""]
+    if a.gerudo_card:   # (Shuffle the Gerudo's Card: the carpenters' thanks a spot, its card in the pool; not a gating item, CARD_GIFT)
+        gifts[gift_hash(CARD_GIFT.key)] = CARD_GIFT
+        spots[gift_hash(CARD_GIFT.key)] = [CARD_GIFT.area, CARD_GIFT.item, None, None, "gift", CARD_GIFT.name, ""]
     magic_chest = None
     if a.magic:   # (Magic and the fairies' gifts: the other three fountains, and magic twice in the pool)
         PROGRESSION = PROGRESSION | {MAGIC_DOUBLE}
@@ -11741,6 +11769,8 @@ def main():
             made = over_rule(h, s[0], name=OVERWORLD_GIFTS.get(gifts[h].key)) if over and gifts[h].key in OVERWORLD_GIFTS else None
             if made is None and placement >= OWN_FROM and h in over_own:   # (a gift with a rule of our own: the secret scrubs' hearts)
                 made = over_rule(h, s[0])
+            if gifts[h].key == CARD_GIFT.key and over and card_rescue_ways(over.get(CARD_CELL)):   # (the cells' rule, the card's own ways left out)
+                made = over_rule(h, s[0], ways=card_rescue_ways(over.get(CARD_CELL)))
             if gifts[h].key in MASK_GIFTS and placement >= MASKS_FROM:   # (the Forest Stage: a mask from the Happy Mask Shop, MASK_EXPS)
                 made = mask_need(made)
         else:
