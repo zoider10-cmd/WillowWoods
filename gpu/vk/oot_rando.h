@@ -176,7 +176,7 @@
       "What the Great Fairies ask as an offering for their gift. As the shops: rolled as the shops' prices are (the game's own when Shops is off). The game's own: 25 to 500 rupees, as the game has them. Low prices, Affordable: rolled as those shop prices are, whatever Shops is. A price asks for a wallet that holds it.", \
       "As the shops", "The game's own", "Low prices", "Affordable") \
     X(ARCHERY_WINS, "Archery games won", "rando_archery_wins", \
-      "At the end of a round of the Market's and Kakariko's shooting galleries and of the Gerudo horseback archery, Link wins the prize whatever his score: the galleries' prize, and at the horseback archery the 1000 and 1500 points prizes (the Piece of Heart first, then the quiver's). Moves no item: it can be turned on for a seed being played.", \
+      "At the end of a round of the Market's and Kakariko's shooting galleries and of the Gerudo horseback archery, Link wins the prize whatever his score: the galleries' prize, and at the horseback archery the 1000 and 1500 points prizes (the Piece of Heart first, then the quiver's). At Bombchu Bowling, a round that runs out of Bombchus is won too. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On") \
     X(FAST_PUSH, "Faster block pushing", "rando_fast_push", \
       "Link pushes and pulls the movable blocks twice as fast: the Forest Temple's, Dodongo's Cavern's, the Fire, Shadow and Spirit Temples' blocks, the Armos and Goron statues and the graveyard's tombstones. Not tried in play yet. Moves no item: it can be turned on for a seed being played.", \
