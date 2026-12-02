@@ -155,6 +155,8 @@ void remake() {   // (the swapchain made again)
     out.clear();
     dev.swapchain_generation++, dev.swapchain++, next_image = 0, out_of_date = false;
 }
+bool swapchain_has_size() { return true; }   // (vk_main.cpp: the surface is not 0 x 0)
+void retire_swapchain() {}   // (the held image's remake lets the old chain go first: the model's remake() is the new one)
 bool create_swapchain(uint32_t, uint32_t) { remake(); return true; }
 void engine_lets_go() { for (auto& s : fences) if (s.at == kNever) s.at = now_ns; }
 void hide() {   // (the window hidden: what is out and not given back yet stays so, an image asked for ahead too)

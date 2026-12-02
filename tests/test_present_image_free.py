@@ -92,6 +92,8 @@ int64_t fps_clock() { return 0; }
 template<class... T> void logf(const char*, T...) {}
 void present_thread_drain() {}
 bool invalidate_lost_surface(VkResult) { return true; }
+bool swapchain_has_size() { return true; }   // (vk_main.cpp: the surface is not 0 x 0)
+void retire_swapchain() {}   // (the held image's remake lets the old chain go first)
 bool create_swapchain(uint32_t, uint32_t) { return true; }
 struct Lost {};
 int lost_reports = 0;

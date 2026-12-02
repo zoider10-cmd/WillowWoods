@@ -1009,6 +1009,16 @@ bool open_window_surface(bool log_failure);
 void window_size(uint32_t* width, uint32_t* height);
 }
 
+/// Whether the window's surface has a size now, so that create_swapchain can get as far as making one: false while the
+/// surface says 0 x 0 (a minimised window). For the held image's remake (vk_replay.cpp), which lets the old swapchain go
+/// first and so must not when none can follow. A surface that is gone or can't be asked: true, create_swapchain's to handle
+bool swapchain_has_size() {
+    if (!dev.surface) return true;
+    VkSurfaceCapabilitiesKHR caps;
+    if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(dev.physical, dev.surface, &caps) != VK_SUCCESS) return true;
+    return caps.currentExtent.width == UINT32_MAX || (caps.currentExtent.width && caps.currentExtent.height);
+}
+
 bool create_swapchain(uint32_t width, uint32_t height) {
     present_thread_drain();   // (no present of the old swapchain still being made on the presenter thread)
     if (!dev.surface) {

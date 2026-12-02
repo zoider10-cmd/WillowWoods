@@ -6216,8 +6216,17 @@ void present_image(VkImage src, uint32_t sw, uint32_t sh, const int crop[4], VkI
                 if (remakes < 1000) remakes++;
                 present_thread_drain();   // (before the queue's lock: the presenter takes it)
                 std::lock_guard qk(dev.present_mu);
-                create_swapchain(dev.swap_extent.width, dev.swap_extent.height);   // (the held image let go at the next present)
-                held_since = now;   // (not made, a window with no size: tried again only after the next wait, not at each present)
+                // (Longshot dae49479, its #2727) The old swapchain, its image held, is let go first and never passed as
+                // oldSwapchain: AMD's Windows driver (26.11.2, an RX 9070 XT's and an RX 9060 XT's logs) given it did not
+                // return from vkCreateSwapchainKHR for 20 s, or ever, the queue's lock held all that time, the recorder and
+                // the game stopped with it. A window with no size (minimised) can have no swapchain made: its old one is
+                // kept, and this is tried again only after the next wait, not at each present
+                if (swapchain_has_size()) {
+                    const uint32_t width = dev.swap_extent.width, height = dev.swap_extent.height;
+                    retire_swapchain();
+                    create_swapchain(width, height);   // (not made: the chain is gone, made by the next present as after a resize)
+                }
+                held_since = now;
             }
             return;
         }
