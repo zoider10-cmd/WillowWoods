@@ -4281,6 +4281,50 @@ static void oot_bottle_got(Ctx *c, int64_t now) {
         hos_log("rando: a bottle is held and IsGet.Item_Bottle was not set (a bottle got filled): set, for the bean-soil Gold Skulltulas");
 }
 
+/* (bug 189, the owner 2026-12-01: "added gerudo card doesnt seem to work") The fortress never asks for the Gerudo's Card:
+   every Gerudo is a guard while the quest SageOfSpirit is at or before Step01, and the carpenters' rescue is what takes it to
+   Step02 (share/design-gerudo-card.md). So a card from anywhere else (the one Gerudo guards don't jail Link adds, the Debug
+   tab's, one day a chest's) did nothing. Setting the list's step from here does not move the guards (the owner's test); the
+   game's own step, in an event of the seed's, does (tools/rando/rando_seed.py gerudo_card_flow: seen without a window with and
+   without it, then by the owner with a window, 2026-12-02). So on a seed that has that event, each second, while Link holds
+   the card and the quest is still at Ready or Step01, the event is asked for: not during another event or a map's loading,
+   and again only ten seconds later if the step has not moved. The carpenters' boss's scene in front of the fortress, which
+   takes the quest to Step01, is marked done first, as in the owner's test. Any later step is left alone: the quest never
+   goes back. */
+#define OOT_CARD_ITEM "Item_Token_Gerudo"
+#define OOT_CARD_EVENT "WillowGerudoCard"
+#define OOT_CARD_STEP 0x19189e9du     /* Step_SageOfSpirit */
+#define OOT_CARD_READY 0x17bfaa46u    /* Ready */
+#define OOT_CARD_STEP01 0xeb62add9u   /* Step01 */
+#define OOT_CARD_MET 0x8b637637u      /* GerudoValley_Npc_Hylia_012_Adult_GarudoIntroduce */
+static void oot_gerudo_card(Ctx *c, int64_t now, uint64_t actor) {
+    static int64_t next_at, asked_at;
+    static int seeded = -1;   /* (whether the seed in the game folder has the event: looked for once) */
+    if (oot_check_count <= 0 || now < next_at) return;
+    next_at = now + 1000000000LL;   /* (each second) */
+    if (seeded < 0) {
+        char path[MAX_PATH + 96];
+        FILE *f = oot_game_file(path, sizeof path, "mods/rando-seed/romfs/Event/EventFlow/" OOT_CARD_EVENT ".bfevfl.zs") ? fopen(path, "rb") : NULL;
+        seeded = f != NULL;
+        if (f) fclose(f);
+        hos_log("rando: the Gerudo's Card: the seed has %s event %s", seeded ? "the" : "no", OOT_CARD_EVENT);
+    }
+    if (!seeded) return;
+    uint32_t step = 0;
+    if (!oot_gamedata_enum(c, OOT_CARD_STEP, &step, 0)) return;
+    if (step != OOT_CARD_READY && step != OOT_CARD_STEP01) return;   /* (Step02 or later: the Gerudo are friendly already) */
+    if (oot_pouch_count(c, OOT_CARD_ITEM) <= 0) return;
+    int loading = 0;
+    oot_gamedata_bool(c, 0xef2b60c2u, &loading);   /* Sequence_IsLoadingBanc */
+    if (loading || oot_event_playing(c)) return;
+    if (asked_at && now - asked_at < 10000000000LL) return;   /* (asked for: it plays at the game's next chance) */
+    asked_at = now;
+    int met = 0;
+    if (oot_gamedata_bool(c, OOT_CARD_MET, &met) && !met) oot_gamedata_set_bool(c, OOT_CARD_MET, 1);
+    hos_log("rando: the Gerudo's Card is held and the quest SageOfSpirit is at %s: the event %s %s", step == OOT_CARD_READY ? "Ready" : "Step01",
+            OOT_CARD_EVENT, oot_event_request(c, actor, OOT_CARD_EVENT) ? "asked for" : "NOT SENT");
+}
+
 /* (hookshot) the control bridge (host/control.c): the map the game is in (Sequence_CurrentBanc), read on the game's thread
    with the player's update every 250 ms and kept for the bridge's thread; the last one known (it stays through loads and
    menus, where Link is not updated). And the debug teleport by destination, as the Cheats page asks for it: taken at the
@@ -4922,6 +4966,7 @@ static void oot_update_player_cheats(Ctx *c, uint64_t actor, uint64_t components
     oot_ganon_bridge(c, now);
     oot_open_death_mountain(c, now);
     oot_bottle_got(c, now);
+    oot_gerudo_card(c, now, actor);
     oot_player_speed(c, components);
     oot_map_refresh(c, now);
     {   /* (a test's: HOS_OOT_CLOCK_LOG=1 logs the world's clock every 5 seconds: the object at the world manager's +0x510,

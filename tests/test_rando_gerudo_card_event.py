@@ -2,8 +2,8 @@
 SageOfSpirit to Step02 by the game's own ChallengeSystemActor.EventExecuteProgressChallengeStep. The fortress never asks
 for the Gerudo's Card: every Gerudo is a guard while that quest is at or before Step01. Setting the list's enum from
 outside did not make them friendly (the owner's test, 2026-12-01); this event did (seen without a window with and
-without it, then by the owner with a window, 2026-12-02). Only with RANDO_TEST_GERUDO_CARD=1: nothing asks for the event
-in play yet, and no seed has it otherwise. Tried here on a small flow and a small table shaped as the game's. No game files.
+without it, then by the owner with a window, 2026-12-02). A trial's at first (RANDO_TEST_GERUDO_CARD=1); now in every
+seed, asked for by the game's side while Link holds the card (tests/test_rando_gerudo_card_held.py). Tried here on a small flow and a small table shaped as the game's. No game files.
 
 python -I -B tests/test_rando_gerudo_card_event.py
 """
@@ -111,13 +111,13 @@ def main():
     use = "gift_files[GERUDO_CARD_FLOW] = gerudo_card_flow("
     check(use in src, "the seed tool never makes the event")
     if use in src:
-        block = src[src.rindex("\n    if ", 0, src.index(use)):src.index(use)]
-        check('os.environ.get("RANDO_TEST_GERUDO_CARD") == "1"' in block, "the event is made without the trial's switch: no seed in play may have it yet")
+        # (the trial's switch is gone: every seed has the event, tests/test_rando_gerudo_card_held.py)
+        check('RANDO_TEST_GERUDO_CARD' not in src[src.index(use) - 600:src.index(use)], "the event is still made only with the trial's switch")
         after_use = src[src.index(use):src.index(use) + 900]
         check("gift_new.add(GERUDO_CARD_FLOW[:-3])" in after_use and "own_event_rows(was, analyzed, GERUDO_CARD_EVENT)" in after_use and
               "gift_sizes[rel[:-3]]" in after_use, "the new file is not listed as new, its rows are not made, or the sizes are not written")
         check(src.index(use) < src.index("    # ---- the size table ----"), "the event is not written before the size table")
-    print("FAIL" if failed else "PASS: the trial event that takes the Spirit quest to Step02")
+    print("FAIL" if failed else "PASS: the event that takes the Spirit quest to Step02")
     return 1 if failed else 0
 
 
