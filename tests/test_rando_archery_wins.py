@@ -40,6 +40,9 @@ def main():
     gallery = body[body.index('which == "gallery"'):body.index('which == "horse"')]
     check("for k in range(10):" in gallery and "set_case(hits[0], k, win)" in gallery and "len(hits) != 1" in gallery,
           "the galleries' scores 0 to 9 do not all go the 10's way, or a flow not as known is not stopped")
+    check('"MiniGame_HitTarget_IsFullRemainBullet"' in gallery and "set_case(firsts[0], 0, case(firsts[0], 1))" in gallery and
+          "len(firsts) != 1" in gallery,
+          "a round with nothing hit still leaves before the score is asked (the owner, 2026-12-01: an adult's 0 gave no prize)")
     horse = body[body.index('which == "horse"'):]
     check("set_case(hits[0], 0, case(hits[0], 1))" in horse and "len(hits) != 1" in horse,
           "the horseback archery's 'under 1400' does not go its 'at least' way")
