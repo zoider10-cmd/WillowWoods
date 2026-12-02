@@ -5552,6 +5552,84 @@ def epona_song_flows(song_raw):
     return song_new, out.getvalue()
 
 
+# ---- The Gerudo's Card moves the Spirit quest (a TRIAL, 2026-12-01: share/design-gerudo-card.md) ----
+# The fortress never asks for the card: every Gerudo is a guard while the quest SageOfSpirit is at or before Step01, and
+# the rescue's scene takes it to Step02 as it hands the card over. Setting the list's enum Step_SageOfSpirit to Step02 from
+# outside (HOS_OOT_SETENUM) did NOT make the guards friendly (the owner's test, 2026-12-01). So an event of our own whose
+# one step is the game's own way to move a quest, ChallengeSystemActor.EventExecuteProgressChallengeStep, as EPONA_OWN
+# moves the Epona quest: made in a copy of Epona's Song's file, with its rows in the event tables (own_event_rows). For a
+# trial only (RANDO_TEST_GERUDO_CARD=1, asked for in the game by HOS_OOT_TEST_EVENT): nothing asks for it in play yet.
+GERUDO_CARD_EVENT = "WillowGerudoCard"
+GERUDO_CARD_FLOW = "Event/EventFlow/%s.bfevfl.zs" % GERUDO_CARD_EVENT
+GERUDO_CARD_QUEST, GERUDO_CARD_STEP = "SageOfSpirit", "Step02"
+
+
+def gerudo_card_flow(song_raw):
+    """GERUDO_CARD_EVENT's flow, one step that takes GERUDO_CARD_QUEST to GERUDO_CARD_STEP, as bytes, made in a copy of the
+    game's EPONA_SONG_FLOW unpacked (its file's settings and a member to copy). ValueError: not that file"""
+    import copy
+    import io
+    evfl = evfl_module()
+    own = evfl.EventFlow()
+    own.read(song_raw)
+    f = own.flowchart
+    if f is None or f.name != "Dm_SY_Ocarina_EponaSong":
+        raise ValueError("not the game's Epona's Song flow")
+    like = [a for a in f.actors if a.identifier.name == "GameDataActor" and not a.identifier.sub_name]
+    if not like:
+        raise ValueError("the song's flow has no GameDataActor to copy")
+    own.name = f.name = GERUDO_CARD_EVENT
+    quest = evfl.Actor()
+    quest.identifier = evfl.ActorIdentifier("ChallengeSystemActor")
+    quest.params = copy.deepcopy(like[0].params)
+    quest.params.data["EventMemberCreateMethod"] = 0
+    quest.concurrent_clips = like[0].concurrent_clips
+    act = evfl.common.StringHolder("EventExecuteProgressChallengeStep")
+    quest.actions.append(act)
+    step = evfl.Event()
+    step.name = GERUDO_CARD_EVENT + "0"
+    step.data = evfl.ActionEvent()
+    step.data.actor.v, step.data.actor_action.v = quest, act
+    c = evfl.Container()
+    c.data.update(ChallengeName=GERUDO_CARD_QUEST, IsWaitEnd=True, IsIgnoreCompletedChallenge=False, StepName=GERUDO_CARD_STEP,
+                  IsIgnoreChallengeProgressUI=True)
+    step.data.params = c
+    step.data.nxt.v = None
+    f.actors = [quest]
+    f.events = [step]
+    entry = evfl.EntryPoint(GERUDO_CARD_EVENT)
+    entry.main_event.v = step
+    f.entry_points = [entry]
+    out = io.BytesIO()
+    own.write(out)
+    return out.getvalue()
+
+
+def own_event_rows(data, analyzed, name):
+    """An event table (EVENT_TABLES: analyzed False the settings', True the analyzed one's) with a row for the event `name`
+    of our own, copied from EPONA_TEMPLATE's (a flowchart event that calls no other flow file; at Link, as the ocarina
+    event is): the new bytes. ValueError: no such row, or `name` there already"""
+    tree, version = byml_parse(data)
+    if tree is None or tree[0] != "array":
+        raise ValueError("an event table that is not a list of rows")
+    by = {r[1]["__RowId"][1]: r for r in tree[1] if r[0] == "dict" and "__RowId" in r[1]}
+    if EPONA_TEMPLATE not in by or name in by:
+        raise ValueError("the table has no row of %s, or one of %s already" % (EPONA_TEMPLATE, name))
+    row = collections.OrderedDict(by[EPONA_TEMPLATE][1])
+    row["__RowId"] = ("string", name)
+    if analyzed:
+        if "SubFlowList" in row:
+            row["SubFlowList"] = ("array", [])
+    else:
+        row["FlowchartFileName"] = ("string", "Work/Event/EventFlow/%s.evfc" % name)
+        row["EntryPointName"] = ("string", name)
+        if "Dm_SY_Ocarina" in by and "EventBaseSetting" in by["Dm_SY_Ocarina"][1]:
+            row["EventBaseSetting"] = by["Dm_SY_Ocarina"][1]["EventBaseSetting"]
+    rows = list(tree[1]) + [("dict", row)]
+    rows.sort(key=lambda r: r[1]["__RowId"][1])
+    return byml_build(("array", rows), version)
+
+
 # ---- Gifts kept when a quest is moved on first (the other randomizer's quest order, OOTRR 92dbffd, 2026-11-22 survey) ----
 # Two shuffled gifts are given only while their quest sits on one step, and a seed lets Link move the quest on first:
 # - the rolling Goron, as an adult (goron_tunic): his gift talk (SageOfFire's Step02_Npc_Goron_DaruniaJr_Adult_Talk) runs
@@ -12309,6 +12387,19 @@ def main():
         except (OSError, ValueError, struct.error, ImportError) as e:
             sys.exit("Epona by Epona's Song: %s. Nothing written." % e)
         print("Epona's Song: the first time an adult plays it where Link can ride, Epona is his")
+    if os.environ.get("RANDO_TEST_GERUDO_CARD") == "1":   # (a TRIAL: the event that takes the Spirit quest to Step02, gerudo_card_flow)
+        try:
+            song = unpack(open(os.path.join(romfs, *EPONA_SONG_FLOW.split("/")), "rb").read(), zs, dicts)
+            gift_files[GERUDO_CARD_FLOW] = gerudo_card_flow(song)
+            gift_new.add(GERUDO_CARD_FLOW[:-3])
+            for rel, analyzed in zip(EVENT_TABLES, (False, True)):
+                was = gift_files[rel] if rel in gift_files else unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts)
+                gift_files[rel] = own_event_rows(was, analyzed, GERUDO_CARD_EVENT)
+            for rel in (GERUDO_CARD_FLOW,) + EVENT_TABLES:
+                gift_sizes[rel[:-3]] = len(gift_files[rel])
+        except (OSError, ValueError, struct.error, ImportError) as e:
+            sys.exit("the Gerudo's Card's event (a trial): %s. Nothing written." % e)
+        print("TRIAL: the event %s takes the quest %s to %s" % (GERUDO_CARD_EVENT, GERUDO_CARD_QUEST, GERUDO_CARD_STEP))
     if os.environ.get("RANDO_TEST_BOSSES") or boss_room:   # (Boss shuffle, or a test's: a boss's room led to another boss's fight, boss_files)
         try:
             if os.environ.get("RANDO_TEST_BOSSES"):   # (a test's: the rules know nothing of it)
