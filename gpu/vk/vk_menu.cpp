@@ -50,6 +50,7 @@
 #include "vk_framegen.h"   // (Frame generation by: who makes the frames now, framegen_maker)
 #include "vk_bug_report.h"   // (the Gameplay tab's Bug report: what it writes, and how)
 #include "../../host/hos_wide_size.h"   // (the widescreen picture's size, as host/hos_main.c works it out)
+#include "../../host/fullscreen_style.h"   // (the Fullscreen row: how the framed fullscreen window is told from a window)
 #include "../../host/audio_output_devices.h"
 #include "monitor_choice.h"
 #include "vk_fsr3.h"      // (the Upscaler row: whether AMD FSR 3.1 runs on this GPU)
@@ -7570,7 +7571,13 @@ void fullscreen_tick() {
         return;
     }
     if (settle > 0) { settle--; return; }
-    const int now = !(GetWindowLongA(main_window, GWL_STYLE) & WS_CAPTION);
+    // (HOS_FULLSCREEN_FRAMED's fullscreen window keeps its caption's style: the host marks it, host/fullscreen_style.h)
+#ifdef _WIN32
+    const bool framed = GetPropA(main_window, HOS_FS_FRAMED_PROP) != nullptr;
+#else
+    const bool framed = false;   // (the switch is Windows' window code's: host/display.c)
+#endif
+    const int now = hos_fullscreen_shown(GetWindowLongA(main_window, GWL_STYLE), WS_CAPTION, framed);
     if (now != applied) {
         opts.fullscreen = applied = now;
         menu_refresh = true;
