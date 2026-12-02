@@ -4283,14 +4283,15 @@ static void oot_bottle_got(Ctx *c, int64_t now) {
 
 /* (bug 189, the owner 2026-12-01: "added gerudo card doesnt seem to work") The fortress never asks for the Gerudo's Card:
    every Gerudo is a guard while the quest SageOfSpirit is at or before Step01, and the carpenters' rescue is what takes it to
-   Step02 (share/design-gerudo-card.md). So a card from anywhere else (the one Gerudo guards don't jail Link adds, the Debug
-   tab's, one day a chest's) did nothing. Setting the list's step from here does not move the guards (the owner's test); the
+   Step02 (share/design-gerudo-card.md). So a card from anywhere else (the Debug tab's, one day a chest's) did nothing. Setting the list's step from here does not move the guards (the owner's test); the
    game's own step, in an event of the seed's, does (tools/rando/rando_seed.py gerudo_card_flow: seen without a window with and
    without it, then by the owner with a window, 2026-12-02). So on a seed that has that event, each second, while Link holds
-   the card and the quest is still at Ready or Step01, the event is asked for: not during another event or a map's loading,
-   and again only ten seconds later if the step has not moved. The carpenters' boss's scene in front of the fortress, which
-   takes the quest to Step01, is marked done first, as in the owner's test. Any later step is left alone: the quest never
-   goes back. */
+   the card and the quest is still at Ready or Step01, the event is asked for: only once no event has played and no map has
+   loaded for two seconds, and again four seconds later while the step has not moved. (An ask at a save's load and one just
+   before a map change were both lost, seen without a window 2026-12-02: Link, sent to the fortress three seconds after the
+   load, was caught and put in the cell before a third ask played.) The carpenters' boss's scene in front of the fortress,
+   which takes the quest to Step01, is marked done first, as in the owner's test. Any later step is left alone: the quest
+   never goes back. */
 #define OOT_CARD_ITEM "Item_Token_Gerudo"
 #define OOT_CARD_EVENT "WillowGerudoCard"
 #define OOT_CARD_STEP 0x19189e9du     /* Step_SageOfSpirit */
@@ -4298,7 +4299,7 @@ static void oot_bottle_got(Ctx *c, int64_t now) {
 #define OOT_CARD_STEP01 0xeb62add9u   /* Step01 */
 #define OOT_CARD_MET 0x8b637637u      /* GerudoValley_Npc_Hylia_012_Adult_GarudoIntroduce */
 static void oot_gerudo_card(Ctx *c, int64_t now, uint64_t actor) {
-    static int64_t next_at, asked_at;
+    static int64_t next_at, asked_at, calm_since;
     static int seeded = -1;   /* (whether the seed in the game folder has the event: looked for once) */
     if (oot_check_count <= 0 || now < next_at) return;
     next_at = now + 1000000000LL;   /* (each second) */
@@ -4316,8 +4317,10 @@ static void oot_gerudo_card(Ctx *c, int64_t now, uint64_t actor) {
     if (oot_pouch_count(c, OOT_CARD_ITEM) <= 0) return;
     int loading = 0;
     oot_gamedata_bool(c, 0xef2b60c2u, &loading);   /* Sequence_IsLoadingBanc */
-    if (loading || oot_event_playing(c)) return;
-    if (asked_at && now - asked_at < 10000000000LL) return;   /* (asked for: it plays at the game's next chance) */
+    if (loading || oot_event_playing(c)) { calm_since = 0; return; }
+    if (!calm_since) calm_since = now;
+    if (now - calm_since < 2000000000LL) return;   /* (no event and no loading for two seconds: an ask nearer one was lost) */
+    if (asked_at && now - asked_at < 4000000000LL) return;   /* (asked for: it plays at the game's next chance) */
     asked_at = now;
     int met = 0;
     if (oot_gamedata_bool(c, OOT_CARD_MET, &met) && !met) oot_gamedata_set_bool(c, OOT_CARD_MET, 1);

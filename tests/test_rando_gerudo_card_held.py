@@ -1,8 +1,7 @@
 """A Gerudo's Card that Link holds makes the fortress's Gerudo friendly (bug 189; share/design-gerudo-card.md).
 
 The fortress never asks for the card: every Gerudo is a guard while the quest SageOfSpirit is at or before Step01, and the
-rescue of the carpenters is what takes it to Step02. So a card from anywhere else (the one Gerudo guards don't jail Link
-adds, the Debug tab's, one day a chest's) did nothing: the owner, 2026-12-01, "added gerudo card doesnt seem to work".
+rescue of the carpenters is what takes it to Step02. So a card from anywhere else (the Debug tab's, one day a chest's) did nothing: the owner, 2026-12-01, "added gerudo card doesnt seem to work".
 Setting the list's step from outside does not move the guards (their test); the game's own step in an event of ours,
 WillowGerudoCard, does (seen without a window with and without it, then by the owner with a window, 2026-12-02).
 
@@ -94,6 +93,10 @@ def main():
           "the carpenters' boss's scene in front of the fortress is not marked done: it takes the quest to Step01 (design-gerudo-card.md)")
     check("oot_event_request(c, actor, OOT_CARD_EVENT)" in body, "the event is not asked for")
     check(re.search(r"asked_at \+ \d+LL", body) or "now - asked_at <" in body, "the event is asked for every second while it has not played yet")
+    # (an ask at a save's load and one just before a map change were lost, and Link was jailed before a third: seen 2026-12-02)
+    check("{ calm_since = 0; return; }" in body and "if (!calm_since) calm_since = now;" in body and "now - calm_since < 2000000000LL" in body,
+          "the event is asked for without two seconds free of events and loading first: such an ask was lost")
+    check("now - asked_at < 4000000000LL" in body, "a lost ask is not made again four seconds later")
     check(body.index("oot_pouch_count(c, OOT_CARD_ITEM)") < body.index("oot_event_request("), "the event is asked for before the card is looked for")
     check("oot_gerudo_card(c, now, actor);" in host[host.index("    oot_bottle_got(c, now);"):host.index("    oot_bottle_got(c, now);") + 300],
           "oot_gerudo_card is not run with the player's update, beside the bottle's repair")
