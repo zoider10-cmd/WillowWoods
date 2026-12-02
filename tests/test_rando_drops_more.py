@@ -1,0 +1,66 @@
+"""More items on Gold Skulltulas and in pots (placement 54; the owner, 2026-12-02: "I want every item to be in any of the
+spots, such as gerudo card in pots and on skulltulas").
+
+A Gold Skulltula or a pot dropped only the items its lists name (skulltula_holds): its token, supplies, gating items, and the
+one-of-a-kind items "of the same make". The rest was kept out, much of it only because it was never tried
+(SKULLTULA_NEVER's own note: "the bottles, the scales and the wallets (never tried on one)"). Tried 2026-12-02 on the game's
+own packs: the seed tool makes a pick-up, and a pot's falling pick-up, of the Gerudo's Card, Zelda's Letter, both scales,
+both wallets and the three bottles (pickup_pack, pot_fall_pack: no error). From placement 54 those may be dropped (DROPS_MORE);
+seeds made before keep their items. Still kept out, each for a reason of its own that this does not change: the rupees (a
+rupee's get event is not run a second time: its Skulltula stayed), the Pieces of Heart, the Heart Containers, the tunics and
+the ocarinas (not chests' items: no pick-up can be made of them), the songs and the dungeons' stones and medallions (not
+tried from a pick-up).
+
+Read from the seed tool: no game files, no game run.
+
+python -I -B tests/test_rando_drops_more.py
+"""
+import importlib.util
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("rando_seed", ROOT / "tools" / "rando" / "rando_seed.py")
+S = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(S)
+failed = 0
+
+
+def check(ok, why):
+    global failed
+    if not ok:
+        failed += 1
+        print("FAIL: %s" % why)
+
+
+def main():
+    src = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
+    check(getattr(S, "DROPS_MORE_FROM", None) == 54 <= S.PLACEMENT, "the placement was not raised for the new drops: seeds made before would change")
+    more = getattr(S, "DROPS_MORE", frozenset())
+    want = {"Item_Token_Gerudo", "Item_ZeldaLetter", "Item_Scale_Silver", "Item_Scale_Gold", "Item_Wallet_Medium", "Item_Wallet_Large",
+            "Item_Bottle", "Item_Bottle_Milk", "Item_Bottle_Letter"}
+    check(more == want, "the items a Gold Skulltula or a pot may newly drop are not the nine tried: %r" % sorted(set(more) ^ want))
+    if not hasattr(S, "drops_more"):
+        print("FAIL: the seed tool has no drops_more")
+        return 1
+    gating = frozenset(S.PROGRESSION)
+    for item in sorted(want):
+        check(S.drops_more(item, 54) and not S.drops_more(item, 53), "%s: not dropped from placement 54, or dropped before it" % item)
+        check(S.drop_may(item, gating, False, False, 54) and not S.drop_may(item, gating, False, False, 53),
+              "%s: drop_may does not follow the placement" % item)
+    # what stays out, whatever the placement
+    for item in ("TBox_Rupee_Green", "TBox_Rupee_Gold", "Obj_Heart_Piece", "Obj_Heart_Container", "Obj_Armor_Goron", "Obj_Armor_Zora",
+                 "Item_Ocarina_Fairy", "Item_Ocarina_Time", "Item_Melody_SunSong", sorted(S.REWARD_ITEMS)[0], "Item_Something_Else"):
+        check(not S.drops_more(item, 54) and not S.drop_may(item, gating, False, False, 54), "%s may be dropped" % item)
+    # the old lists are as they were: a seed of an earlier placement asks them alone
+    check(all(i in S.SKULLTULA_NEVER for i in want - {"Item_Token_Gerudo"}) and not S.skulltula_holds("Item_Token_Gerudo", gating),
+          "skulltula_holds or its lists changed: seeds made before placement 54 would change")
+    check("skull_may = frozenset(i for i in kinds if skulltula_holds(i, PROGRESSION) or drops_more(i, placement))" in src,
+          "the Gold Skulltulas' and pots' spots are not told the new drops")
+    check("return skulltula_holds(item, gating) or drops_more(item, placement) or pinned or" in src, "drop_may does not count the new drops")
+    print("FAIL" if failed else "PASS: more items on Gold Skulltulas and in pots")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
