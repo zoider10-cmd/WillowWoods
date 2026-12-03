@@ -1684,8 +1684,18 @@ void GlobalMemoryToStorageBufferPass(Environment& env, IR::Program& program,
     if (!has_global_memory) {
         return;
     }
-    // (hookshot: compute only; the task and mesh stages were tried for the foliage, which it did not bring back)
-    g_follow_stage = program.stage == Stage::Compute;
+    // (hookshot: compute only at first; the task and mesh stages were tried for the foliage, which it did not bring back.
+    //  Triforce b527e29 (v0.8.5), 2026-12-03 here: the task and mesh stages too, by default; RX_VK_FOLLOW_MESH=0, the compute
+    //  stage alone, as before. Jabu-Jabu's tentacle bars (mesh a9b0170bd5986fd6) light each vertex from a probe grid read
+    //  through a pointer loaded from storage buffer 1; its second vertex batch's reads were tracked to storage buffer 2's
+    //  descriptor and read another buffer: every probe "invalid", the black patches with teal edges the bars always had.
+    //  Left to the run-time search, as compute's are, the bars are whole. Off before because the leaves went missing; the
+    //  search has covered whole pools and the page table since (their note))
+    static const bool no_mesh{[] {
+        const char* const e{std::getenv("RX_VK_FOLLOW_MESH")};
+        return e && *e && std::atoi(e) == 0;
+    }()};
+    g_follow_stage = program.stage == Stage::Compute || (!no_mesh && (program.stage == Stage::Task || program.stage == Stage::Mesh));
     // (geometry stages only: with the fragment stage too, the sky drew black rectangles and the lighting went too bright at the castle)
     g_graphics_stage = program.stage != Stage::Compute && program.stage != Stage::Fragment;
     g_origins.clear();   // (EvilOOT: Origins' walk, kept per program)
