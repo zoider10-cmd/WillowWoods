@@ -8,8 +8,13 @@ own packs: the seed tool makes a pick-up, and a pot's falling pick-up, of the Ge
 both wallets and the three bottles (pickup_pack, pot_fall_pack: no error). From placement 54 those may be dropped (DROPS_MORE);
 seeds made before keep their items. Still kept out, each for a reason of its own that this does not change: the rupees (a
 rupee's get event is not run a second time: its Skulltula stayed), the Pieces of Heart, the Heart Containers, the tunics and
-the ocarinas (not chests' items: no pick-up can be made of them), the songs and the dungeons' stones and medallions (not
-tried from a pick-up).
+the ocarinas (not chests' items: no pick-up can be made of them), and the dungeons' stones and medallions (their setting's own
+shuffle).
+
+The songs (placement 55): held back until a dropped pick-up of the new kinds was seen got. The owner, 2026-12-02, on the test
+copy's three pinned drops (the card and a wallet from Market pots, a bottle from a Kokiri Forest Gold Skulltula): "All three in B
+worked". A song's add by name teaches it (seen from a lying piece), so from placement 55 a Gold Skulltula or a pot may drop a
+song; seeds of placement 54 and before keep their items.
 
 Read from the seed tool: no game files, no game run.
 
@@ -52,6 +57,14 @@ def main():
     for item in ("TBox_Rupee_Green", "TBox_Rupee_Gold", "Obj_Heart_Piece", "Obj_Heart_Container", "Obj_Armor_Goron", "Obj_Armor_Zora",
                  "Item_Ocarina_Fairy", "Item_Ocarina_Time", "Item_Melody_SunSong", sorted(S.REWARD_ITEMS)[0], "Item_Something_Else"):
         check(not S.drops_more(item, 54) and not S.drop_may(item, gating, False, False, 54), "%s may be dropped" % item)
+    # ---- the songs, from placement 55 (the owner saw the new drops got) ----
+    check(getattr(S, "SONG_DROPS_FROM", None) == 55 <= S.PLACEMENT, "the placement was not raised for the songs' drops: seeds of placement 54 would change")
+    for item in sorted(S.SONG_ITEMS):
+        check(S.drops_more(item, 55) and not S.drops_more(item, 54), "%s: not dropped from placement 55, or dropped before it" % item)
+        check(S.drop_may(item, gating, False, False, 55) and not S.drop_may(item, gating, False, False, 54), "%s: drop_may does not follow the placement" % item)
+        check(not S.skulltula_holds(item, gating), "%s: skulltula_holds changed, seeds made before would change" % item)
+    for item in ("TBox_Rupee_Green", "Obj_Heart_Piece", "Obj_Armor_Goron", "Item_Ocarina_Time", sorted(S.REWARD_ITEMS)[0]):
+        check(not S.drops_more(item, 55), "%s may be dropped from placement 55" % item)
     # the old lists are as they were: a seed of an earlier placement asks them alone
     check(all(i in S.SKULLTULA_NEVER for i in want - {"Item_Token_Gerudo"}) and not S.skulltula_holds("Item_Token_Gerudo", gating),
           "skulltula_holds or its lists changed: seeds made before placement 54 would change")
