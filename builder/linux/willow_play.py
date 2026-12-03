@@ -850,6 +850,19 @@ def run_tool(game, script, mod, on, log, run=subprocess.run):
     return (said.strip()[-900:] or "it stopped without saying why") if failed else None
 
 
+def wait_tool(game, run=subprocess.run):
+    """rando_seed.py --wait: a seed tool still running (a menu closed by force leaves it) has ended before Play copies the seed
+    there is. It reads and writes nothing; what it says or a failure changes nothing here, as before there was a wait"""
+    path, romfs = os.path.join(game, "rando", "rando_seed.py"), os.path.join(game, "romfs")
+    if not os.path.isfile(path) or not os.path.isdir(romfs):
+        return
+    try:
+        run([sys.executable, "-I", path, romfs, "--wait"], cwd=game, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            encoding="utf-8", errors="replace", pass_fds=() if LOCK is None else (LOCK,))
+    except OSError:
+        pass
+
+
 def anyway(title, problem, ask):
     return ask(title, problem + "\n\nStart the game anyway?",
                [("no", "Don't start the game (recommended)"), ("yes", "Start the game anyway")]) == "yes"
@@ -871,7 +884,7 @@ def keeping(name, act, ask):
                 return False, None
 
 
-def prepare(game, ask=choose, tool=run_tool):
+def prepare(game, ask=choose, tool=run_tool, wait=wait_tool):
     """the seed and the colours, as Play makes them. False: the game is not to be started"""
     asked = ask
 
@@ -880,6 +893,7 @@ def prepare(game, ask=choose, tool=run_tool):
         check_closed(game)
         return answer
     if rando_on(game):
+        wait(game)   # (before the seed is looked at or copied: an earlier tool may still be writing it)
         name, own, chosen = current_save(game), not save_is_empty(game), False
         twice = save_waits(game, name)
         if twice:

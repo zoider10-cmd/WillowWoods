@@ -11487,8 +11487,14 @@ def main():
     p.add_argument("--start-rupees", action="store_true", help="as rando_start_rupees=1: a new game starts with %d rupees" % START_RUPEES)
     p.add_argument("--if-changed", action="store_true", help="do nothing when the mod is already this seed's (the launcher, at Play)")
     p.add_argument("--dry-run", action="store_true", help="say what would change, write nothing")
+    p.add_argument("--wait", action="store_true", help="only wait until no other run of this tool is writing this game's seed, then end: "
+                   "nothing read or written (the launchers, before they copy the seed there is)")
     a = p.parse_args()
     stop_if_cut_short(os.path.abspath(a.game) if a.game else os.path.dirname(os.path.abspath(a.romfs)))
+    if a.wait:   # (a launcher closed by force leaves its tool running: the next Play waits for it before it copies the seed)
+        one_at_a_time(os.path.abspath(a.game) if a.game else os.path.dirname(os.path.abspath(a.romfs)),
+                      say=lambda text: print(text, flush=True))   # (at once: the launcher shows it while it waits)
+        return
     if not GO_RUN:
         one_at_a_time(os.path.abspath(a.game) if a.game else os.path.dirname(os.path.abspath(a.romfs)))
         stop_if_cut_short(os.path.abspath(a.game) if a.game else os.path.dirname(os.path.abspath(a.romfs)))   # (again: an update may have begun during the wait)
