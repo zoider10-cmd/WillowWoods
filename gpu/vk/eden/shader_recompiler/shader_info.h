@@ -181,6 +181,7 @@ struct StorageBufferDescriptor {
 
 struct TextureBufferDescriptor {
     bool has_secondary;
+    bool shift_single_word{};
     u32 cbuf_index;
     u32 cbuf_offset;
     u32 shift_left;
@@ -220,6 +221,7 @@ struct TextureDescriptor {
     bool is_multisample;
     bool is_integer;
     bool has_secondary;
+    bool shift_single_word{};
     u32 cbuf_index;
     u32 cbuf_offset;
     u32 shift_left;
