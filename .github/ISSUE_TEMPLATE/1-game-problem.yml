@@ -14,8 +14,8 @@ body:
     id: version
     attributes:
       label: Willow Woods version
-      description: The version you built (such as `v0.1.11`, shown by the launcher and on the Releases page).
-      placeholder: v0.1.11
+      description: The version you built (such as `v0.1.12`, shown by the launcher and on the Releases page).
+      placeholder: v0.1.12
     validations:
       required: true
   - type: dropdown
