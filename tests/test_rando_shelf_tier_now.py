@@ -105,7 +105,12 @@ def main():
     check('counts["shelf actor hook"] += shelf[1]' in src and 'total["shelf actor hook"] != len(SHELF_ACTOR_SITES)' in src,
           "the hooks are not counted, or a missing one does not warn")
     seed = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
-    check('"%s|%s|%s\\n" % (rel, ",".join(on_sale[actor][0] for actor in held), ",".join(held))' in seed,
+    sys.path.insert(0, str(ROOT / "tools" / "rando"))
+    import rando_seed   # (what shelf_tier_lines writes; bug 184's lines past a map's versions: test_rando_shelf_tiers_all)
+    check(rando_seed.shelf_tier_lines({"Banc/M.zs": ["Shop_Rando_a_1", "Shop_Rando_a_2"]}, {},
+                                      {"Shop_Rando_a_1": "Item_Scale_Gold", "Shop_Rando_a_2": "Item_Longshot"}) ==
+          "Banc/M.zs|Item_Scale_Gold,Item_Longshot|Shop_Rando_a_1,Shop_Rando_a_2\n" and
+          "f.write(shelf_tier_lines(tier_maps, tier_more," in seed,
           "the seed does not write the shelves' actors in shelf_tiers.txt")
     host = (ROOT / "host" / "hos_main.c").read_text(encoding="utf-8")
     loader = block(host, "int hos_oot_shelf_map(const char *rel, char *out, size_t cap) {")
