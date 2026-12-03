@@ -219,6 +219,9 @@
       "Off", "On") \
     X(GERUDO_CARD, "Shuffle the Gerudo's Card", "rando_gerudo_card", \
       "The carpenters' thanks after the rescue at Gerudo's Fortress is a check, and the Gerudo's Card is an item of the shuffle, found in a chest, as a character's gift or as a Piece of Heart lying in the world. Finding it makes the Gerudo friendly without the rescue; the rescue still does too. The card is needed for nothing. Not tried in play yet.", \
+      "Off", "On") \
+    X(LOW_HEALTH, "Low-health warning", "rando_low_health", \
+      "Off: the game's warning, as it has it. On: the low-health warning is gone: no beep when Link's hearts run low, the hearts don't flash, and Link has no tired pose, pained face or red pulse. Getting hurt still looks and sounds as it does. Not tried in play yet. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On")
 
 enum {

@@ -49,7 +49,7 @@ NO_ITEM_KEYS = frozenset((
     "rando_bridge_medallions", "rando_ammo_pickups", "rando_rupee_fill", "rando_ganon_bridge", "rando_infinite_ammo",
     "rando_epona_song", "rando_castle_guards", "rando_free_scarecrow", "rando_any_fish", "rando_skull_kid_fast",
     "rando_skip_tower", "rando_archery_wins", "rando_fast_push", "rando_soil_bottle", "rando_gerudo_guards",
-    "rando_house_hints", "rando_fast_crawl"))
+    "rando_house_hints", "rando_fast_crawl", "rando_low_health"))
 # (two of those do move items where doors or bosses are shuffled (Launcher.cs DoorsRead, bug 165): the seed tool
 #  reads them to choose what is behind each door (rando_seed.py: a.ageless & 2 and & 4 at entrance_mixed, child_pool and the
 #  boss shuffle). Seen 2026-11-28 with all three on: Either age's items changed alone, 813 of the spoiler's 1,052 lines

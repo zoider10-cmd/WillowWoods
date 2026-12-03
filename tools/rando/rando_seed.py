@@ -6332,6 +6332,233 @@ def fast_push_param(data, factor=FAST_PUSH):
     return byml_build(tree, version)
 
 
+# Low-health warning (rando_low_health, asked 2026-12-03; a Quality of life setting, off by default, moves no item). On:
+# the whole warning gone, the hearts and the damage as the game has them. Ported from REALAZK's OOTRR (randomizer/core/src/
+# qol/low_health.rs, GPL-3.0-or-later; OOTRR 8146930, d2c288b), each of its checks of a file's shape kept: a file not as
+# known stops the seed (ValueError) and nothing is written. Every edit is in place, each file the size it was:
+#  - Link's tired pose and face: in each age's animation graph (LOW_HEALTH_ASB) the six selectors on IsCautionLife (the
+#    graph's 19th condition name) take their "no" branch for "yes" too (LOW_HEALTH_SELECTORS: the node, the yes and no
+#    nodes it has; low_health_graph);
+#  - the hearts' flashing: in the HUD's layouts (LOW_HEALTH_HUD), the two heart gauges' (PaHeartGaugeChild[No]Gauge_00,
+#    four copies each) Pinch curves held at 0 and HeartNoticeLoop at 1, their middle key's value made the ends' (low_health_hud);
+#  - the beep: its stream (LOW_HEALTH_STREAM) and the copy of its start in the player's sound bank (LOW_HEALTH_BANK)
+#    silent, the ADPCM samples and the decoder's start state zeroed and the stream's CRC32 made the silence's
+#    (low_health_silence, low_health_bank);
+#  - the red pulse: PlayerGameParam's DamageColorCurve (a Hermit curve of 14 floats) all 0, in both players' packs
+#    (low_health_pulse). OOTRR's note: the pulse's change needs play testing; normal damage feedback should stay.
+LOW_HEALTH_ASB = ("AS/Player_Child.root.asb.zs", "AS/Player_Adult.root.asb.zs")
+LOW_HEALTH_HUD = "UI/Layout2Archive/Common.Product.100.Nin_Ounce_NVN2.blarc.zs"
+LOW_HEALTH_STREAM = "Sound/Resource/Stream/SE_Sys_HeartAlert.bwav"
+LOW_HEALTH_BANK = "Sound/Resource/Player.bars.zs"
+LOW_HEALTH_PACKS = ("Pack/Actor/Player_Child.pack.zs", "Pack/Actor/Player_Adult.pack.zs")
+LOW_HEALTH_PARAM = "Player/PlayerGameParam/Player.game__player__PlayerGameParam.bgyml"
+LOW_HEALTH_SELECTORS = ((907, 908, 1396), (13682, 13683, 13680), (13717, 13718, 13708), (13728, 13729, 13719),
+                        (13885, 13886, 13891), (13920, 13921, 13922))
+
+
+def _lh_u(b, at, size):
+    """a little-endian unsigned number of `size` bytes at `at`; ValueError past the file's end"""
+    if at < 0 or at + size > len(b):
+        raise ValueError("low-health warning: a file shorter than known")
+    return int.from_bytes(b[at:at + size], "little")
+
+
+def _lh_ptr(b, at):
+    """a 64-bit offset at `at`, no further than the file's end"""
+    v = _lh_u(b, at, 8)
+    if v > len(b):
+        raise ValueError("low-health warning: an offset past the file's end")
+    return v
+
+
+def _lh_named(b, at, name):
+    return bytes(b[at:at + len(name) + 1]) == name.encode() + b"\0"
+
+
+def low_health_graph(raw):
+    """an age's animation graph (AS/Player_*.root.asb) with the low-health selectors' "yes" branches made their "no":
+    the new bytes, the same size. ValueError: a graph not as known"""
+    if bytes(raw[:4]) != b"ASB " or _lh_u(raw, 4, 4) != 0x41B:
+        raise ValueError("not the animation graph known")
+    bb, pool = _lh_u(raw, 0x38, 4), _lh_u(raw, 0x3C, 4)
+    count, start = _lh_u(raw, bb + 32, 2), _lh_u(raw, bb + 34, 2)
+    found = [i for i in range(count) if _lh_named(raw, pool + (_lh_u(raw, bb + 0x38 + 4 * (start + i), 4) & 0xFFFFFF), "IsCautionLife")]
+    if found != [18]:
+        raise ValueError("IsCautionLife is not the graph's 19th condition alone (%s)" % found)
+    nodes, count = _lh_u(raw, 0x18, 4), _lh_u(raw, 0x14, 4)
+    out = bytearray(raw)
+    for index, yes, no in LOW_HEALTH_SELECTORS:
+        if index >= count or yes >= count or no >= count:
+            raise ValueError("a graph of fewer nodes than known")
+        node = nodes + index * 0x24
+        param = _lh_u(raw, node + 8, 4)
+        flags = _lh_u(raw, param, 4)
+        table = param + 0x14
+        if _lh_u(raw, node, 2) != 21 or flags & 0x8300FFFF != 0x80000012 or bytes(raw[table + 4:table + 6]) != b"\x02\x00":
+            raise ValueError("node %d is not the selector known" % index)
+        first, second = _lh_u(raw, table + 12, 4), _lh_u(raw, table + 16, 4)
+        if first == second or _lh_u(raw, first, 4) != yes or _lh_u(raw, second, 4) != no:
+            raise ValueError("node %d's branches are not %d and %d" % (index, yes, no))
+        out[first:first + 4] = struct.pack("<I", no)
+    return bytes(out)
+
+
+def _lh_curve(b, record, name, curves, middle, value):
+    """one animation record of a layout: each of its `curves` curves' three keys [value, middle, value] made all `value`"""
+    if not _lh_named(b, _lh_ptr(b, record), name) or _lh_u(b, record + 0x20, 4) != curves or _lh_u(b, record + 0x24, 4) != 8:
+        raise ValueError("%s is not the animation known" % name)
+    table = _lh_ptr(b, record + 0x18)
+    want = struct.pack("<6f", value, 0.0, middle, 0.0, value, 0.0)
+    for i in range(curves):
+        values = _lh_ptr(b, _lh_ptr(b, table + 8 * i) + 8)
+        data = _lh_ptr(b, values + 8)
+        if _lh_u(b, values + 16, 4) != 6 or _lh_u(b, values + 20, 4) != 4 or bytes(b[data:data + 24]) != want:
+            raise ValueError("%s's curve is not the one known" % name)
+        b[data + 8:data + 12] = struct.pack("<f", value)
+
+
+def _lh_layout(b, gauge):
+    if bytes(b[:4]) != b"BFFH" or _lh_u(b, 8, 4) != len(b):
+        raise ValueError("a heart gauge that is not the layout known")
+    pinch, count, notice = (0x2E48, 1, 0x34E8) if gauge else (0x2CE0, 4, 0x32D0)
+    _lh_curve(b, pinch, "Pinch", count, 0.85, 0.0)
+    _lh_curve(b, notice, "HeartNoticeLoop", 1, 0.2, 1.0)
+
+
+def low_health_hud(raw):
+    """the HUD's layout archive (LOW_HEALTH_HUD, a SARC) with the heart gauges' low-health animations still: the new
+    bytes, the same size, every other file as it was. ValueError: an archive not as known"""
+    if bytes(raw[:4]) != b"SARC" or bytes(raw[6:8]) != b"\xff\xfe":
+        raise ValueError("not a little-endian SARC archive")
+    sfat, data = _lh_u(raw, 4, 2), _lh_u(raw, 12, 4)
+    if bytes(raw[sfat:sfat + 4]) != b"SFAT":
+        raise ValueError("a SARC archive without its file table")
+    n = _lh_u(raw, sfat + 6, 2)
+    names = sfat + 12 + 16 * n
+    if bytes(raw[names:names + 4]) != b"SFNT":
+        raise ValueError("a SARC archive without its names")
+    out = bytearray(raw)
+    counts = [0, 0]
+    for i in range(n):
+        node = sfat + 12 + 16 * i
+        attr = _lh_u(raw, node + 4, 4)
+        if attr >> 24 != 1:
+            continue
+        at = names + 8 + (attr & 0xFFFFFF) * 4
+        end = raw.find(b"\0", at)
+        name = bytes(raw[at:end]) if end >= 0 else b""
+        if name not in (b"PaHeartGaugeChildNoGauge_00.buil", b"PaHeartGaugeChildGauge_00.buil"):
+            continue
+        gauge = name == b"PaHeartGaugeChildGauge_00.buil"
+        start, stop = data + _lh_u(raw, node + 8, 4), data + _lh_u(raw, node + 12, 4)
+        if stop < start or stop > len(raw):
+            raise ValueError("a heart gauge's place in the archive is not inside it")
+        part = out[start:stop]
+        _lh_layout(part, gauge)
+        out[start:stop] = part
+        counts[gauge] += 1
+    if counts != [4, 4]:
+        raise ValueError("not four copies of each heart gauge (%s)" % counts)
+    return bytes(out)
+
+
+def _lh_wave(b, prefetch):
+    """a BWAV's (where its samples start, how many bytes they are): one 48 kHz ADPCM channel, `prefetch` its start alone"""
+    if (bytes(b[:4]) != b"BWAV" or bytes(b[4:8]) != b"\xff\xfe\x01\x00" or _lh_u(b, 12, 2) != int(prefetch) or _lh_u(b, 14, 2) != 1
+            or _lh_u(b, 16, 2) != 1 or _lh_u(b, 20, 4) != 48000 or _lh_u(b, 0x4C, 4) != 0xFFFFFFFF):
+        raise ValueError("not the one-channel 48 kHz sound known")
+    start, size = _lh_u(b, 0x44, 4), -(-_lh_u(b, 0x1C, 4) // 14) * 8
+    if start < 0x5C or size == 0 or start + size > len(b):
+        raise ValueError("a sound's samples not inside its file")
+    return start, size
+
+
+def low_health_silence(raw):
+    """the low-health beep's stream (LOW_HEALTH_STREAM) silent: (the new bytes, the same size; its CRC32). ValueError:
+    not the sound known, or its CRC32 not its samples'"""
+    start, size = _lh_wave(raw, False)
+    if _lh_u(raw, 8, 4) != zlib.crc32(bytes(raw[start:start + size])) & 0xFFFFFFFF:
+        raise ValueError("the sound's CRC32 is not its samples'")
+    out = bytearray(raw)
+    out[start:start + size] = bytes(size)
+    out[0x54:0x5A] = bytes(6)
+    crc = zlib.crc32(bytes(size)) & 0xFFFFFFFF
+    out[8:12] = struct.pack("<I", crc)
+    return bytes(out), crc
+
+
+def low_health_bank(raw, stream, crc):
+    """the player's sound bank (LOW_HEALTH_BANK, BARS) with its copy of the beep's start silent, as low_health_silence
+    made the stream (`stream` the game's, `crc` the silent one's): the new bytes, the same size. ValueError: not as known"""
+    if bytes(raw[:4]) != b"BARS":
+        raise ValueError("not a sound bank")
+    n = _lh_u(raw, 12, 4)
+    pairs = 0x10 + 4 * n
+    if pairs + 8 * n > len(raw):
+        raise ValueError("a sound bank shorter than its table")
+    s_start, s_size = _lh_wave(stream, False)
+    beep = zlib.crc32(b"SE_Sys_HeartAlert") & 0xFFFFFFFF
+    found = [_lh_u(raw, pairs + 8 * i + 4, 4) for i in range(n) if _lh_u(raw, 0x10 + 4 * i, 4) == beep]
+    if len(found) != 1:
+        raise ValueError("the bank has %d SE_Sys_HeartAlert, not one" % len(found))
+    at = found[0]
+    if any(_lh_u(raw, pairs + 8 * i + 4, 4) == at and _lh_u(raw, 0x10 + 4 * i, 4) != beep for i in range(n)):
+        raise ValueError("another sound shares the beep's place in the bank")
+    if at > len(raw):
+        raise ValueError("the beep's place is past the bank's end")
+    pre = bytes(raw[at:])
+    start, size = _lh_wave(pre, True)
+    if _lh_u(pre, 8, 4) != _lh_u(stream, 8, 4) or size > s_size or pre[start:start + size] != bytes(stream[s_start:s_start + size]):
+        raise ValueError("the bank's beep is not the stream's start")
+    out = bytearray(raw)
+    out[at + start:at + start + size] = bytes(size)
+    out[at + 0x54:at + 0x5A] = bytes(6)
+    out[at + 8:at + 12] = struct.pack("<I", crc)
+    return bytes(out)
+
+
+def low_health_param(data):
+    """PlayerGameParam (BYML) with its DamageColorCurve's 14 floats 0, in place: the new bytes, the same size.
+    ValueError: not the curve known"""
+    if bytes(data[:2]) != b"YB":
+        raise ValueError("not a little-endian BYML")
+    key_at, _, root = struct.unpack_from("<III", data, 4)
+    keys = table(data, key_at)
+    curve = [(t, v) for k, t, v, _ in entries(data, root, keys) if k == "DamageColorCurve"]
+    if len(curve) != 1 or curve[0][0] != 0xC1:
+        raise ValueError("no DamageColorCurve")
+    str_at = struct.unpack_from("<I", data, 8)[0]
+    strings = table(data, str_at)
+    rows = {k: (t, v, w) for k, t, v, w in entries(data, curve[0][1], keys)}
+    kind = rows.get("Type")
+    if kind is None or kind[0] != 0xA0 or kind[1] >= len(strings) or strings[kind[1]] != "Hermit":
+        raise ValueError("a DamageColorCurve that is not a Hermit curve")
+    if "MaxX" not in rows or rows["MaxX"][0] != 0xD2 or rows["MaxX"][1] != struct.unpack("<I", struct.pack("<f", 1.0))[0]:
+        raise ValueError("a DamageColorCurve whose MaxX is not 1")
+    if "Data" not in rows or rows["Data"][0] != 0xC0:
+        raise ValueError("a DamageColorCurve without its Data")
+    at = rows["Data"][1]
+    count = _lh_u(data, at + 1, 3)
+    if _lh_u(data, at, 1) != 0xC0 or count != 14 or any(_lh_u(data, at + 4 + k, 1) != 0xD2 for k in range(count)):
+        raise ValueError("a DamageColorCurve's Data that is not 14 floats")
+    vals = at + 4 + (count + 3 & ~3)
+    floats = [struct.unpack_from("<f", data, vals + 4 * k)[0] for k in range(count)]
+    if any(math.isnan(f) or math.isinf(f) for f in floats) or not any(f != 0 for f in floats):
+        raise ValueError("a DamageColorCurve's Data not as known (%s)" % floats)
+    out = bytearray(data)
+    out[vals:vals + 4 * count] = bytes(4 * count)
+    return bytes(out)
+
+
+def low_health_pulse(pack):
+    """a player's pack (SARC) with its PlayerGameParam's red pulse gone (low_health_param): the new bytes"""
+    parts = sarc_read(pack)
+    if LOW_HEALTH_PARAM not in parts:
+        raise ValueError("a player's pack without %s" % LOW_HEALTH_PARAM)
+    parts[LOW_HEALTH_PARAM] = low_health_param(parts[LOW_HEALTH_PARAM])
+    return sarc_write(parts)
+
+
 GALLERY_FLOW = "Event/EventFlow/MiniGame_HitTarget.bfevfl.zs"
 HORSE_ARCHERY_FLOW = "Event/EventFlow/Minigame_HorsebackArchery.bfevfl.zs"
 ARCHERY_TOP = 1400
@@ -8069,7 +8296,7 @@ def settings(game):
            "rando_start_rupees": 0, "rando_scrubs": 0, "rando_shops": 0, "rando_progressive": 0, "rando_songs": 0, "rando_heart_pieces": 0,
            "rando_shop_shelves": 0, "rando_sword_shield": 0, "rando_dungeon_rewards": 0, "rando_open_door": 0,
            "rando_ammo_pickups": 0, "rando_rupee_fill": 0, "rando_skulltulas_day": 0,
-           "rando_ganon_bridge": 0, "rando_hints": 0, "rando_ageless": 0, "rando_letter": 0, "rando_magic": 0, "rando_ageless_items": 0, "rando_ageless_tunics": 0, "rando_chest_size": 0, "rando_bridge_medallions": 0, "rando_master_sword": 0, "rando_dampe_hookshot": 0, "rando_epona_song": 0, "rando_ocarinas": 0, "rando_castle_guards": 0, "rando_free_scarecrow": 0, "rando_any_fish": 0, "rando_skull_kid_fast": 0, "rando_skip_tower": 0, "rando_fairy_prices": 0, "rando_archery_wins": 0, "rando_fast_push": 0, "rando_soil_bottle": 0, "rando_gerudo_guards": 0, "rando_house_hints": 0, "rando_maps": 0, "rando_boss_keys": 0, "rando_pots": 0}   # (ammo, rupees and the bridge: the game's side's alone, host/hos_main.c oot_pickup_qol and oot_ganon_bridge)
+           "rando_ganon_bridge": 0, "rando_hints": 0, "rando_ageless": 0, "rando_letter": 0, "rando_magic": 0, "rando_ageless_items": 0, "rando_ageless_tunics": 0, "rando_chest_size": 0, "rando_bridge_medallions": 0, "rando_master_sword": 0, "rando_dampe_hookshot": 0, "rando_epona_song": 0, "rando_ocarinas": 0, "rando_castle_guards": 0, "rando_free_scarecrow": 0, "rando_any_fish": 0, "rando_skull_kid_fast": 0, "rando_skip_tower": 0, "rando_fairy_prices": 0, "rando_archery_wins": 0, "rando_fast_push": 0, "rando_low_health": 0, "rando_soil_bottle": 0, "rando_gerudo_guards": 0, "rando_house_hints": 0, "rando_maps": 0, "rando_boss_keys": 0, "rando_pots": 0}   # (ammo, rupees and the bridge: the game's side's alone, host/hos_main.c oot_pickup_qol and oot_ganon_bridge)
     try:
         with open(os.path.join(game, "hookshot_options.ini"), encoding="utf-8-sig", errors="replace") as f:
             for line in f:
@@ -11317,6 +11544,7 @@ def main():
         a.maps = a.maps or 1
     a.soil_bottle = ini["rando_soil_bottle"] != 0       # (SOIL_FILES, 2026-11-24: a Quality of life setting; moves no item)
     a.fast_push = ini["rando_fast_push"] != 0           # (FAST_PUSH, 2026-11-24: the blocks' curves; moves no item)
+    a.low_health = ini["rando_low_health"] != 0         # (LOW_HEALTH_SELECTORS, 2026-12-03: the warning gone; moves no item)
     a.archery_wins = ini["rando_archery_wins"] != 0     # (ARCHERY_WINS, 2026-11-24: qol_flow; moves no item)
     a.any_fish = ini["rando_any_fish"] != 0             # (time savers, 2026-11-22: qol_flow; move no item)
     a.skull_kid_fast = ini["rando_skull_kid_fast"] != 0
@@ -11518,7 +11746,8 @@ def main():
         stamp = stamp[:-1] + " guards pass\n"
     for saver_on, word in ((a.any_fish, " any fish"), (a.skull_kid_fast, " skull kid fast"), (a.skip_tower, " tower skipped"),
                            (a.archery_wins, " archery won"), (a.fast_push, " fast push"), (a.soil_bottle, " soil bottle"),
-                           (a.gerudo_guards, " gerudo guards pass"), (a.house_hints, " house hints")):
+                           (a.gerudo_guards, " gerudo guards pass"), (a.house_hints, " house hints"),
+                           (a.low_health, " low health quiet")):
         if saver_on:   # (the time savers: move no item either, the same line. Not `on`: that is the randomizer's own, below)
             stamp = stamp[:-1] + word + "\n"
     if a.free_scarecrow:   # (moves no item either: the same line)
@@ -13630,6 +13859,24 @@ def main():
     except (OSError, KeyError, ValueError, struct.error, IndexError) as e:
         sys.exit("the bombs' lifting grade: %s. Nothing written." % e)
     print("bombs can be lifted without the Goron's Bracelet (%d packs)" % len(BOMB_PACKS))
+
+    # ---- Low-health warning (rando_low_health): the beep, the hearts' flashing, the tired pose and face, the red pulse ----
+    if a.low_health:
+        try:
+            game_read = lambda rel: unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts)
+            for rel in LOW_HEALTH_ASB:
+                flag_files[rel] = low_health_graph(flag_files[rel] if rel in flag_files else game_read(rel))
+            flag_files[LOW_HEALTH_HUD] = low_health_hud(flag_files[LOW_HEALTH_HUD] if LOW_HEALTH_HUD in flag_files else game_read(LOW_HEALTH_HUD))
+            stream = game_read(LOW_HEALTH_STREAM)
+            flag_files[LOW_HEALTH_STREAM], crc = low_health_silence(stream)
+            flag_files[LOW_HEALTH_BANK] = low_health_bank(game_read(LOW_HEALTH_BANK), stream, crc)
+            for rel in LOW_HEALTH_PACKS:   # (on what the steps above made of the players' packs: Either age's items)
+                pack_files[rel] = low_health_pulse(pack_files[rel] if rel in pack_files else game_read(rel))
+                pack_sizes[rel[:-3]] = len(pack_files[rel])
+        except (OSError, ValueError, KeyError, struct.error, IndexError) as e:
+            sys.exit("Low-health warning: %s. Nothing written." % e)
+        print("Low-health warning off: no beep, no flashing hearts, no tired pose or red pulse (%d files, each its size)" % (
+            len(LOW_HEALTH_ASB) + 3 + len(LOW_HEALTH_PACKS)))
 
     # ---- Gold Skulltulas by day (rando_skulltulas_day): the night-only ones out by day too ----
     if a.skulltulas_day:

@@ -26,7 +26,8 @@ SECTIONS = (
         "rando_skip_intro", "rando_skip_cutscenes", "rando_start_rupees", "rando_rupee_fill", "rando_ammo_pickups",
         "rando_infinite_ammo", "rando_hints", "rando_chest_size", "rando_epona_song", "rando_castle_guards",
         "rando_free_scarecrow", "rando_any_fish", "rando_skull_kid_fast", "rando_skip_tower", "rando_archery_wins",
-        "rando_fast_push", "rando_soil_bottle", "rando_gerudo_guards", "rando_house_hints", "rando_fast_crawl")),
+        "rando_fast_push", "rando_soil_bottle", "rando_gerudo_guards", "rando_house_hints", "rando_fast_crawl",
+        "rando_low_health")),
 )
 # (a setting that means something only with one of these values of another: RandoDuo.BWhen, None any but 0)
 NEEDS = {"rando_light_arrows": ("rando_quests", None), "rando_ocarinas": ("rando_songs", None),
@@ -38,7 +39,7 @@ SHOULD_WORK = frozenset((                                     # (the yellow dot)
     "rando_ageless_tunics", "rando_chest_size", "rando_master_sword", "rando_infinite_ammo", "rando_epona_song",
     "rando_ocarinas", "rando_any_fish", "rando_skull_kid_fast", "rando_skip_tower", "rando_fairy_prices",
     "rando_archery_wins", "rando_fast_push", "rando_maps", "rando_boss_keys", "rando_fast_crawl", "rando_pots",
-    "rando_gerudo_card"))
+    "rando_gerudo_card", "rando_low_health"))
 EXPERIMENTAL = frozenset((                                    # (the red one: NotYetKeys)
     "rando_keys", "rando_dungeon_rewards", "rando_keyrings", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle",
     "rando_no_logic"))
