@@ -18,6 +18,7 @@
 #include "common/common_types.h"
 #include "common/div_ceil.h"
 #include "shader_recompiler/backend/spirv/emit_spirv.h"
+#include "shader_recompiler/backend/spirv/guest_page_fast32.h"
 #include "shader_recompiler/backend/spirv/mma_layout.h"
 #include "shader_recompiler/backend/spirv/spirv_emit_context.h"
 #ifndef HOOKSHOT_ENV_H   // (env_on: the switches' one rule)
@@ -1072,6 +1073,9 @@ constexpr unsigned long long kGuestPagesBytes = 8ull << 30;
 // buffers are. Pointers there read 0 with the first alone)
 constexpr unsigned long long kGuestPagesBase2 = 0x7f00000000ull;
 constexpr unsigned long long kGuestPagesBytes2 = 4ull << 30;
+static_assert(kGuestPageWindows[0].base == kGuestPagesBase && kGuestPageWindows[0].bytes == kGuestPagesBytes &&
+                  kGuestPageWindows[1].base == kGuestPagesBase2 && kGuestPageWindows[1].bytes == kGuestPagesBytes2,
+              "guest_page_fast32.h's windows are these");
 
 void EmitContext::DefineGlobalMemoryFunctions(const Info& info) {
     if (!info.uses_global_memory || !profile.support_int64) {
@@ -1134,26 +1138,49 @@ void EmitContext::DefineGlobalMemoryFunctions(const Info& info) {
     // (hookshot) size: the access's bytes. An access that runs past its 4 KB page is left to the miss path: the table maps pages one
     // by one, the next page may be another allocation's or none, and a 16-byte read at a page's end faulted the device (the culling
     // passes 53caac5f, b6122162 at a save's load)
+    // (Longshot bfa644f7, RX_VK_GP_FAST32: the same lookup in 32-bit words, guest_page_fast32.h; =0 the 64-bit form, as before)
+    static const bool fast32{!getenv("RX_VK_GP_FAST32") || atoi(getenv("RX_VK_GP_FAST32")) != 0};
     const auto guest_lookup = [&](Id addr, u32 size, auto&& hit) {
         if (!follow_pointers || gp_level < 2) return;
         const Id table{wants_guest_pages && rescaling_push_constants.value != 0
                            ? OpLoad(U64, OpAccessChain(TypePointer(spv::StorageClass::PushConstant, U64), rescaling_push_constants,
                                                        Const(guest_pages_member_index)))
                            : Constant(U64, u64{0})};   // (pushed: the table's device address, 0 for none)
-        const Id offset_a{OpISub(U64, addr, Constant(U64, u64{kGuestPagesBase}))};
-        const Id offset_b{OpISub(U64, addr, Constant(U64, u64{kGuestPagesBase2}))};
-        const Id in_a{OpULessThan(U1, offset_a, Constant(U64, u64{kGuestPagesBytes}))};
-        const Id in_b{OpULessThan(U1, offset_b, Constant(U64, u64{kGuestPagesBytes2}))};
-        const Id page_index{OpSelect(U64, in_a, OpShiftRightLogical(U64, offset_a, Const(12U)),
-                                     OpIAdd(U64, OpShiftRightLogical(U64, offset_b, Const(12U)), Constant(U64, u64{kGuestPagesBytes >> 12})))};
-        const Id fits{OpULessThanEqual(U1, OpBitwiseAnd(U64, addr, Constant(U64, u64{0xfff})), Constant(U64, u64{0x1000 - size}))};
-        const Id inside{OpLogicalAnd(U1, OpLogicalAnd(U1, OpLogicalOr(U1, in_a, in_b), OpINotEqual(U1, table, Constant(U64, u64{0}))), fits)};
+        Id in_window, fits, slot_offset, page_offset;
+        if (fast32) {   // (guest_page_fast32.h's fast32_lookup, operation for operation)
+            const Id words{OpBitcast(U32[2], addr)};
+            const Id lo{OpCompositeExtract(U32[1], words, 0U)};
+            const Id hi{OpCompositeExtract(U32[1], words, 1U)};
+            const auto& w{kGuestPageWindows32};
+            const Id in_a{OpIEqual(U1, OpBitwiseAnd(U32[1], hi, Const(w[0].mask)), Const(w[0].base_hi))};
+            const Id in_b{OpIEqual(U1, OpBitwiseAnd(U32[1], hi, Const(w[1].mask)), Const(w[1].base_hi))};
+            const Id delta{OpSelect(U32[1], in_a, Const(w[0].delta), Const(w[1].delta))};
+            const Id index{OpBitwiseOr(U32[1], OpShiftLeftLogical(U32[1], OpIAdd(U32[1], hi, delta), Const(20U)),
+                                       OpShiftRightLogical(U32[1], lo, Const(12U)))};
+            const Id offset{OpBitwiseAnd(U32[1], lo, Const(0xfffU))};
+            in_window = OpLogicalOr(U1, in_a, in_b);
+            fits = OpULessThanEqual(U1, offset, Const(0x1000U - size));
+            slot_offset = OpUConvert(U64, OpShiftLeftLogical(U32[1], index, Const(3U)));   // (entries < 2^23: 8 bytes each fit)
+            page_offset = OpUConvert(U64, offset);
+        } else {
+            const Id offset_a{OpISub(U64, addr, Constant(U64, u64{kGuestPagesBase}))};
+            const Id offset_b{OpISub(U64, addr, Constant(U64, u64{kGuestPagesBase2}))};
+            const Id in_a{OpULessThan(U1, offset_a, Constant(U64, u64{kGuestPagesBytes}))};
+            const Id in_b{OpULessThan(U1, offset_b, Constant(U64, u64{kGuestPagesBytes2}))};
+            const Id page_index{OpSelect(U64, in_a, OpShiftRightLogical(U64, offset_a, Const(12U)),
+                                         OpIAdd(U64, OpShiftRightLogical(U64, offset_b, Const(12U)), Constant(U64, u64{kGuestPagesBytes >> 12})))};
+            in_window = OpLogicalOr(U1, in_a, in_b);
+            fits = OpULessThanEqual(U1, OpBitwiseAnd(U64, addr, Constant(U64, u64{0xfff})), Constant(U64, u64{0x1000 - size}));
+            slot_offset = OpShiftLeftLogical(U64, page_index, Const(3U));
+            page_offset = OpBitwiseAnd(U64, addr, Constant(U64, u64{0xfff}));
+        }
+        const Id inside{OpLogicalAnd(U1, OpLogicalAnd(U1, in_window, OpINotEqual(U1, table, Constant(U64, u64{0}))), fits)};
         const Id then_label{OpLabel()};
         const Id else_label{OpLabel()};
         OpSelectionMerge(else_label, spv::SelectionControlMask::MaskNone);
         OpBranchConditional(inside, then_label, else_label);
         AddLabel(then_label);
-        const Id slot{OpIAdd(U64, table, OpShiftLeftLogical(U64, page_index, Const(3U)))};
+        const Id slot{OpIAdd(U64, table, slot_offset)};
         const Id page{psb_load(U64, slot, 8U)};
         const Id mapped{OpINotEqual(U1, page, Constant(U64, u64{0}))};   // (before the merge: it must stand right before its branch)
         const Id hit_label{OpLabel()};
@@ -1161,7 +1188,7 @@ void EmitContext::DefineGlobalMemoryFunctions(const Info& info) {
         OpSelectionMerge(miss_label, spv::SelectionControlMask::MaskNone);
         OpBranchConditional(mapped, hit_label, miss_label);
         AddLabel(hit_label);
-        hit(OpIAdd(U64, page, OpBitwiseAnd(U64, addr, Constant(U64, u64{0xfff}))));
+        hit(OpIAdd(U64, page, page_offset));
         AddLabel(miss_label);
         OpBranch(else_label);
         AddLabel(else_label);
