@@ -352,6 +352,12 @@ class TheContainer(unittest.TestCase):
             self.assertEqual([".gitignore", "VERSION", "kept.ignored", "nx2/a.py", "scripts/linux/willow_container.sh"],
                              done.stdout.splitlines()[1:])
             self.assertEqual([], list((Path(tmp) / ".cache").iterdir()), "the copy is removed")
+            # the version it gives: a test's name, with the commit, unless WILLOW_RELEASE=1 asks for the release's own (v0.1.12)
+            short = subprocess.run(["git", "rev-parse", "--short=8", "HEAD"], cwd=repo, text=True, capture_output=True).stdout.strip()
+            self.assertIn(" as v1-test.%s, " % short, done.stdout.splitlines()[0])
+            for other in ("0", "yes", "true", " 1"):
+                self.assertIn(" as v1-test.%s, " % short, run(WILLOW_LOOK="1", WILLOW_RELEASE=other).stdout.splitlines()[0], other)
+            self.assertIn(" as v1, ", run(WILLOW_LOOK="1", WILLOW_RELEASE="1").stdout.splitlines()[0])
             (repo / "nx2/a.py").write_text("changed")
             self.assertIn("not in a commit", run(WILLOW_LOOK="1").stdout)
 
