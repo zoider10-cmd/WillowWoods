@@ -56,8 +56,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rando_seed as seed   # (the game's zstd dictionaries)
 
 MOD = "cosmetics"
-VERSION = 9   # (raised when the same settings would write other textures: the launcher's run at Play then writes them again.
-# 2: the Kokiri Tunic's cloth, and a pinker Pink; 3: its stitching and fringe; 4: the hearts and the magic meter; 5: young Link's vest and stitching; 6: the shields' looks; 7: the shields' and the swords' colours; 8: a shield's look in every pack that has its model's file; 9: Navi's colour)
+VERSION = 10   # (raised when the same settings would write other textures: the launcher's run at Play then writes them again.
+# 2: the Kokiri Tunic's cloth, and a pinker Pink; 3: its stitching and fringe; 4: the hearts and the magic meter; 5: young Link's vest and stitching; 6: the shields' looks; 7: the shields' and the swords' colours; 8: a shield's look in every pack that has its model's file; 9: Navi's colour; 10: her middle too, NAVI_MODEL)
 TRIT_AT, TRIT_N = (0, 2, 4, 5, 7), (2, 2, 1, 2, 1)   # (where a trit block's T bits lie between its values' bits)
 QUINT_AT, QUINT_N = (0, 3, 5), (3, 2, 2)
 
@@ -806,6 +806,60 @@ def recolour(colour, hues, centre, soft=SOFT):
 # rim and green and yellow all but white (seen in play 2026-12-02); at 0.75 her colour shows.
 STRONGER = {"navi": 0.75}
 
+# Navi's middle (bug 193). Her ramp's rows colour only her rim, halo and trail: her middle is white by one colour setting of
+# her model's body materials (Mt_Body and Mt_Body_AlphaMask, the game's (0.731, 0.677, 0.595)), whose texture is all but
+# black. Found 2026-12-03 without a window: that setting red made her middle red, near 0 a dark grey inside her glow (so
+# Black shows). The Kokiri's fairies (Npc_Fairy) are drawn with the same model, so their middles take her colour too, their
+# own glows kept (the owner's choice, 2026-12-03). Her wings' setting is left: they hardly changed.
+NAVI_MODEL = "Model/Npc_Navi.Npc_Navi.bfres.zs"
+NAVI_BODY_PARAM = bytes.fromhex("d8c1e8467d2747e6")   # (a shader param's hash: param names are hashed in this game's models)
+NAVI_BODY_MATERIALS = ("Mt_Body", "Mt_Body_AlphaMask")
+NAVI_BODY_WAS = (0.731, 0.677, 0.595)
+NAVI_GREYS = {"White": 1.0, "Black": 0.02}
+
+
+def navi_body_colour(colour):
+    """(r, g, b) of 0..1 for Navi's middle in the colour (a row of COLOURS); None for the game's own"""
+    name, hue, sat, lift, _ = colour
+    if name in NAVI_GREYS:
+        return (NAVI_GREYS[name],) * 3
+    if hue is None:
+        return None
+    return tuple(colorsys.hsv_to_rgb(hue / 360.0, max(0.6, min(1.0, sat) * (1.0 - lift)), 1.0))
+
+
+def navi_body(data, rgb):
+    """Navi's model (BFRES) with her body materials' middle colour (NAVI_BODY_PARAM) rgb: the new bytes, the same size.
+    ValueError when the file is not as known (the param not once in a material's list, a body material missing or its
+    colour not the game's)"""
+    if data[:4] != b"FRES":
+        raise ValueError("not a BFRES file")
+    out = bytearray(data)
+    done, at = set(), data.find(b"FMAT")
+    while at >= 0:
+        name_at = struct.unpack_from("<Q", data, at + 8)[0]
+        name = data[name_at + 2:name_at + 2 + struct.unpack_from("<H", data, name_at)[0]].decode("utf-8", "replace")
+        if name in NAVI_BODY_MATERIALS:
+            assign = struct.unpack_from("<Q", data, struct.unpack_from("<Q", data, at + 0x10)[0])[0]
+            params, dic = struct.unpack_from("<QQ", data, assign + 0x20)
+            count = struct.unpack_from("<I", data, dic + 4)[0]
+            if count != struct.unpack_from("<H", data, assign + 0x4a)[0]:
+                raise ValueError("%s's param list's two counts differ" % name)
+            offs = [struct.unpack_from("<H", data, params + 24 * k + 16)[0] for k in range(count)
+                    if data[params + 24 * k + 8:params + 24 * k + 16] == NAVI_BODY_PARAM]
+            if len(offs) != 1:
+                raise ValueError("%s has its middle's colour %d times, not once" % (name, len(offs)))
+            where = struct.unpack_from("<Q", data, at + 0x58)[0] + offs[0]
+            was = struct.unpack_from("<3f", data, where)
+            if any(abs(a - b) > 1e-3 for a, b in zip(was, NAVI_BODY_WAS)):
+                raise ValueError("%s's middle is %s, not the game's" % (name, " ".join("%.3f" % x for x in was)))
+            struct.pack_into("<3f", out, where, *rgb)
+            done.add(name)
+        at = data.find(b"FMAT", at + 4)
+    if done != set(NAVI_BODY_MATERIALS):
+        raise ValueError("no %s" % ", ".join(sorted(set(NAVI_BODY_MATERIALS) - done)))
+    return bytes(out)
+
 
 def stronger(change, least):
     """change, with the colours it changes given a saturation of at least `least` (the ones it leaves, and a change to
@@ -1129,6 +1183,14 @@ def main():
             made[rel] = new
             print("  %s, %s: %d blocks changed of %d" % (label, "%d pictures of %s" % (len(only), rel.split("/")[-1]) if only else texture,
                                                          counts["turned"] + counts["one colour"], sum(counts.values())))
+    body = navi_body_colour(COLOURS[chosen["navi"]])
+    if body is not None:   # (Navi's middle, the Kokiri's fairies' with it: NAVI_MODEL)
+        rel, data = load(NAVI_MODEL)
+        try:
+            made[rel] = navi_body(data, body)
+        except (ValueError, struct.error) as e:
+            sys.exit("%s: %s. Nothing written." % (rel, e))
+        print("  Navi, her middle: %s" % " ".join("%.2f" % c for c in body))
     for name, _, label, actor in SHIELDS:
         if not chosen[name]:
             continue
