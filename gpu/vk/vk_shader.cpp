@@ -1505,17 +1505,30 @@ uint64_t translator_stamp() {
         add(&no_f16, sizeof no_f16);
     }
     // (the records keep Shader::Info as it lies in memory: a cache written by another C++ library (the MSVC build's, then the
-    // llvm-mingw one's libc++) has other layouts, and reading it crashed at start. The library and the sizes, so it starts again)
-    const uint32_t abi[] = {(uint32_t)sizeof(Shader::Info), (uint32_t)sizeof(Program), (uint32_t)sizeof(std::vector<uint32_t>),
+    // llvm-mingw one's libc++) has other layouts, and reading it crashed at start. The library and the sizes, so it starts again.
+    // Only what a record holds as it lies: not Program's size, whose records are written field by field (vk_progcache.cpp
+    // put_head, under kProgramCacheFormat and its static_asserts), so a member for the running game keeps every cache: a new
+    // member made every player prepare every shader again at the first start after an update (Longshot 796fdb0b: 251.6 s on a
+    // Steam Deck))
+    const uint32_t abi[] = {(uint32_t)sizeof(Shader::Info), (uint32_t)sizeof(std::vector<uint32_t>),
 #if defined(_LIBCPP_VERSION)
                             1u, (uint32_t)_LIBCPP_VERSION
 #elif defined(_MSVC_STL_VERSION)
                             2u, (uint32_t)_MSVC_STL_VERSION
+#elif defined(_GLIBCXX_RELEASE)
+                            3u, (uint32_t)_GLIBCXX_RELEASE
 #else
                             3u, 0u
 #endif
     };
     add(abi, sizeof abi);
+    // (Longshot 796fdb0b: the compute mesh path's record layout, as resolved: its default is mesh_mode.h's, which the shader
+    // stamp does not hold, so another default read the programs of the one before. Only where task and mesh programs take
+    // that path)
+    if (dev.mesh_fallback || dev.task_mesh_fallback) {
+        const uint32_t layout = mesh_fallback_layout();
+        add(&layout, sizeof layout);
+    }
     // (and early fragment tests left out, RX_VK_EARLY_FRAGMENT_TESTS=0: only then, so the default keeps one cache)
     if (!early_fragment_tests_on()) {
         const uint32_t no_early = 0x6e656674u;   // ("neft")
