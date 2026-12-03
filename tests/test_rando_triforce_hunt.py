@@ -3,7 +3,7 @@ by finding the number required. Game-free: the seed tool's own functions on made
 - the two settings give the pieces in the seed and the pieces required (never more than there are);
 - the pieces take the places of junk that takes part, the smallest rupees first, and say so when there is too little;
 - place(), with the logic, puts every piece where Link can come with everything, never where a rule can't be met, and never
-  on a spot that can't hold one yet (a Gold Skulltula, a pot, a shelf, a scrub's sale); a lying Piece of Heart can;
+  on a spot that can't hold one yet (a shelf, a scrub's sale); a Gold Skulltula, a pot and a lying Piece of Heart can;
 - the settings are in the stamp (another count, another seed) and the game's side is told the two numbers.
 
     python -I -B tests/test_rando_triforce_hunt.py
@@ -64,8 +64,10 @@ def main():
     many[17] = ["Field", P, None, None, "Obj_TBox", (0, 0, 0), ""]
     was = {10: frozenset(("TBox_Rupee_Green",)), 14: frozenset(("TBox_Rupee_Green",))}
     holds = S.triforce_holds(many, was)
-    for h in (10, 11, 12, 13):
+    for h in (12, 13):   # (not yet: a shelf's and a scrub's sale are made from the item's pack and its shelf words)
         check(h in holds and P not in holds[h], "a %s may hold a piece" % kinds[h])
+    check(P in holds[10] and "TBox_Rupee_Green" in holds[10], "a Gold Skulltula may not drop a piece (it is a pick-up since stage C)")
+    check(11 not in holds, "a pot with no list of its own got one")
     check(12 in holds and "TBox_Rupee_Green" in holds[12], "a shelf that held anything holds nothing now")
     check(P in holds[14], "a lying Piece of Heart may not hold a piece")
     check(15 not in holds and 16 not in holds, "a chest or a gift got a list of what it may hold")

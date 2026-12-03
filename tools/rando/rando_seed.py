@@ -3734,6 +3734,8 @@ SONG_DROPS_FROM = 55
 def drops_more(item, placement):
     """whether a Gold Skulltula or a pot may drop this item though skulltula_holds says no (DROPS_MORE, from placement 54;
     a song, from placement 55)"""
+    if item == "Item_TriforcePiece":   # (Triforce Hunt's piece, TRIFORCE_ITEM: a pick-up is made of it as of a chest's item)
+        return True
     return placement >= DROPS_MORE_FROM and item in DROPS_MORE or placement >= SONG_DROPS_FROM and item.startswith("Item_Melody_")
 
 
@@ -5928,7 +5930,8 @@ TRIFORCE_WORDS = {"_Name": "Triforce Piece", "_Caption": "A shard of the sacred 
 TRIFORCE_COUNTS = (0, 10, 20, 30, 40, 50)
 TRIFORCE_NEED_STEP = 5
 TRIFORCE_FILE = "triforce.txt"
-TRIFORCE_NOT_YET = ("skulltula", "pot", "shop", "scrub")
+TRIFORCE_NOT_YET = ("shop", "scrub")
+TRIFORCE_DROPS = ("skulltula", "pot", "piece")   # (spots with a list of their own of what they may hold: the piece is on it)
 
 
 def triforce_numbers(hunt, need):
@@ -5957,7 +5960,7 @@ def triforce_holds(spots, holds):
     for h, s in spots.items():
         if s[4] in TRIFORCE_NOT_YET:
             holds[h] = frozenset(holds.get(h, every)) - {TRIFORCE_ITEM}
-        elif s[4] == "piece" and h in holds:
+        elif s[4] in TRIFORCE_DROPS and h in holds:
             holds[h] = frozenset(holds[h]) | {TRIFORCE_ITEM}
     return holds
 
@@ -12996,10 +12999,14 @@ def main():
     pack_files, pack_sizes, pack_parts, pack_new = {}, {}, set(), set()
     pack_added = {}   # (a pick-up's pack of our own, MASTER_PICKUP: its size table entry added)
     pouch_changed = {}   # (the pouch files the pick-ups changed: a shelf actor's pack takes them too)
+    if a.triforce:   # (Triforce Hunt's piece: a pick-up, so that a Gold Skulltula, a pot and a shelf can hold it as a chest does)
+        pickups = sorted(set(pickups) | {TRIFORCE_ITEM})
     if pickups:
         def pack(name):
             if name == MASTER_PICKUP:   # (no pack of the game's: made from the Biggoron's item, master_item_pack)
                 return master_item_pack(pack(MASTER_PICKUP_FROM))
+            if name == TRIFORCE_ITEM:   # (an item of our own: its parent's pack with its actor, custom_pack)
+                return custom_pack(TRIFORCE_ITEM, TRIFORCE_PARENT, pack(TRIFORCE_PARENT))[0]
             return unpack(open(os.path.join(romfs, "Pack", "Actor", name + ".pack.zs"), "rb").read(), zs, dicts)
         pickups = sorted({POT_AS.get(i, i) for i in pickups})
         try:
@@ -13013,14 +13020,17 @@ def main():
                 old = pack(item)
                 if item == MASTER_PICKUP:   # (all its files are new: told apart from the item it is made from)
                     old = pack(MASTER_PICKUP_FROM)
+                if item == TRIFORCE_ITEM:   # (its actor's file alone is new)
+                    old = pack(TRIFORCE_PARENT)
                 # (each time: what can be got more than once. A gating item is got once, and is as it was seen in play)
-                new = own_model_pack(item, pickup_pack(item, pack(item), base, each_time=item not in PROGRESSION and item != MASTER_PICKUP))   # (a shield's model file its own: bug 78)
+                new = own_model_pack(item, pickup_pack(item, pack(item), base, each_time=item not in PROGRESSION and item != MASTER_PICKUP,
+                                                           own_pouch=PICKUP_OWN_POUCH | {TRIFORCE_ITEM}))   # (a shield's model file its own: bug 78)
                 old_parts = sarc_read(old)
                 pack_parts.update(name for name, data in sarc_read(new).items()   # (the files changed in it)
                                   if data != old_parts.get(name, base_parts.get(name)))
                 pack_new.update(name for name in sarc_read(new) if name not in old_parts and name not in base_parts)
                 pack_files["Pack/Actor/%s.pack.zs" % item] = new
-                if item == MASTER_PICKUP:   # (a pack the size table has no entry of: one added, pack_added)
+                if item in (MASTER_PICKUP, TRIFORCE_ITEM):   # (a pack the size table has no entry of: one added, pack_added)
                     pack_added["Pack/Actor/%s.pack" % item] = len(new)
                 else:
                     pack_sizes["Pack/Actor/%s.pack" % item] = len(new)
@@ -13368,6 +13378,42 @@ def main():
                 shop_sizes["RSDB/" + (n[:-3] if n.lower().endswith(".zs") else n)] = len(table)
         except (OSError, ValueError, struct.error, StopIteration) as e:
             sys.exit("the Master Sword's pick-up's rows: %s. Nothing written." % e)
+    # ---- Triforce Hunt's piece, an item of our own (TRIFORCE_ITEM; or a test's, RANDO_TEST_TRIFORCE=1): its rows before the
+    #      shelves, which copy an item's ----
+    if a.triforce or os.environ.get("RANDO_TEST_TRIFORCE"):
+        try:
+            if "Pack/Actor/%s.pack.zs" % TRIFORCE_ITEM not in pack_files:   # (not made a pick-up: its plain pack; else the pick-ups' own, above)
+                rel = "Pack/Actor/%s.pack.zs" % TRIFORCE_PARENT
+                new, parts = custom_pack(TRIFORCE_ITEM, TRIFORCE_PARENT, unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts))
+                shop_files["Pack/Actor/%s.pack.zs" % TRIFORCE_ITEM] = new
+                shop_packs["Pack/Actor/%s.pack" % TRIFORCE_ITEM] = len(new)
+                shop_new.update(parts)
+            folder = os.path.join(romfs, "RSDB")
+            for kind in SHOP_TABLES:
+                n = next(n for n in sorted(os.listdir(folder)) if n.startswith(kind + ".") and ".byml" in n.lower())
+                table = shop_files.get("RSDB/" + n) or unpack(open(os.path.join(folder, n), "rb").read(), zs, dicts)
+                fields = ({"PouchSpecialDeal": ("string", "None")} if kind == "PouchActorInfo" else   # (no Gold Skulltula count)
+                          {"ActorName": ("string", TRIFORCE_ITEM)} if kind == "ActorInfo" else None)
+                shop_files["RSDB/" + n] = table = custom_rows(table, kind, TRIFORCE_ITEM, TRIFORCE_PARENT, fields)
+                shop_sizes["RSDB/" + (n[:-3] if n.lower().endswith(".zs") else n)] = len(table)
+            worded = 0
+            folder = os.path.join(romfs, "Mals")
+            for n in sorted(n for n in (os.listdir(folder) if os.path.isdir(folder) else []) if n.endswith(".sarc.zs")):
+                rel = "Mals/" + n
+                parts = sarc_read(gift_files[rel] if rel in gift_files else unpack(open(os.path.join(folder, n), "rb").read(), zs, dicts))
+                text = parts.get(CUSTOM_TEXT)
+                if text is None:
+                    continue
+                for word, words in TRIFORCE_WORDS.items():
+                    text = msbt_add(text, TRIFORCE_ITEM + word, words.encode("utf-8"))
+                parts[CUSTOM_TEXT] = text
+                gift_files[rel] = sarc_write(parts)
+                shop_sizes[rel[:-3]] = len(gift_files[rel])
+                worded += 1
+        except (OSError, ValueError, KeyError, StopIteration, struct.error) as e:
+            sys.exit("Triforce Hunt's piece: %s. Nothing written." % e)
+        print("Triforce Hunt: %s made from %s (its words in %d languages)" % (TRIFORCE_ITEM, TRIFORCE_PARENT, worded))
+
     # (asked 2026-11-26: a Gold Skulltula's dungeon item a drop of its dungeon's own, as a pot's: its words and its count by
     #  its name, DUNGEON_PICKUP; the dropped items' death, POT_FALL_DEATH. Its rows the item's, ActorName its own)
     skull_dungeon_parts = set()
@@ -13711,40 +13757,6 @@ def main():
             sys.exit("Magic and the fairies' gifts: %s. Nothing written." % e)
         print("Magic and the fairies' gifts: %s made (its words in %d languages), %d items no longer give magic, the second magic "
               "in a blue rupee's chest" % (MAGIC_ITEM, worded, freed))
-
-    # ---- Triforce Hunt's piece, an item of our own (TRIFORCE_ITEM; or a test's, RANDO_TEST_TRIFORCE=1) ----
-    if a.triforce or os.environ.get("RANDO_TEST_TRIFORCE"):
-        try:
-            rel = "Pack/Actor/%s.pack.zs" % TRIFORCE_PARENT
-            new, parts = custom_pack(TRIFORCE_ITEM, TRIFORCE_PARENT, unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts))
-            shop_files["Pack/Actor/%s.pack.zs" % TRIFORCE_ITEM] = new
-            shop_packs["Pack/Actor/%s.pack" % TRIFORCE_ITEM] = len(new)
-            shop_new.update(parts)
-            folder = os.path.join(romfs, "RSDB")
-            for kind in SHOP_TABLES:
-                n = next(n for n in sorted(os.listdir(folder)) if n.startswith(kind + ".") and ".byml" in n.lower())
-                table = shop_files.get("RSDB/" + n) or unpack(open(os.path.join(folder, n), "rb").read(), zs, dicts)
-                fields = ({"PouchSpecialDeal": ("string", "None")} if kind == "PouchActorInfo" else   # (no Gold Skulltula count)
-                          {"ActorName": ("string", TRIFORCE_ITEM)} if kind == "ActorInfo" else None)
-                shop_files["RSDB/" + n] = table = custom_rows(table, kind, TRIFORCE_ITEM, TRIFORCE_PARENT, fields)
-                shop_sizes["RSDB/" + (n[:-3] if n.lower().endswith(".zs") else n)] = len(table)
-            worded = 0
-            folder = os.path.join(romfs, "Mals")
-            for n in sorted(n for n in (os.listdir(folder) if os.path.isdir(folder) else []) if n.endswith(".sarc.zs")):
-                rel = "Mals/" + n
-                parts = sarc_read(gift_files[rel] if rel in gift_files else unpack(open(os.path.join(folder, n), "rb").read(), zs, dicts))
-                text = parts.get(CUSTOM_TEXT)
-                if text is None:
-                    continue
-                for word, words in TRIFORCE_WORDS.items():
-                    text = msbt_add(text, TRIFORCE_ITEM + word, words.encode("utf-8"))
-                parts[CUSTOM_TEXT] = text
-                gift_files[rel] = sarc_write(parts)
-                shop_sizes[rel[:-3]] = len(gift_files[rel])
-                worded += 1
-        except (OSError, ValueError, KeyError, StopIteration, struct.error) as e:
-            sys.exit("Triforce Hunt's piece: %s. Nothing written." % e)
-        print("Triforce Hunt: %s made from %s (its words in %d languages)" % (TRIFORCE_ITEM, TRIFORCE_PARENT, worded))
 
     # ---- An ocarina a character hands over: its held item's pack and rows (OCARINA_HELD, bug 162) ----
     if held_used:
