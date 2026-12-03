@@ -93,11 +93,13 @@ class NaviBody(unittest.TestCase):
         for name, hue in (("Red", 358), ("Green", 105), ("Blue", 222), ("Yellow", 50)):
             h, s, v = colorsys.rgb_to_hsv(*of(name))
             self.assertLess(abs((h * 360 - hue + 180) % 360 - 180), 2.0, name)
-            self.assertGreaterEqual(s, 0.6, name)
+            self.assertGreaterEqual(s, 0.8, name)   # (NAVI_BODY_LEAST: "more noticeable", 2026-12-03)
             self.assertEqual(1.0, v, name)
 
     def test_the_mod_writes_it(self):
         self.assertGreaterEqual(cos.VERSION, 10)   # (a mod made before is written again at Play)
+        self.assertGreaterEqual(cos.VERSION, 11)   # (her colours stronger, 2026-12-03)
+        self.assertGreaterEqual(cos.STRONGER["navi"], 0.9)
         self.assertEqual("Model/Npc_Navi.Npc_Navi.bfres.zs", cos.NAVI_MODEL)
         self.assertEqual(BODY, cos.NAVI_BODY_PARAM)
         src = open(cos.__file__, encoding="utf-8").read()

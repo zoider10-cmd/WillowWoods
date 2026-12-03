@@ -56,8 +56,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rando_seed as seed   # (the game's zstd dictionaries)
 
 MOD = "cosmetics"
-VERSION = 10   # (raised when the same settings would write other textures: the launcher's run at Play then writes them again.
-# 2: the Kokiri Tunic's cloth, and a pinker Pink; 3: its stitching and fringe; 4: the hearts and the magic meter; 5: young Link's vest and stitching; 6: the shields' looks; 7: the shields' and the swords' colours; 8: a shield's look in every pack that has its model's file; 9: Navi's colour; 10: her middle too, NAVI_MODEL)
+VERSION = 11   # (raised when the same settings would write other textures: the launcher's run at Play then writes them again.
+# 2: the Kokiri Tunic's cloth, and a pinker Pink; 3: its stitching and fringe; 4: the hearts and the magic meter; 5: young Link's vest and stitching; 6: the shields' looks; 7: the shields' and the swords' colours; 8: a shield's look in every pack that has its model's file; 9: Navi's colour; 10: her middle too, NAVI_MODEL; 11: her colours stronger, STRONGER and NAVI_BODY_LEAST)
 TRIT_AT, TRIT_N = (0, 2, 4, 5, 7), (2, 2, 1, 2, 1)   # (where a trit block's T bits lie between its values' bits)
 QUINT_AT, QUINT_N = (0, 3, 5), (3, 2, 2)
 
@@ -803,8 +803,9 @@ def recolour(colour, hues, centre, soft=SOFT):
 
 # What is made stronger when it is changed: its name in COSMETICS and the least saturation its changed colours are given.
 # Navi's rows of the ramp are pastel (a third saturated) around a white middle: turned as they are, red was a faint pink
-# rim and green and yellow all but white (seen in play 2026-12-02); at 0.75 her colour shows.
-STRONGER = {"navi": 0.75}
+# rim and green and yellow all but white (seen in play 2026-12-02); at 0.75 her colour shows; 0.9 (the owner, 2026-12-03:
+# "more noticeable", share/todo.md) nearly the colour itself.
+STRONGER = {"navi": 0.9}
 
 # Navi's middle (bug 193). Her ramp's rows colour only her rim, halo and trail: her middle is white by one colour setting of
 # her model's body materials (Mt_Body and Mt_Body_AlphaMask, the game's (0.731, 0.677, 0.595)), whose texture is all but
@@ -816,6 +817,7 @@ NAVI_BODY_PARAM = bytes.fromhex("d8c1e8467d2747e6")   # (a shader param's hash: 
 NAVI_BODY_MATERIALS = ("Mt_Body", "Mt_Body_AlphaMask")
 NAVI_BODY_WAS = (0.731, 0.677, 0.595)
 NAVI_GREYS = {"White": 1.0, "Black": 0.02}
+NAVI_BODY_LEAST = 0.8   # (her middle's least saturation; 0.6 before 2026-12-03, "more noticeable")
 
 
 def navi_body_colour(colour):
@@ -825,7 +827,7 @@ def navi_body_colour(colour):
         return (NAVI_GREYS[name],) * 3
     if hue is None:
         return None
-    return tuple(colorsys.hsv_to_rgb(hue / 360.0, max(0.6, min(1.0, sat) * (1.0 - lift)), 1.0))
+    return tuple(colorsys.hsv_to_rgb(hue / 360.0, max(NAVI_BODY_LEAST, min(1.0, sat) * (1.0 - lift)), 1.0))
 
 
 def navi_body(data, rgb):

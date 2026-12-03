@@ -198,7 +198,7 @@ def colours(block):
     # her rows are pastel around a white middle: her changed colours are made stronger, the ones left are not
     strong = t.stronger(navi_red, t.STRONGER["navi"])
     sat = lambda rgb: colorsys.rgb_to_hsv(*(c / 255.0 for c in rgb))[1]
-    check(t.STRONGER == {"navi": 0.75} and sat(strong(hers)) > 0.74 > sat(navi_red(hers)) and abs(hue(strong(hers)) - hue(navi_red(hers))) < 1.0,
+    check(t.STRONGER["navi"] >= 0.75 and sat(strong(hers)) > t.STRONGER["navi"] - 0.01 > sat(navi_red(hers)) and abs(hue(strong(hers)) - hue(navi_red(hers))) < 1.0,
           "Navi's changed colour is not made stronger (%.2f)" % sat(strong(hers)))
     check(all(strong(c) == c for c in (turquoise, pink, peach)) and max(strong(hers)) == max(hers), "the rows left, or her brightness, changed")
     source = Path(t.__file__).read_text(encoding="utf-8")
