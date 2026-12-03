@@ -225,7 +225,10 @@ def faces_font(otf, faces, label_otf=None):
             return pen.getCharString(private=cs.private, globalSubrs=cs.globalSubrs), width
         return draw
 
-    assert BIND_BASE + len(faces) * len(SWITCH) * len(PADS) <= PAD_BASE
+    # (the keyboard face, last, takes the Switch face's codes for a bound button: its pad icons are hers, host/prompts.c
+    #  text_code. Seven faces of their own were 1,904 codes, past PAD_BASE, and this assertion stopped every build's prompts)
+    assert "keyboard" not in faces or faces[-1] == "keyboard"
+    assert BIND_BASE + len([f for f in faces if f != "keyboard"]) * len(SWITCH) * len(PADS) <= PAD_BASE
     assert PAD_BASE + FACE_CODES * len(faces) <= prompt_keys.KEY_BASE
     placed, widths = {}, {}   # ({code: glyph name}, the advances)
     for n, face in enumerate(faces):
@@ -262,7 +265,7 @@ def faces_font(otf, faces, label_otf=None):
             placed.update(keys)
             for i in range(prompt_keys.SLOTS):   # (host/prompts.c points each at its key when it gives it out)
                 placed[prompt_keys.SLOT_BASE + i] = cmap[SWITCH[0]]
-        for b in range(len(SWITCH)):
+        for b in range(len(SWITCH) if face != "keyboard" else 0):   # (the keyboard's: the Switch face's)
             for i in range(len(PADS)):
                 placed[BIND_BASE + (n * len(SWITCH) + b) * len(PADS) + i] = placed[base + i]
 

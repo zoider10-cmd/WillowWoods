@@ -1053,6 +1053,8 @@ static uint8_t *font_bound(const char *dir, int face, long *n, uint32_t *key, in
    out, 0x100000 drawn, as the word after it allows). Until a change, the texts as the game has them: the font served for
    this start's face and controls */
 #define BIND_BASE 0xF000
+_Static_assert(HOS_PROMPT_KEYBOARD == HOS_PROMPT_N - 1 && BIND_BASE + (HOS_PROMPT_N - 1) * HOS_SW_N * HOS_PAD_ART_N <= PAD_BASE,
+               "the bound buttons' codes (every face's but the keyboard's, last) must end before PAD_BASE");
 static volatile LONG font_changes;
 
 /* each format 4 subtable of the decrypted font (otf, n bytes): code's own segment pointed at the glyph of code to; 0 when it has
@@ -1131,7 +1133,7 @@ static int text_code(unsigned c, int face, const int *bind) {   /* the code that
     }
     for (int i = 0; i < 3 && k < 0; i++)
         if (c == static_code[i]) k = i;
-    if (c >= BIND_BASE && c < BIND_BASE + HOS_PROMPT_N * HOS_SW_N * HOS_PAD_ART_N) b = (int)((c - BIND_BASE) / HOS_PAD_ART_N % HOS_SW_N);
+    if (c >= BIND_BASE && c < BIND_BASE + (HOS_PROMPT_N - 1) * HOS_SW_N * HOS_PAD_ART_N) b = (int)((c - BIND_BASE) / HOS_PAD_ART_N % HOS_SW_N);
     if (c >= PAD_BASE + STATIC_AT && c < PAD_BASE + FACE_CODES * HOS_PROMPT_N && (c - PAD_BASE) % FACE_CODES >= STATIC_AT &&
         (c - PAD_BASE) % FACE_CODES < STATIC_AT + 3)
         k = (int)((c - PAD_BASE) % FACE_CODES - STATIC_AT);
@@ -1142,7 +1144,9 @@ static int text_code(unsigned c, int face, const int *bind) {   /* the code that
         if (s >= 0) return s;
     }
     const int pad = bind[b] >= 0 && bind[b] < HOS_PAD_ART_N ? bind[b] : switch_pad[b];   /* (a paddle: the default's icon) */
-    return BIND_BASE + (face * HOS_SW_N + b) * HOS_PAD_ART_N + pad;
+    /* (the keyboard's pad icons are the Switch's: it takes the Switch face's codes, so the faces' fit below PAD_BASE) */
+    const int bf = face == HOS_PROMPT_KEYBOARD ? HOS_PROMPT_SWITCH : face;
+    return BIND_BASE + (bf * HOS_SW_N + b) * HOS_PAD_ART_N + pad;
 }
 
 /* the box's codes for the buttons as they are now; 1 when it changed them */
