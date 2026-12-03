@@ -12735,10 +12735,11 @@ def main():
                 print("Small keys: Anywhere: %d checks held back until temples are done ask for their keys too" % more)
         PROGRESSION = PROGRESSION | frozenset(small_tags.values())
         loose = loose | frozenset(small_tags.values())
+    triforce_was = {}   # (a spot whose junk a piece took the place of: the junk, by which its check is still named)
     if a.triforce:   # (Triforce Hunt: its pieces in the places of junk that takes part, triforce_take; placed by the logic, place())
         try:
             for h in triforce_take(spots, a.triforce, which):
-                spots[h][1] = TRIFORCE_ITEM
+                triforce_was[h], spots[h][1] = spots[h][1], TRIFORCE_ITEM
         except ValueError as e:
             sys.exit("%s. Nothing written. Choose fewer pieces, or shuffle more (Chests: All, Pots, Gold Skulltulas)." % e)
         print("Triforce Hunt: %d pieces in the shuffle, %d required to win" % (a.triforce, a.triforce_need))
@@ -14603,7 +14604,7 @@ def main():
         skull_need = skull_asks
         gift_key = gift_keys([h for h, g in gifts.items() if h in gives and g.key in GIFT_PLACES], list(spots))
         named = lambda kind, h, area, pos, item="": check_name(kind, item, about.get(h, {}), pos, exits[area], sub_areas[area])
-        f.write("\n".join(check_lines([(spots[h][0], spots[h][5], user_ages(CHEST_AGES.get(h) or check_ages(maps[h]), user_found.get(h)), tneeds[h], named("Chest", h, spots[h][0], spots[h][5], MAGIC_JUNK if h == magic_chest else spots[h][1]), h, gives[h],
+        f.write("\n".join(check_lines([(spots[h][0], spots[h][5], user_ages(CHEST_AGES.get(h) or check_ages(maps[h]), user_found.get(h)), tneeds[h], named("Chest", h, spots[h][0], spots[h][5], MAGIC_JUNK if h == magic_chest else triforce_was.get(h, spots[h][1])), h, gives[h],
                                         CHEST_GO.get(h) or (chest_front(spots[h][5], about[h]["turned"]) if len(spots[h][5]) == 3 and "turned" in about.get(h, {}) else None))
                                        for h in gives if h not in gifts and check_listed(h, placement)],
                                       [(skulls[h][0], skulls[h][1], user_ages(ages_fixed(h, check_ages(maps[h]), placement), user_found.get(h)), tneeds.get(h) or fit_rule(tracked_soil(h, skull_need(h))), named("Gold Skulltula", h, skulls[h][0], skulls[h][1]), h, skull_drops.get(h) or drops.get(h) or TOKEN,

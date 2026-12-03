@@ -150,7 +150,7 @@ def sources(rows):
     check("const int cutscene = kind == OOT_TIMELINE_PLAYER;" in host and "#define OOT_MOVIE_PLAYER 0x84c82c88ULL" in host and
           "if (env == 2 || !cutscene || oot_cutscene_kept(name)) return;" in host and "    oot_skip_cutscene(c);" in host,
           "the skip is asked of a player that is not a cutscene (a flowchart skipped ends its event before its steps have run), or is not asked at all")
-    check('static const char *const kept[] = {"Dm_Title", "Dm_StaffCredit", "Dm_Kokiri_0000", "Dm_SY_"};' in host,
+    check('static const char *const kept[] = {"Dm_Title", "Dm_StaffCredit", "Dm_Kokiri_0000", "Dm_SY_", "Dm_Ending"};' in host,   # (Dm_Ending: Triforce Hunt's win, 2026-12-03)
           "the title, the credits, the opening narration or the game's system scenes are skipped")
     # (the scenes the game plays as flowcharts, Saria's first words and the owl's: the seed takes their talks, camera moves
     #  and waits out and keeps what they do. Seen without a window: the owl's Hyrule Field scene with no talk, in under 5 s)

@@ -3106,8 +3106,12 @@ static int oot_dungeon_check = -1;
 static int64_t oot_dungeon_check_at;
 #define OOT_DUNGEON_CHECK_NS 3000000000LL
 static _Thread_local char oot_pickup_folder[24];   /* (the dungeon of a pick-up of a dungeon's own being added: oot_dungeon_pickup) */
+/* (Triforce Hunt: a piece was given just now, at this time: oot_triforce_hunt counts the collected checks that hold one) */
+#define OOT_TRIFORCE_ITEM "Item_TriforcePiece"
+static volatile int64_t oot_triforce_gave;
 static void oot_tracker_item(Ctx *c, const char *name, int shop, int price, int pickup) {
     static int read;
+    if (!strcmp(name, OOT_TRIFORCE_ITEM)) __atomic_store_n(&oot_triforce_gave, hos_now_ns(), __ATOMIC_RELEASE);
     if (!read) {
         const char *e = getenv("HOS_OOT_TRACK_SHOP");
         oot_tracker_shop_on = !(e && *e == '0');
@@ -4246,6 +4250,69 @@ static void oot_gerudo_card(Ctx *c, int64_t now, uint64_t actor) {
             OOT_CARD_EVENT, oot_event_request(c, actor, OOT_CARD_EVENT) ? "asked for" : "NOT SENT");
 }
 
+/* Triforce Hunt (the owner, 2026-12-03; share/design-triforce-hunt.md): a seed with <mod>/triforce.txt ("<required> <in the
+   seed>", tools/rando/rando_seed.py TRIFORCE_FILE) is won by its Triforce Pieces, not by Ganon. The pouch keeps no item of
+   the seed's own (three pieces given, "Link has 0": seen without a window), so the pieces Link has are the collected checks
+   whose item is the piece: a check's mark is in the save itself, so the count is the save's. When a piece given takes the
+   count to the number required, the seed's own event WillowTriforceWin is asked for (the game's own steps after Ganon's fall:
+   the ending, the credits): once no event has played and no map has loaded for two seconds, as the Gerudo's Card's is, and
+   again every four seconds until an event plays. Only a give does it: a won save loaded again, its count already there, plays
+   nothing, and neither does a piece found after the win. */
+#define OOT_TRIFORCE_EVENT "WillowTriforceWin"
+int hos_oot_triforce(int *need, int *total) {   /* (the pieces Link has, for the Tracker; -1: no Triforce Hunt) */
+    static int read, wanted, all;
+    if (!read) {
+        char path[MAX_PATH + 96];
+        FILE *f = oot_game_file(path, sizeof path, "mods/rando-seed/triforce.txt") ? fopen(path, "r") : NULL;
+        if (f) {
+            if (fscanf(f, "%d %d", &wanted, &all) != 2 || wanted < 1 || all < wanted) wanted = all = 0;
+            fclose(f);
+        }
+        read = 1;
+        if (wanted) hos_log("rando: Triforce Hunt: %d of the seed's %d pieces win it", wanted, all);
+    }
+    if (!wanted) return -1;
+    if (need) *need = wanted;
+    if (total) *total = all;
+    int have = 0;
+    AcquireSRWLockShared(&oot_checks_lock);
+    for (int i = 0; i < oot_check_count; i++)
+        if (oot_checks[i].done > 0 && !strcmp(oot_checks[i].item, OOT_TRIFORCE_ITEM)) have++;
+    ReleaseSRWLockShared(&oot_checks_lock);
+    return have;
+}
+static void oot_triforce_hunt(Ctx *c, int64_t now, uint64_t actor) {
+    static int64_t next_at, asked_at, calm_since;
+    static int seen = -1, winning;
+    if (oot_check_count <= 0 || now < next_at) return;
+    next_at = now + 1000000000LL;   /* (each second) */
+    int need = 0, total = 0;
+    const int have = hos_oot_triforce(&need, &total);
+    if (have < 0) return;
+    const int64_t gave = __atomic_load_n(&oot_triforce_gave, __ATOMIC_ACQUIRE);
+    if (gave) {
+        if (now - gave < 500000000LL) return;   /* (the Tracker marks its check in the same add: counted once it has) */
+        __atomic_store_n(&oot_triforce_gave, 0, __ATOMIC_RELEASE);
+        hos_log("rando: Triforce Hunt: a piece: Link has %d of the %d required (%d in the seed)", have, need, total);
+        if (seen >= 0 && seen < need && have >= need) winning = 1, asked_at = calm_since = 0;
+    }
+    seen = have;   /* (without a give: a save loaded, its marks its own) */
+    if (!winning) return;
+    int loading = 0;
+    oot_gamedata_bool(c, 0xef2b60c2u, &loading);   /* Sequence_IsLoadingBanc */
+    if (loading || oot_event_playing(c)) {
+        if (asked_at && !loading) winning = 0;   /* (asked for, and an event plays: it has begun) */
+        calm_since = 0;
+        return;
+    }
+    if (!calm_since) calm_since = now;
+    if (now - calm_since < 2000000000LL) return;
+    if (asked_at && now - asked_at < 4000000000LL) return;
+    asked_at = now;
+    hos_log("rando: Triforce Hunt: the last piece required: the event %s %s", OOT_TRIFORCE_EVENT,
+            oot_event_request(c, actor, OOT_TRIFORCE_EVENT) ? "asked for" : "NOT SENT");
+}
+
 /* (hookshot) the control bridge (host/control.c): the map the game is in (Sequence_CurrentBanc), read on the game's thread
    with the player's update every 250 ms and kept for the bridge's thread; the last one known (it stays through loads and
    menus, where Link is not updated). And the debug teleport by destination, as the Cheats page asks for it: taken at the
@@ -4629,7 +4696,8 @@ static int oot_place_file(char *out, size_t size, const char *name) {
 #define OOT_MOVIE_PLAYER 0x84c82c88ULL
 int hos_rando_skip_cutscenes(void);   /* host/oot_rando.c */
 static int oot_cutscene_kept(const char *name) {
-    static const char *const kept[] = {"Dm_Title", "Dm_StaffCredit", "Dm_Kokiri_0000", "Dm_SY_"};
+    /* (Dm_Ending: Triforce Hunt's win is the ending itself; skipped as it began, Link lay dead after it, seen 2026-12-03) */
+    static const char *const kept[] = {"Dm_Title", "Dm_StaffCredit", "Dm_Kokiri_0000", "Dm_SY_", "Dm_Ending"};
     for (size_t i = 0; i < sizeof kept / sizeof kept[0]; i++)
         if (!strncmp(name, kept[i], strlen(kept[i]))) return 1;
     return 0;
@@ -4888,6 +4956,7 @@ static void oot_update_player_cheats(Ctx *c, uint64_t actor, uint64_t components
     oot_open_death_mountain(c, now);
     oot_bottle_got(c, now);
     oot_gerudo_card(c, now, actor);
+    oot_triforce_hunt(c, now, actor);
     oot_player_speed(c, components);
     oot_map_refresh(c, now);
     {   /* (a test's: HOS_OOT_CLOCK_LOG=1 logs the world's clock every 5 seconds: the object at the world manager's +0x510,
