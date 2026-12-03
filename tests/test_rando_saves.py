@@ -73,8 +73,15 @@ def main():
         at = fs.index(name)
         check("hos_save_folder()" in fs[at:fs.index("\n}\n", at)], "host/nn_fs.c: %s does not ask which save folder" % name)
     imp = block(boot, "static void save_folder_import(")
-    check(imp.count("hos_save_folder()") == 2 and '"%s\\\\save"' not in imp and "%s\\\\save\\\\5a3c" not in imp,
-          "host/hos_main.c: the SAVE FOLDER import does not go into the saves this start plays with")
+    # (bug 197, 2026-12-03: a save from another port is the normal game's, never the randomizer's. It went into the saves the
+    #  start played with: a new player in Randomizer mode, where the welcome's main button puts them, got their Longshot or
+    #  Mako save as the randomizer's Save 1, on a seed it was never made for. hos_save_dir: "save", or Master Quest's own)
+    check("hos_save_folder()" not in imp and imp.count("hos_save_dir()") == 2 and '"%s\\\\save"' not in imp and "%s\\\\save\\\\5a3c" not in imp,
+          "host/hos_main.c: the SAVE FOLDER import goes into the randomizer's saves when the randomizer is on (bug 197)")
+    check("The imported save is the normal game's" in imp and "Choose game and save" in imp,
+          "host/hos_main.c: the import's message does not say which game the save is and where to choose it")
+    on_import = launcher[launcher.index("    void OnImport() {"):]
+    check("normal game" in on_import[:on_import.index("\n    }\n")], "the launcher's Import saves does not say the save becomes the normal game's")
     check('string SaveFolder() { return mqMode ? "save_mq" : settings.ContainsKey("rando_on") && settings["rando_on"].Value != 0 ? "save_rando" : "save"; }' in launcher and
           'OpenFolder(Path.Combine(dir, "user", SaveFolder()))' in launcher, "the launcher's Saves button does not open the folder the next Play uses")
     check('if (hos_master_quest()) return "save_mq";' in side and 'if (hos_master_quest() && !_stricmp(mods[i].name, "rando-seed")) {' in read("host", "mods.c"),
