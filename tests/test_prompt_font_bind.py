@@ -118,6 +118,10 @@ def main():
           "nx2/prompt_keys.py KEY_BASE is not past every face's code points (host/prompts.c KEY_BASE)")
     check(prompt_keys.KEY_BASE + 256 <= prompt_keys.STICK_KEYS and prompt_keys.STICK_KEYS + 16 <= prompt_keys.STICK_GAME and
           prompt_keys.SLOT_BASE + prompt_keys.SLOTS <= prompt_assets.BIND_BASE, "the keyboard face's code points overlap")
+    # (a Switch button's code on each face but the keyboard, last, whose pad icons are the Switch's: it takes the Switch face's.
+    #  Seven faces of their own were 1,904 codes, past PAD_BASE: the font's pad icons were taken for bound buttons)
+    check(names[-1] == "keyboard" and prompt_assets.BIND_BASE + (len(names) - 1) * len(prompt_assets.SWITCH) *
+          len(prompt_assets.PADS) <= prompt_assets.PAD_BASE, "the bound buttons' codes pass PAD_BASE")
 
     # the codes: the Switch buttons on glyphs 100.., the d-pad's on 150.., each face's pad icons on 200 + 100 x face.., its d-pad
     # icons on 290 + 100 x face.. (as faces_font: each Switch and d-pad code a segment of its own)
@@ -327,7 +331,7 @@ def check_text_code(cc, src, nfaces):
     for k, c in enumerate(prompt_assets.STATIC):
         codes.append(c), of.append(("k", k))
     for f in range(nfaces):
-        for b in range(nsw):
+        for b in range(nsw if f != KEYBOARD else 0):   # (the keyboard's are the Switch face's)
             for p in (0, npad - 1, b % npad):
                 codes.append(prompt_assets.BIND_BASE + (f * nsw + b) * npad + p), of.append(("b", b))
         for k in range(len(prompt_assets.STATIC)):
@@ -337,7 +341,7 @@ def check_text_code(cc, src, nfaces):
     for i, c in enumerate(stick_codes):   # (a stick's: the game's code, or the keyboard's or the game's own after a change)
         for code in (c, prompt_keys.STICK_KEYS + i, prompt_keys.STICK_GAME + i):
             codes.append(code), of.append(("s", i))
-    for c in (0x41, 0xE048, 0xE04A, 0xE090, prompt_assets.BIND_BASE - 1, prompt_assets.BIND_BASE + nfaces * nsw * npad,
+    for c in (0x41, 0xE048, 0xE04A, 0xE090, prompt_assets.BIND_BASE - 1, prompt_assets.BIND_BASE + (nfaces - 1) * nsw * npad,
               prompt_keys.SLOT_BASE + prompt_keys.SLOTS - 1, prompt_keys.STICK_GAME + len(stick_codes)):
         codes.append(c), of.append(None)   # (a slot not given out is no button's)
     with tempfile.TemporaryDirectory() as tmp:
@@ -377,7 +381,7 @@ def check_text_code(cc, src, nfaces):
                 else:
                     b = what[1]
                     pad = BIND[b] if ART(b) else pads_of[prompt_assets.DEFAULT[b]]
-                    want = prompt_assets.BIND_BASE + (f * nsw + b) * npad + pad
+                    want = prompt_assets.BIND_BASE + ((0 if f == KEYBOARD else f) * nsw + b) * npad + pad
                 check(g == want, "face %d, %s: text code U+%04X became %d, not %d" % (f, name, code, g, want))
         # (the up icon's code in one text through changes in one run: on W the build's, on I a code of its own, the same one
         # while it stays on I, on E another, on W the build's again; a code given out names its stick on a pad's face too)
