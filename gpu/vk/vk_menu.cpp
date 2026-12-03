@@ -504,6 +504,7 @@ const char* tracker_here_area() {
 /// What a check gives, in words: the game's name for the item made readable (the ones a seed places most by a table)
 std::string tracker_item_name(const char* actor) {
     static const struct { const char *actor, *name; } known[] = {
+        {"Item_TriforcePiece", "Triforce Piece"},   // (Triforce Hunt's, an item of the seed's own: tools/rando/rando_seed.py TRIFORCE_ITEM)
         {"Item_Token_Gold", "Gold Skulltula Token"}, {"Obj_Heart_Piece", "Piece of Heart"}, {"Obj_Heart_Container", "Heart Container"},
         {"Item_GlassTruth", "Lens of Truth"}, {"Item_Range_Bow", "Fairy Bow"}, {"Item_Range_SlingShot", "Fairy Slingshot"},
         {"Item_HeavyBoot", "Iron Boots"}, {"Item_HoverBoot", "Hover Boots"}, {"Item_Hammer", "Megaton Hammer"},
@@ -655,6 +656,17 @@ std::string tracker_says(int row) {
         const auto checks = [](int n) { return std::to_string(n) + (n == 1 ? " check" : " checks"); };
         if (row == kTrackerShowRow && tracker_check_count) return kTrackerShowWords[tracker_show];
         if (!row && all && told) {   // (the whole game: how far the seed is, and what can be gone for now)
+            // (Triforce Hunt, 2026-12-03: the pieces found of the number that wins the seed, first: the collected checks that
+            //  give one, as host/hos_main.c oot_triforce_hunt counts them; the number from the stamp's " triforce <n> of <m>")
+            int need = 0, pieces = 0, found = 0;
+            const size_t at = tracker_junk_stamp.find(" triforce ");
+            if (at != std::string::npos && sscanf(tracker_junk_stamp.c_str() + at, " triforce %d of %d", &need, &pieces) == 2 && need > 0) {
+                for (int i = 0; i < tracker_check_count; i++)
+                    found += tracker_done[i].load(std::memory_order_relaxed) == 1 && !strcmp(tracker_checks[i].gives, "Item_TriforcePiece");
+                // (no "in logic" here: with it the row's words were cut off, seen 2026-12-03; the In logic now row has it)
+                return "Triforce " + std::to_string(found) + "/" + std::to_string(need) + ", " + std::to_string(all - left - junk) + " of " +
+                       std::to_string(all) + " checks";
+            }
             std::string words = std::to_string(all - left - junk) + " of " + std::to_string(all) + " collected";
             if (junk) words += ", " + std::to_string(junk) + " junk";
             if (known) words += ", " + std::to_string(in) + " in logic now";
@@ -7697,7 +7709,16 @@ std::atomic<int> game_clock{-1};   // (the game side's time of day in seconds, O
 std::atomic<int> pedestal_gave{-1};
 std::atomic<int64_t> pedestal_gave_at{0};
 constexpr int64_t kPedestalShown = 9000000000;   // (how long the line shows, in ns)
+/// (Triforce Hunt) the pieces Link has and the pieces required (OOT_TRIFORCE_FOUND: have | need << 8; -1 nothing to say) and
+/// when the game side said so: draw_triforce_notice, for kPedestalShown as the pedestal's line
+std::atomic<int> triforce_found{-1};
+std::atomic<int64_t> triforce_found_at{0};
 void menu_option_set(int id, int value) {
+    if (id == OOT_TRIFORCE_FOUND) {
+        triforce_found_at.store(prof_now(), std::memory_order_relaxed);
+        triforce_found.store(value, std::memory_order_release);
+        return;
+    }
     if (id == OOT_PEDESTAL_GAVE) {   // (the pedestal's item, said on the screen: draw_pedestal_notice)
         pedestal_gave_at.store(prof_now(), std::memory_order_relaxed);
         pedestal_gave.store(value, std::memory_order_release);
@@ -9137,7 +9158,7 @@ bool pedestal_notice_shows() {
 }
 void draw_pedestal_notice(ui::Ctx& c) {
     const int value = pedestal_gave.load(std::memory_order_acquire), i = value & (OOT_PEDESTAL_EMPTY - 1);
-    if (value < 0) return;
+    if (value < 0 || prof_now() - pedestal_gave_at.load(std::memory_order_relaxed) >= kPedestalShown) return;   // (called with the Triforce's line too)
     const bool known = i < tracker_check_count && tracker_checks[i].gives[0];
     const std::string text = pedestal_notice_text(known ? tracker_item_name(tracker_checks[i].gives) : std::string("its item"),
                                                   (value & OOT_PEDESTAL_EMPTY) != 0);
@@ -9149,6 +9170,29 @@ void draw_pedestal_notice(ui::Ctx& c) {
         for (int dx = -1; dx <= 1; dx++)
             if (dx || dy) c.d->AddText(c.f.strong, size, ImVec2(x + dx * o, y + dy * o), ui::rgba(0, 0, 0, 230), text.c_str());
     c.d->AddText(c.f.strong, size, ImVec2(x, y), ui::rgba(255, 255, 255), text.c_str());
+}
+
+/// (Triforce Hunt, 2026-12-03) "Triforce Piece 7 of 15" in the middle of the screen for a while after each piece, as the
+/// pedestal's line is drawn, a little lower so the two never share a place; at the last one required, that the seed is won.
+/// The words alone:
+std::string triforce_notice_text(int have, int need) {
+    if (have >= need) return "Triforce Piece " + std::to_string(have) + " of " + std::to_string(need) + ": the Triforce is whole!";
+    return "Triforce Piece " + std::to_string(have) + " of " + std::to_string(need);
+}
+bool triforce_notice_shows() {
+    return triforce_found.load(std::memory_order_acquire) >= 0 &&
+           prof_now() - triforce_found_at.load(std::memory_order_relaxed) < kPedestalShown;
+}
+void draw_triforce_notice(ui::Ctx& c) {
+    const int value = triforce_found.load(std::memory_order_acquire);
+    if (value < 0 || prof_now() - triforce_found_at.load(std::memory_order_relaxed) >= kPedestalShown) return;
+    const std::string text = triforce_notice_text(value & 0xff, value >> 8 & 0xff);
+    const float s = fps_scale(c), o = std::max(1.0f, s), size = 24 * s;
+    const float x = (c.w - ui::size_of(c.f.strong, size, text.c_str()).x) * 0.5f, y = c.h * 0.28f;
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (dx || dy) c.d->AddText(c.f.strong, size, ImVec2(x + dx * o, y + dy * o), ui::rgba(0, 0, 0, 230), text.c_str());
+    c.d->AddText(c.f.strong, size, ImVec2(x, y), ui::rgba(255, 226, 120), text.c_str());
 }
 
 /// (Willow Woods) The Damage numbers row: each hit of the last kDamageShown (damage_hit) as its number over the enemy it hit
@@ -9388,7 +9432,7 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h) {
     const bool health = health_shows() && !start && !open;   // (the Health bars row)
     const bool minimap = minimap_shows() && !start && !open;   // (the Minimap checks row)
     const bool slots = !start && !open && item_buttons_shows();   // (the Item buttons row's L and R)
-    const bool pedestal = !start && !open && pedestal_notice_shows();   // (what the Master Sword's pedestal gave: bug 186)
+    const bool pedestal = !start && !open && (pedestal_notice_shows() || triforce_notice_shows());   // (what the Master Sword's pedestal gave: bug 186)
     if (!start && !fps && !open && !clock && !damage && !health && !minimap && !slots && !pedestal) {   // (nothing shows: no ImGui frame, no render pass)
         // (but a new window size or Menu size since the last bake: one frame with nothing drawn that bakes the menu's glyphs
         // and measures its page for the new size, so the next open has no hitch whatever was resized while nothing showed)
@@ -9420,7 +9464,7 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h) {
     if (slots) draw_item_buttons(c);
     if (health) draw_health(c);   // (under the numbers)
     if (damage) draw_damage(c);
-    if (pedestal) draw_pedestal_notice(c);
+    if (pedestal) draw_pedestal_notice(c), draw_triforce_notice(c);   // (each draws only what it has to say)
     ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (Dear ImGui records into cmd directly, its backend through its own pointers: what this thread recorded through vk_work.h reaches cmd first)
     ui::record(cmd, index, w, h);
 }
@@ -9433,7 +9477,7 @@ void menu_record_image(VkCommandBuffer cmd, VkImage image, VkImageView view, uin
     const bool health = health_shows() && !open && !startup_on.load(std::memory_order_acquire);   // (the Health bars row)
     const bool minimap = minimap_shows() && !open && !startup_on.load(std::memory_order_acquire);   // (the Minimap checks row)
     const bool slots = !open && !startup_on.load(std::memory_order_acquire) && item_buttons_shows();   // (the Item buttons row's L and R)
-    const bool pedestal = !open && !startup_on.load(std::memory_order_acquire) && pedestal_notice_shows();   // (bug 186)
+    const bool pedestal = !open && !startup_on.load(std::memory_order_acquire) && (pedestal_notice_shows() || triforce_notice_shows());   // (bug 186)
     if (!open && !fps && !clock && !damage && !health && !minimap && !slots && !pedestal) return;
     if (!ui::begin(w, h)) return;
     ui::Ctx c = ui_ctx(w, h);
@@ -9444,7 +9488,7 @@ void menu_record_image(VkCommandBuffer cmd, VkImage image, VkImageView view, uin
     if (slots) draw_item_buttons(c);
     if (health) draw_health(c);   // (under the numbers)
     if (damage) draw_damage(c);
-    if (pedestal) draw_pedestal_notice(c);
+    if (pedestal) draw_pedestal_notice(c), draw_triforce_notice(c);   // (each draws only what it has to say)
     ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (Dear ImGui records into cmd directly, its backend through its own pointers: what this thread recorded through vk_work.h reaches cmd first)
     ui::record_to(cmd, image, view, w, h);
 }

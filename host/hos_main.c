@@ -4294,6 +4294,8 @@ static void oot_triforce_hunt(Ctx *c, int64_t now, uint64_t actor) {
         if (now - gave < 500000000LL) return;   /* (the Tracker marks its check in the same add: counted once it has) */
         __atomic_store_n(&oot_triforce_gave, 0, __ATOMIC_RELEASE);
         hos_log("rando: Triforce Hunt: a piece: Link has %d of the %d required (%d in the seed)", have, need, total);
+        void rx_option_set(int id, int value);
+        rx_option_set(OOT_TRIFORCE_FOUND, (have & 0xff) | (need & 0xff) << 8);   /* (said on the screen: gpu/vk/vk_menu.cpp draw_triforce_notice) */
         if (seen >= 0 && seen < need && have >= need) winning = 1, asked_at = calm_since = 0;
     }
     seen = have;   /* (without a give: a save loaded, its marks its own) */

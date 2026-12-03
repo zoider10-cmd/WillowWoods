@@ -128,6 +128,10 @@
    has no bag for, so nothing was added) from the game side, once, when the way's scene is over (host/hos_main.c
    oot_pedestal_give, oot_time_door) */
 #define OOT_PEDESTAL_GAVE 8189
+/* (Triforce Hunt, 2026-12-03) a Triforce Piece was just found, to be said on the screen as the pedestal's gift is:
+   rx_option_set(OOT_TRIFORCE_FOUND, the pieces Link has | the pieces required << 8) from the game side, once a piece
+   (host/hos_main.c oot_triforce_hunt). The item's own words can't say the count: they are the seed's fixed text */
+#define OOT_TRIFORCE_FOUND 8188
 #define OOT_PEDESTAL_EMPTY 0x10000
 #define OOT_TRACKER_MAX 1024  /* (was 512: with Pots, every pot of the game a check, 877, 2026-11-25) */
 #define OOT_CHEAT_AGE_ID 4090      /* rx_option_set(OOT_CHEAT_AGE_ID, age) from the game side: 0 child, 1 adult, -1 unknown */
