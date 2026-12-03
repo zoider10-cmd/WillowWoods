@@ -1,8 +1,8 @@
-"""The adult at the bottom of Kakariko's well (the owner's ask, 2026-12-02): a test hook, not a setting. The wall before the
-dungeon's door is part of the well's own Land_ piece, so which of its collision's material entries are the wall's alone is
-found in the game, one entry at a time: <game>\\rando\\test_well_wall.txt switches chosen entries of the well's bodies off
-(well_wall_off). Only those entries' filters change; nothing else in the cell, and never an entry another body uses. Checked on
-made-up files and by source. No game files.
+"""The well's bottom door, open for the adult in every seed (the owner's ask, 2026-12-02; fixes 121, WELL_DOOR_WALLS). The
+door is part of the adult's well-bottom piece: its collision one material entry of that piece's bodies in the adult's two
+cells (well_wall_off), its picture one part of its model (well_door_hidden, the part the owner found in Switch Toolbox).
+Only those bytes change, the files keep their size, and nothing changes when a file is not as known. Checked on made-up
+files and by source. No game files.
 
 python -I -B tests/test_rando_well_wall.py"""
 import os
@@ -107,13 +107,6 @@ class Well(unittest.TestCase):
                 self.assertRaises(ValueError, seed.well_wall_off, cell(records, bodies, materials), WELL, KINDS, places)
         self.assertRaises(ValueError, seed.well_wall_off, b"not phive" + bytes(64), WELL, KINDS, [2])
 
-    def test_the_test_file(self):
-        self.assertEqual({"dry": [4, 0], "rainy": [1]}, seed.well_test_lines("dry 4  # the AirWall\n\nrainy 1\ndry 0\n# a note"))
-        self.assertEqual({}, seed.well_test_lines("# nothing\n"))
-        self.assertEqual({"door": [], "drybottom": [1]}, seed.well_test_lines("door\ndrybottom 1\n"))
-        for bad in ("wet 4", "dry", "dry four", "dry -1"):
-            self.assertRaises(ValueError, seed.well_test_lines, bad)
-
     def test_the_door_part_is_drawn_with_nothing(self):
         before = model([("Other", [(0, 6)]), ("Door", [(0, 30), (30, 12)])])
         after = seed.well_door_hidden(before, "Door")
@@ -136,15 +129,15 @@ class Well(unittest.TestCase):
                 self.assertRaises(ValueError, seed.well_door_hidden, data, "Door")
         self.assertRaises(ValueError, seed.well_door_hidden, b"not FRES" + bytes(256), "Door")
 
-    def test_the_known_pieces_and_the_hook(self):
-        dry, rainy = seed.WELL_PIECES["dry"], seed.WELL_PIECES["rainy"]
-        self.assertIn("KakarikoVillage_Adult_X3_Z4", dry[0])
-        self.assertIn("KakarikoVillage_Adult_Alternative_X3_Z4", rainy[0])
-        self.assertEqual(((27, 0),), tuple(k for k in dry[2] if k[0] == seed.AIRWALL))   # (the dry well's one AirWall entry)
-        self.assertFalse([k for k in rainy[2] if k[0] == seed.AIRWALL])   # (the rainy one has none)
-        src = open(seed.__file__, encoding="utf-8").read()
-        self.assertIn("os.path.join(game, \"rando\", WELL_TEST_FILE)", src)   # (read from the game's rando folder only)
-        self.assertNotIn("_Child_", dry[0] + rainy[0])   # (the child's cells are never touched)
+    def test_the_known_door(self):
+        self.assertEqual(2, len(seed.WELL_DOOR_WALLS))
+        for rel, piece, kinds, place in seed.WELL_DOOR_WALLS:
+            self.assertIn("KakarikoVillage_Adult", rel)
+            self.assertNotIn("_Child_", rel)   # (the child's cells are never touched)
+            self.assertEqual((10, 0), kinds[place])   # (the door's entry: the piece's one of kind 10, the metal)
+            self.assertEqual(1, sum(1 for k in kinds if k[0] == 10))
+        self.assertIn("BurnedParts_A_17", seed.WELL_DOOR_MODEL)
+        self.assertEqual("Mesh_37__Mt_Stone_Kakariko_WellParts_A", seed.WELL_DOOR_SHAPE)
 
 
 if __name__ == "__main__":

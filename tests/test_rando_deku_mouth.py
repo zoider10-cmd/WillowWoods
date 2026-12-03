@@ -125,8 +125,7 @@ def main():
           "the map and the cell are not both written, every seed, before the size table, with their sizes")
     check(seed.FIXES_VERSION >= 110, "FIXES_VERSION not past 109")
     host = open(os.path.join(ROOT, "host", "hos_main.c"), encoding="utf-8").read()
-    doors = host[host.index("} oot_adult_doors[] = {"):]
-    check('{"InsideTheDekuTree", "KokiriForest"' not in doors[:doors.index("};")] and "HOS_OOT_TEST_NO_DEKU_DOOR" not in host,
+    check("oot_adult_doors" not in host and "HOS_OOT_TEST_NO_DEKU_DOOR" not in host,   # (the well's went too, fixes 121)
           "the game's side still pushes the adult through the Deku Tree's door")
     print("FAIL" if failed else "PASS: the Deku Tree's mouth is open for the adult, its pieces' collision colliding with nothing")
     return 1 if failed else 0
