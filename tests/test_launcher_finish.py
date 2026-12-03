@@ -207,11 +207,11 @@ def source(failed):
     # (the seed tool works for about a minute at Play. Windows called the launcher's window "not responding" all that time, and a
     #  player may close such a window by force (seen in Windows, 2026-11-30: 51 of 55 looks). It answers Windows now, and
     #  nothing in it can be pressed or closed meanwhile)
-    at_play = block(src, "string RunAtPlay(string name, string mod, bool on, string log) {")
+    at_play = block(src, 'string RunAtPlay(string name, string mod, bool on, string log, string args = "--if-changed", string waitLine = null) {')
     check("StandardOutput.ReadToEnd()" not in at_play and
           ordered(at_play, "Enabled = false; atPlay = true;", "p.BeginOutputReadLine();", "p.BeginErrorReadLine();",
-                  "while (!p.WaitForExit(50)) Application.DoEvents();", "p.WaitForExit();", "lock (output) said = output.ToString();",
-                  "finally { atPlay = false; Enabled = enabledBefore; Cursor = Cursors.Default; }"),
+                  "while (!p.WaitForExit(50)) {", "Application.DoEvents();", "p.WaitForExit();", "lock (output) said = output.ToString();",
+                  "finally { busyLine = null; atPlay = false; Enabled = enabledBefore; Cursor = Cursors.Default; }"),
           "the launcher's window doesn't answer Windows while the seed tool works, or can be used meanwhile")
     check("FormClosing += (s, e) => { if (atPlay) e.Cancel = true; };" in block(src, "public LauncherForm(string dir) {"),
           "the launcher's window can be closed while the seed tool works")

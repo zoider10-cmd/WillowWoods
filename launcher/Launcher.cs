@@ -5179,6 +5179,7 @@ class LauncherForm : Form {
     float tabX, tabW;        // (the underline under the current tab, eased)
     float pageFade = 1;      // (0..1 as a page appears)
     float helpFade; string helpShown = "";
+    string busyLine;   // (said in the help line while Play waits: RunAtPlay)
     PointF mouse = new PointF(-1, -1);
     Widget pressed;
     bool loading, vramTooHigh;
@@ -6048,6 +6049,7 @@ class LauncherForm : Form {
         // (the help line: the hovered setting's explanation)
         string want = null;
         foreach (var w in widgets) if ((w.Page == PageNow) && w.Help != null && w.R.Contains(mouse) && InView(w, mouse)) want = w.Help;
+        if (busyLine != null) want = busyLine;
         if (want != null && want != helpShown) { helpShown = want; helpFade = 0; }
         helpFade = want != null ? Math.Min(1, helpFade + dt * 6) : Math.Max(0, helpFade - dt * 3);
         if (WindowState != FormWindowState.Minimized) Invalidate();
@@ -7860,6 +7862,10 @@ class LauncherForm : Form {
         }
         bool rando = !masterQuest && settings.ContainsKey("rando_on") && settings["rando_on"].Value != 0;
         if (rando) {   // (a save's own seed is never changed or lost without an answer: SaveSlots.PlaySeed)
+            // (a seed tool still running, left by a launcher closed by force, has ended before PlaySeed copies the seed there
+            //  is. What it says, or a failure, changes nothing: as before there was a wait)
+            RunAtPlay("rando_seed.py", "rando-seed", true, null, "--wait",
+                      "An earlier seed is still being finished. Play goes on when it is done.");
             bool start;
             try {
                 start = SaveSlots.PlaySeed(dir, AskSeed, delegate(string words) {
@@ -7929,7 +7935,7 @@ class LauncherForm : Form {
 
     // (a script of <game folder>\rando run with the player's Python before the game starts: it makes mods\<mod> when `on`, and
     // takes it away when not. What went wrong, its last 900 letters, or null)
-    string RunAtPlay(string name, string mod, bool on, string log) {
+    string RunAtPlay(string name, string mod, bool on, string log, string args = "--if-changed", string waitLine = null) {
         string script = Path.Combine(dir, "rando", name), romfs = Path.Combine(dir, "romfs");
         if (!File.Exists(script) || !Directory.Exists(romfs)) return null;   // (a game folder without it: as before)
         if (!on && !Directory.Exists(Path.Combine(dir, "mods", mod))) return null;   // (nothing to place, nothing to take away)
@@ -7940,7 +7946,7 @@ class LauncherForm : Form {
         try {
             foreach (string python in new[] { "python", "py" }) {
                 try {
-                    var psi = new ProcessStartInfo(python, "-I \"" + script + "\" \"" + romfs + "\" --if-changed") {
+                    var psi = new ProcessStartInfo(python, "-I \"" + script + "\" \"" + romfs + "\" " + args) {
                         WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true,
                         RedirectStandardOutput = true, RedirectStandardError = true };
                     var errors = new System.Text.StringBuilder();
@@ -7953,7 +7959,11 @@ class LauncherForm : Form {
                         p.BeginErrorReadLine();
                         // (the window goes on answering Windows while the tool works, about a minute: it was called "not
                         //  responding", and a player may close such a window by force)
-                        while (!p.WaitForExit(50)) Application.DoEvents();
+                        while (!p.WaitForExit(50)) {
+                            // (--wait says a line only when it waits: then the window says why Play takes long)
+                            if (waitLine != null && busyLine == null) lock (output) if (output.Length > 0) busyLine = waitLine;
+                            Application.DoEvents();
+                        }
                         p.WaitForExit();   // (and all it said is read)
                         lock (output) said = output.ToString();
                         lock (errors) said += errors.ToString();
@@ -7965,8 +7975,8 @@ class LauncherForm : Form {
                 }
             }
         } catch (Exception ex) { problem = ex.Message; }
-        finally { atPlay = false; Enabled = enabledBefore; Cursor = Cursors.Default; }
-        try { File.WriteAllText(Path.Combine(dir, "rando", log), said); } catch { }
+        finally { busyLine = null; atPlay = false; Enabled = enabledBefore; Cursor = Cursors.Default; }
+        if (log != null) try { File.WriteAllText(Path.Combine(dir, "rando", log), said); } catch { }   // (the wait keeps none)
         return problem != null && problem.Length > 900 ? problem.Substring(problem.Length - 900) : problem;
     }
 
