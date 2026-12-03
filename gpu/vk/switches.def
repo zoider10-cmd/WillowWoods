@@ -393,6 +393,7 @@ SW(RX_VK_DUMP_STAGES, diag, string, "unset: nothing written", "Folder that recei
 SW(RX_VK_DUMP_STEPS, diag, string, "every step dumped", "Narrows a frame dump to the steps lo-hi.")
 SW(RX_VK_DUMP_W, diag, int, "320 pixels (16 to 4096)", "Width of the scaled pictures a frame dump writes.")
 SW(RX_VK_DYN_PROG_KEY, kill, bool, "off: dynamic state is keyed by the program's write-mask signature", "Keys the dynamic state by the program itself, as before, so each program change works the state out again.")
+SW(RX_VK_EARLY_FRAGMENT_TESTS, kill, bool, "on: a fragment program the game asks to run after its depth and stencil tests does (control section +0x5b)", "=0 runs every fragment program before its tests, as before: the camera fade then counts objects behind Link as in front of him (Longshot issue 1463).")
 SW(RX_VK_EPOCH_AT_RESUME, kill, bool, "on: after a resumed submission's wait every texture's memory is checked again", "=0: the parts after the wait keep the submission's check, as before (terrain tiles baked from another tile's texels).")
 SW(RX_VK_EQ_BIAS, hw, float, "64 on Intel's Windows driver except discrete Battlemage (0xE2xx) and Lunar Lake (0x64xx), 0 (off) there and elsewhere (Mesa's Intel driver too); never on a draw that blends", "Sets the margin that turns EQUAL depth tests into LESS_OR_EQUAL with a bias; 0 is as the game asks.")
 SW(RX_VK_EVENT_WAITS, kill, bool, "on", "=0 turns off stopping a queue's replay at its event waits; submissions replay past them.")
