@@ -5893,6 +5893,80 @@ def own_event_rows(data, analyzed, name):
     return byml_build(("array", rows), version)
 
 
+# ---- Triforce Hunt's win (the owner, 2026-12-03: share/design-triforce-hunt.md; a TRIAL: RANDO_TEST_TRIFORCE=1) ----
+# The seed is won by its Triforce Pieces, not by Ganon: the game's side asks for an event of our own that plays what follows
+# Ganon's fall in the game's own flow (Defeat_Ganon's InsideGanonCastle_Dungeon_BossDie_2: the staff roll's table loaded,
+# Dm_Ending_0000, Dm_StaffCredit_0000, the map change to the credits' second half) and none of what goes before it (the
+# fight's actors, the sages' room). Made in a copy of that flow, its steps the game's own with their settings; its rows in
+# the event tables are BossDie_2's, with the two scenes it plays as its child events. SEEN without a window 2026-12-03:
+# Dm_Ending_0000 asked for alone in Hyrule Field as a child plays whole (HOS_OOT_SKIP_EVENTS=2), then Link lies dead (no
+# step after it): so the whole chain, and the cutscene skip off for it.
+TRIFORCE_WIN_EVENT = "WillowTriforceWin"
+TRIFORCE_WIN_FLOW = "Event/EventFlow/%s.bfevfl.zs" % TRIFORCE_WIN_EVENT
+TRIFORCE_WIN_FROM = "InsideGanonCastle_Dungeon_BossDie_2"
+TRIFORCE_WIN_SCENES = ("Dm_Ending_0000", "Dm_StaffCredit_0000")
+
+
+def triforce_win_flow(ganon_raw):
+    """TRIFORCE_WIN_EVENT's flow as bytes, made in a copy of the game's GANON_FLOW unpacked: the staff roll's table, the
+    ending, the credits, the map change, each the game's own step. ValueError: not that file, or a step is not there"""
+    import io
+    evfl = evfl_module()
+    own = evfl.EventFlow()
+    own.read(ganon_raw)
+    f = own.flowchart
+    if f is None or f.name != "Defeat_Ganon":
+        raise ValueError("not the game's Defeat_Ganon flow")
+
+    def action_of(e):
+        return e.data.actor_action.v.v if isinstance(e.data, evfl.ActionEvent) and e.data.actor_action.v is not None else None
+
+    def scene(name):
+        found = [e for e in f.events if action_of(e) == "EventTransition" and e.data.params is not None
+                 and e.data.params.data.get("EventName") == name]
+        if len(found) != 1:
+            raise ValueError("the flow has %d steps that play %s" % (len(found), name))
+        return found[0]
+    ending, credits = (scene(name) for name in TRIFORCE_WIN_SCENES)
+    table = [e for e in f.events if action_of(e) == "EventTriggerRequestLoadStaffRollTable"]
+    change = credits.data.nxt.v
+    if len(table) != 1 or ending.data.nxt.v is not credits or change is None or action_of(change) != "EventReserveBancChange":
+        raise ValueError("the flow's ending is not the staff roll's table, the ending, the credits, the map change")
+    table[0].data.nxt.v = ending
+    own.name = f.name = TRIFORCE_WIN_EVENT
+    f.events = [table[0], ending, credits, change]
+    used = {id(e.data.actor.v) for e in f.events}
+    f.actors = [a for a in f.actors if id(a) in used]
+    entry = evfl.EntryPoint(TRIFORCE_WIN_EVENT)
+    entry.main_event.v = table[0]
+    f.entry_points = [entry]
+    out = io.BytesIO()
+    own.write(out)
+    return out.getvalue()
+
+
+def triforce_win_rows(data, analyzed):
+    """An event table (EVENT_TABLES: analyzed False the settings', True the analyzed one's) with TRIFORCE_WIN_EVENT's row,
+    TRIFORCE_WIN_FROM's with our flow file and entry, the two scenes its child events and no sub-flow: the new bytes"""
+    tree, version = byml_parse(data)
+    if tree is None or tree[0] != "array":
+        raise ValueError("an event table that is not a list of rows")
+    by = {r[1]["__RowId"][1]: r for r in tree[1] if r[0] == "dict" and "__RowId" in r[1]}
+    if TRIFORCE_WIN_FROM not in by or TRIFORCE_WIN_EVENT in by or any(s not in by for s in TRIFORCE_WIN_SCENES):
+        raise ValueError("the table has no row of %s or of its scenes, or one of %s already" % (TRIFORCE_WIN_FROM, TRIFORCE_WIN_EVENT))
+    row = collections.OrderedDict(by[TRIFORCE_WIN_FROM][1])
+    row["__RowId"] = ("string", TRIFORCE_WIN_EVENT)
+    if analyzed:
+        row["ChildEventList"] = ("array", [("string", s) for s in TRIFORCE_WIN_SCENES])
+        row["SubFlowList"] = ("array", [])
+    else:
+        row["FlowchartFileName"] = ("string", "Work/Event/EventFlow/%s.evfc" % TRIFORCE_WIN_EVENT)
+        row["EntryPointName"] = ("string", TRIFORCE_WIN_EVENT)
+    rows = list(tree[1]) + [("dict", row)]
+    rows.sort(key=lambda r: r[1]["__RowId"][1])
+    return byml_build(("array", rows), version)
+
+
 # ---- Gifts kept when a quest is moved on first (the other randomizer's quest order, OOTRR 92dbffd, 2026-11-22 survey) ----
 # Two shuffled gifts are given only while their quest sits on one step, and a seed lets Link move the quest on first:
 # - the rolling Goron, as an adult (goron_tunic): his gift talk (SageOfFire's Step02_Npc_Goron_DaruniaJr_Adult_Talk) runs
@@ -13045,6 +13119,19 @@ def main():
     except (OSError, ValueError, struct.error, ImportError) as e:
         sys.exit("the Gerudo's Card's event: %s. Nothing written." % e)
     print("The Gerudo's Card: held, it takes the quest %s to %s (the event %s)" % (GERUDO_CARD_QUEST, GERUDO_CARD_STEP, GERUDO_CARD_EVENT))
+    if os.environ.get("RANDO_TEST_TRIFORCE"):   # (a TRIAL: Triforce Hunt's win event, asked for in the game by HOS_OOT_TEST_EVENT; the rules know nothing of it)
+        try:
+            ganon = gift_files[GANON_FLOW] if GANON_FLOW in gift_files else unpack(open(os.path.join(romfs, *GANON_FLOW.split("/")), "rb").read(), zs, dicts)
+            gift_files[TRIFORCE_WIN_FLOW] = triforce_win_flow(ganon)
+            gift_new.add(TRIFORCE_WIN_FLOW[:-3])
+            for rel, analyzed in zip(EVENT_TABLES, (False, True)):
+                was = gift_files[rel] if rel in gift_files else unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts)
+                gift_files[rel] = triforce_win_rows(was, analyzed)
+            for rel in (TRIFORCE_WIN_FLOW,) + EVENT_TABLES:
+                gift_sizes[rel[:-3]] = len(gift_files[rel])
+        except (OSError, ValueError, struct.error, ImportError) as e:
+            sys.exit("Triforce Hunt's win event: %s. Nothing written." % e)
+        print("Triforce Hunt (a trial): the event %s plays the ending and the credits" % TRIFORCE_WIN_EVENT)
     if os.environ.get("RANDO_TEST_BOSSES") or boss_room:   # (Boss shuffle, or a test's: a boss's room led to another boss's fight, boss_files)
         try:
             if os.environ.get("RANDO_TEST_BOSSES"):   # (a test's: the rules know nothing of it)
