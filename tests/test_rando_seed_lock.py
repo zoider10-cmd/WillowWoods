@@ -192,6 +192,17 @@ class WaitOnly(unittest.TestCase):
         self.assertEqual(0, p.returncode)
         self.assertEqual(before, files_in(self.game), "--wait wrote in the game folder")
 
+    def test_the_windows_launcher_waits_before_it_touches_the_seed(self):
+        src = (ROOT / "launcher" / "Launcher.cs").read_text(encoding="utf-8-sig")
+        play = src[src.index("    void OnPlay(bool masterQuest) {"):]
+        play = play[:play.index("\n    }\n")]
+        self.assertIn('"--wait"', play, "Play does not run the seed tool's --wait")
+        self.assertLess(play.index('"--wait"'), play.index("SaveSlots.PlaySeed("), "the seed is copied before an earlier tool has ended")
+        run = src[src.index("    string RunAtPlay("):]
+        run = run[:run.index("\n    }\n")]
+        self.assertIn("\" + args", run, "RunAtPlay does not pass the tool's words")
+        self.assertIn("busyLine = null", run[run.index("finally"):], "the waiting line stays after the wait")
+
 
 if __name__ == "__main__":
     unittest.main()
