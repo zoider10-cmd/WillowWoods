@@ -14,7 +14,9 @@ OUT=${1:?the new folder for the result}
 [ "$(podman info --format '{{.Host.Security.Rootless}}')" = true ] || { echo "Podman is not rootless here"; exit 1; }
 [ ! -e "$OUT" ] || { echo "$OUT is there already"; exit 1; }
 git diff --quiet HEAD || { echo "there are changes that are not in a commit"; exit 1; }
-VERSION="$(head -1 VERSION)-test.$(git rev-parse --short=8 HEAD)"
+# (WILLOW_RELEASE=1: the release's own name, VERSION's line alone, for the package that is published; any other is a test's)
+VERSION="$(head -1 VERSION)"
+[ "${WILLOW_RELEASE:-}" = 1 ] || VERSION="$VERSION-test.$(git rev-parse --short=8 HEAD)"
 NAME=willow-package-$$
 mkdir -p "$HOME/.cache"
 TMP=$(mktemp -d "$HOME/.cache/willow-package.XXXXXX")
@@ -34,7 +36,7 @@ for gone in share work assets/saves build-linux; do
 done
 # (WILLOW_LOOK=1: the copy is made and shown, and no container is)
 if [ -n "${WILLOW_LOOK:-}" ]; then
-    echo "the copy of $COMMIT, $(git -C "$TMP/src" ls-files | wc -l) files:"
+    echo "the copy of $COMMIT as $VERSION, $(git -C "$TMP/src" ls-files | wc -l) files:"
     git -C "$TMP/src" ls-files
     exit 0
 fi
