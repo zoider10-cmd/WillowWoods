@@ -141,5 +141,57 @@ class OneAtATime(unittest.TestCase):
         self.assertNotIn("GO_RUN = True", end[end.index("    else:\n"):])
 
 
+def files_in(folder):
+    return sorted(str(p.relative_to(folder)) for p in Path(folder).rglob("*"))
+
+
+class WaitOnly(unittest.TestCase):
+    """rando_seed.py --wait (todo T19): the launchers run it before they copy the live seed (SaveSlots.PlaySeed, willow_play
+    prepare), so that a tool left running by a launcher closed by force has ended first. It takes the lock, then ends, having
+    read and written nothing"""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="hookshot-seedwait-")
+        self.addCleanup(tmp.cleanup)
+        self.game = Path(tmp.name) / "game é"
+        (self.game / "romfs").mkdir(parents=True)
+        (self.game / "hookshot_options.ini").write_text("rando_on=1\nrando_seed=5\n", encoding="utf-8")
+
+    def wait_tool(self):
+        p = subprocess.Popen([sys.executable, "-I", "-B", str(SOURCE), str(self.game / "romfs"), "--wait"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.addCleanup(lambda: (p.kill(), p.wait(), p.stdout.close()))
+        return p
+
+    def test_alone_it_ends_at_once_having_written_nothing(self):
+        before = files_in(self.game)
+        p = self.wait_tool()
+        try:
+            out, _ = p.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            self.fail("--wait alone did not end")
+        self.assertEqual(0, p.returncode, out)
+        self.assertEqual("", out.strip())
+        self.assertEqual(before, files_in(self.game), "--wait wrote in the game folder")
+
+    def test_it_waits_for_a_tool_still_running_then_ends(self):
+        first = holder(self.game)
+        self.addCleanup(lambda: (first.kill(), first.wait(), first.stdout.close(), first.stdin.close()))
+        self.assertEqual(["GOT"], lines_within(first, 30)[0])
+        before = files_in(self.game)
+        p = self.wait_tool()
+        said, reading = lines_within(p, 5, until=None)
+        self.assertIsNone(p.poll(), "--wait ended while another tool held the seed: %r" % said)
+        self.assertEqual(1, len(said), said)
+        self.assertIn("wait", said[0])
+        first.kill()   # (as a launcher closed by force leaves it, then the system ends it)
+        first.wait()
+        try:
+            p.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            self.fail("--wait went on waiting after the first tool had ended")
+        self.assertEqual(0, p.returncode)
+        self.assertEqual(before, files_in(self.game), "--wait wrote in the game folder")
+
+
 if __name__ == "__main__":
     unittest.main()

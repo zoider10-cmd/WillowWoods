@@ -443,6 +443,28 @@ class WillowPlay(unittest.TestCase):
         self.assertEqual(before, self.live())
         self.assertEqual("seed five", self.read(self.KEPT + "/romfs/a.bin"))
 
+    def test_an_earlier_seed_tool_has_ended_before_the_seed_is_touched(self):
+        # (todo T19: a menu closed by force leaves its tool writing the seed; Play in the next one copied it half made)
+        before, order = self.tree(), []
+
+        def wait(game):
+            order.append(("wait", self.tree() == before))
+        tool = self.tool()
+        self.assertTrue(self.wp.prepare(str(self.game), self.ask(),
+                                        lambda *a: (order.append(("tool",)), tool(*a))[1], wait=wait))
+        self.assertEqual(("wait", True), order[0], "the seed was touched before an earlier tool had ended: %r" % order)
+        self.assertEqual(1, order.count(("wait", True)))
+        # (the real one: the game's own tool, --wait, nothing else)
+        self.put("rando/rando_seed.py", "")
+        (self.game / "romfs").mkdir()
+        ran = []
+        self.wp.wait_tool(str(self.game), run=lambda args, **k: ran.append(args) or SimpleNamespace(returncode=0, stdout=""))
+        self.assertEqual([[sys.executable, "-I", str(self.game / "rando" / "rando_seed.py"), str(self.game / "romfs"), "--wait"]], ran)
+        ran.clear()
+        os.remove(self.game / "rando" / "rando_seed.py")
+        self.wp.wait_tool(str(self.game), run=lambda args, **k: ran.append(args))
+        self.assertEqual([], ran, "a game folder without the tool: nothing to wait for")
+
     def test_a_kept_seed_waiting_under_its_old_name_comes_back(self):
         self.run_on_a_seed()
         text, kept = self.read(self.KEPT + ".txt"), self.game / self.KEPT
