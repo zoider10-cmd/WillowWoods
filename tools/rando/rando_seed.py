@@ -5905,6 +5905,15 @@ TRIFORCE_WIN_EVENT = "WillowTriforceWin"
 TRIFORCE_WIN_FLOW = "Event/EventFlow/%s.bfevfl.zs" % TRIFORCE_WIN_EVENT
 TRIFORCE_WIN_FROM = "InsideGanonCastle_Dungeon_BossDie_2"
 TRIFORCE_WIN_SCENES = ("Dm_Ending_0000", "Dm_StaffCredit_0000")
+# (the piece: an item of our own, custom_pack; its parent the Gold Skulltula's token without the token's own count,
+#  PouchSpecialDeal. The pouch keeps NO item of our own: three given, "Link has 0", and made from the Magic Bean, which the
+#  pouch itself counts, the pause menu showed the one real bean given after them and no piece (seen without a window
+#  2026-12-03). So the pieces Link has are counted by the game's side from the Tracker's record, the collected checks that
+#  hold one: the save keeps a truth value for each check (host/hos_main.c, Bool64bitKey). Its name under 25 letters: a
+#  longer one stops the item get, OotrR's note)
+TRIFORCE_ITEM, TRIFORCE_PARENT = "Item_TriforcePiece", "Item_Token_Gold"
+TRIFORCE_WORDS = {"_Name": "Triforce Piece", "_Caption": "A shard of the sacred Triforce. Find enough of them to win.",
+                  "_GetMessage": "You found a Triforce Piece!", "_GetCaption": "A shard of the sacred Triforce."}
 
 
 def triforce_win_flow(ganon_raw):
@@ -13641,6 +13650,40 @@ def main():
             sys.exit("Magic and the fairies' gifts: %s. Nothing written." % e)
         print("Magic and the fairies' gifts: %s made (its words in %d languages), %d items no longer give magic, the second magic "
               "in a blue rupee's chest" % (MAGIC_ITEM, worded, freed))
+
+    # ---- Triforce Hunt's piece, an item of our own (a TRIAL: RANDO_TEST_TRIFORCE=1; TRIFORCE_ITEM) ----
+    if os.environ.get("RANDO_TEST_TRIFORCE"):
+        try:
+            rel = "Pack/Actor/%s.pack.zs" % TRIFORCE_PARENT
+            new, parts = custom_pack(TRIFORCE_ITEM, TRIFORCE_PARENT, unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts))
+            shop_files["Pack/Actor/%s.pack.zs" % TRIFORCE_ITEM] = new
+            shop_packs["Pack/Actor/%s.pack" % TRIFORCE_ITEM] = len(new)
+            shop_new.update(parts)
+            folder = os.path.join(romfs, "RSDB")
+            for kind in SHOP_TABLES:
+                n = next(n for n in sorted(os.listdir(folder)) if n.startswith(kind + ".") and ".byml" in n.lower())
+                table = shop_files.get("RSDB/" + n) or unpack(open(os.path.join(folder, n), "rb").read(), zs, dicts)
+                fields = ({"PouchSpecialDeal": ("string", "None")} if kind == "PouchActorInfo" else   # (no Gold Skulltula count)
+                          {"ActorName": ("string", TRIFORCE_ITEM)} if kind == "ActorInfo" else None)
+                shop_files["RSDB/" + n] = table = custom_rows(table, kind, TRIFORCE_ITEM, TRIFORCE_PARENT, fields)
+                shop_sizes["RSDB/" + (n[:-3] if n.lower().endswith(".zs") else n)] = len(table)
+            worded = 0
+            folder = os.path.join(romfs, "Mals")
+            for n in sorted(n for n in (os.listdir(folder) if os.path.isdir(folder) else []) if n.endswith(".sarc.zs")):
+                rel = "Mals/" + n
+                parts = sarc_read(gift_files[rel] if rel in gift_files else unpack(open(os.path.join(folder, n), "rb").read(), zs, dicts))
+                text = parts.get(CUSTOM_TEXT)
+                if text is None:
+                    continue
+                for word, words in TRIFORCE_WORDS.items():
+                    text = msbt_add(text, TRIFORCE_ITEM + word, words.encode("utf-8"))
+                parts[CUSTOM_TEXT] = text
+                gift_files[rel] = sarc_write(parts)
+                shop_sizes[rel[:-3]] = len(gift_files[rel])
+                worded += 1
+        except (OSError, ValueError, KeyError, StopIteration, struct.error) as e:
+            sys.exit("Triforce Hunt's piece: %s. Nothing written." % e)
+        print("Triforce Hunt (a trial): %s made from %s (its words in %d languages)" % (TRIFORCE_ITEM, TRIFORCE_PARENT, worded))
 
     # ---- An ocarina a character hands over: its held item's pack and rows (OCARINA_HELD, bug 162) ----
     if held_used:
