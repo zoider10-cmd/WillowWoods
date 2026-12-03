@@ -5171,29 +5171,38 @@ def meadow_walls_bodies(data, hashes):
 
 
 # ---- The adult at the bottom of the well (the owner's ask, 2026-12-02: the wall out, as the Deku Tree's mouth) ----
-# An adult is stopped at the bottom of Kakariko's well by a wall with the child's crawl hole in it, before the dungeon's door;
-# host/hos_main.c oot_adult_door sends him through meanwhile. No piece of its own stands there (actors.py, 30 m round): the wall
-# is part of the well itself, one Land_ piece over the whole shaft (WELL_PIECES, placed at the well's top), whose collision is
+# An adult is stopped at the bottom of Kakariko's well by a closed metal door (seen in the game 2026-12-02), where the child
+# has his crawl hole; the dungeon's arrival point is 7 m past it (x -5.8). host/hos_main.c oot_adult_door sends him through
+# meanwhile. No piece of its own stands there (actors.py, 30 m round), so the door was thought part of the well itself, one
+# Land_ piece over the whole shaft (WELL_PIECES, placed at the well's top), whose collision is
 # in the adult's cell X3_Z4 by its Hash, as every piece's (deku_mouth_bodies). Read 2026-12-02: the dry village's well has three
-# bodies, the first a mesh of seven material entries (WELL_PIECES' kinds: Stone, Wood x3, AirWall, Stone x2), the rainy
-# village's (Adult_Alternative, from the Nocturne scene) one body of four and no AirWall. A material is a triangle's, so an
-# entry made to collide with nothing takes every triangle of it, wall or floor: which entries are the wall's alone is NOT KNOWN.
-# Until it is, a test only: <game folder>\rando\test_well_wall.txt, lines of "<dry|rainy> <entry>..." (the entry's place in the
-# piece's first body, from 0), switches those off in every seed written while it is there (well_wall_off). Tried in the game
-# one at a time, as bug 119's vines were found. The child's maps and cells are not touched.
+# bodies, the first a mesh of seven material entries (Stone, Wood x3, AirWall, Stone x2), then one Wood each (WELL_PIECES'
+# kinds: all nine, in order), the rainy village's (Adult_Alternative, from the Nocturne scene) one body of four and no AirWall.
+# A material is a triangle's, so an entry made to collide with nothing takes every triangle of it, wall or floor. Tried in the
+# game 2026-12-02 (the dry village, the host's sending-through off): with the first body's seven entries off, and the rainy
+# piece's four, the adult still stops at the metal door (x -13.3) and doesn't fall, so the door and the floor under him are not
+# in that body. A test only: <game folder>\rando\test_well_wall.txt, lines of "<dry|rainy> <entry>..." (the entry's place over
+# all the piece's bodies, from 0), switches those off in every seed written while it is there (well_wall_off). The child's maps
+# and cells are not touched.
 WELL_PIECES = {
     "dry": ("Phive/StaticCompoundBody/KakarikoVillage/KakarikoVillage_Adult_X3_Z4.Nin_Ounce_NVN2.bphsc.zs",
-            bytes.fromhex("1d1f1b05eef735cb"), ((7, 0), (14, 0), (14, 16), (14, 16), (27, 0), (7, 0), (7, 0))),
+            bytes.fromhex("1d1f1b05eef735cb"), ((7, 0), (14, 0), (14, 16), (14, 16), (27, 0), (7, 0), (7, 0), (14, 16), (14, 0))),
     "rainy": ("Phive/StaticCompoundBody/KakarikoVillage/KakarikoVillage_Adult_Alternative_X3_Z4.Nin_Ounce_NVN2.bphsc.zs",
               bytes.fromhex("f28359df5b3d55af"), ((7, 0), (7, 0), (14, 0), (14, 0))),
+    # (the adult's alone, also placed at the well's top: the well's bottom, kind 10 likely the metal door; read 2026-12-02)
+    "drybottom": ("Phive/StaticCompoundBody/KakarikoVillage/KakarikoVillage_Adult_X3_Z4.Nin_Ounce_NVN2.bphsc.zs",
+                  bytes.fromhex("72b7169dff2af884"), ((7, 0), (10, 0), (7, 0), (7, 3), (7, 0), (7, 0))),
+    "rainybottom": ("Phive/StaticCompoundBody/KakarikoVillage/KakarikoVillage_Adult_Alternative_X3_Z4.Nin_Ounce_NVN2.bphsc.zs",
+                    bytes.fromhex("3737a9c70ac67254"), ((7, 0), (10, 0), (7, 0), (7, 3), (7, 0), (7, 0))),
 }
 WELL_TEST_FILE = "test_well_wall.txt"
 
 
 def well_wall_off(data, piece, kinds, places):
-    """a static compound cell (unpacked) with the material entries at places (from 0) of the first body of the actor whose Hash
-    is piece colliding with nothing: their filters made 0. The new bytes, of the same size. ValueError: not a Phive file, the
-    actor not in it once with a body, its first body's entries not kinds, a place outside them, or an entry another body uses."""
+    """a static compound cell (unpacked) with the material entries at places (from 0, counted over all the bodies of the actor
+    whose Hash is piece, in order) colliding with nothing: their filters made 0. The new bytes, of the same size. ValueError: not
+    a Phive file, the actor not in it once with a body, its entries not kinds, a place outside them, or an entry another actor's
+    body uses."""
     if data[:6] != b"Phive" + bytes(1):
         raise ValueError("not a Phive file")
     acts, acts_end, bodies, mats, filts, filts_end = (struct.unpack_from("<I", data, at)[0] for at in (0x10, 0x14, 0x1c, 0x20, 0x24, 0x28))
@@ -5203,17 +5212,21 @@ def well_wall_off(data, piece, kinds, places):
     found = [(first, last) for first, last, h in (struct.unpack_from("<II8s", data, at) for at in range(acts, acts_end, 32)) if h == piece]
     if len(found) != 1 or not found[0][0] <= found[0][1] < count:
         raise ValueError("the well %s is not in it once, with its bodies: %s" % (piece.hex(), found))
-    first, n = struct.unpack_from("<II", data, bodies + 20 * found[0][0] + 12)
-    if first + n > (filts - mats) // 16 or [struct.unpack_from("<II", data, mats + 16 * m) for m in range(first, first + n)] != list(kinds):
-        raise ValueError("the well's first body's material entries are not the ones known")
-    if not places or any(not 0 <= p < n for p in places):
-        raise ValueError("places %s are not in the well's %d entries" % (sorted(places), n))
-    off = {first + p for p in places}
+    mine = range(found[0][0], found[0][1] + 1)
+    entries = []
+    for b in mine:
+        first, n = struct.unpack_from("<II", data, bodies + 20 * b + 12)
+        entries.extend(range(first, first + n))
+    if any(m >= (filts - mats) // 16 for m in entries) or [struct.unpack_from("<II", data, mats + 16 * m) for m in entries] != list(kinds):
+        raise ValueError("the well's material entries are not the ones known")
+    if not places or any(not 0 <= p < len(entries) for p in places):
+        raise ValueError("places %s are not in the well's %d entries" % (sorted(places), len(entries)))
+    off = {entries[p] for p in places}
     for b in range(count):
-        if b != found[0][0]:
+        if b not in mine:
             f, k = struct.unpack_from("<II", data, bodies + 20 * b + 12)
             if off & set(range(f, f + k)):
-                raise ValueError("body %d, not the well's first, uses its entries %s" % (b, sorted(off & set(range(f, f + k)))))
+                raise ValueError("body %d, not the well's, uses its entries %s" % (b, sorted(off & set(range(f, f + k)))))
     out = bytearray(data)
     for m in off:
         struct.pack_into("<QQ", out, filts + 16 * m, 0, 0)
@@ -13390,7 +13403,8 @@ def main():
     for well_name, well_places in sorted(well_test.items()):
         rel, piece, kinds = WELL_PIECES[well_name]
         try:
-            changed[rel] = well_wall_off(unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts), piece, kinds, well_places)
+            data = changed[rel] if rel in changed else unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts)
+            changed[rel] = well_wall_off(data, piece, kinds, well_places)
             sizes[rel[:-3]] = len(changed[rel])
         except (OSError, ValueError, struct.error) as e:
             sys.exit("the well's test (%s): %s. Nothing written." % (WELL_TEST_FILE, e))

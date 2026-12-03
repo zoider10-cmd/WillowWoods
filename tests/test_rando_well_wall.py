@@ -1,6 +1,6 @@
 """The adult at the bottom of Kakariko's well (the owner's ask, 2026-12-02): a test hook, not a setting. The wall before the
 dungeon's door is part of the well's own Land_ piece, so which of its collision's material entries are the wall's alone is
-found in the game, one entry at a time: <game>\\rando\\test_well_wall.txt switches chosen entries of the well's first body off
+found in the game, one entry at a time: <game>\\rando\\test_well_wall.txt switches chosen entries of the well's bodies off
 (well_wall_off). Only those entries' filters change; nothing else in the cell, and never an entry another body uses. Checked on
 made-up files and by source. No game files.
 
@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import rando_seed as seed  # noqa: E402
 
 WELL, OTHER = b"well-A01", b"another!"
-KINDS = ((7, 0), (14, 0), (27, 0))
+KINDS = ((7, 0), (14, 0), (27, 0), (14, 16))   # (the well's two bodies' entries, in order)
 
 
 def cell(records, bodies, materials):
@@ -36,14 +36,14 @@ def cell(records, bodies, materials):
 # (another actor's body 0 uses entry 0; the well's bodies 1-2: its first uses 1-3, its second 4)
 RECORDS = [(OTHER, 0, 0), (WELL, 1, 2)]
 BODIES = [(0, 1), (1, 3), (4, 1)]
-MATERIALS = [(7, 0)] + list(KINDS) + [(14, 16)]
+MATERIALS = [(7, 0)] + list(KINDS)
 
 
 class Well(unittest.TestCase):
     def test_only_the_chosen_entries_change(self):
         before = cell(RECORDS, BODIES, MATERIALS)
         filters = struct.unpack_from("<I", before, 0x24)[0]
-        for places in ([2], [0, 1], [0, 1, 2]):
+        for places in ([2], [0, 1], [3], [0, 1, 2, 3]):
             after = seed.well_wall_off(before, WELL, KINDS, places)
             self.assertEqual(len(before), len(after))
             changed = {(k - filters) // 16 for k in range(len(before)) if before[k] != after[k]}
@@ -58,7 +58,8 @@ class Well(unittest.TestCase):
             "its entries are other kinds": (RECORDS, BODIES, [(7, 0), (7, 0), (14, 0), (1, 0), (14, 16)], [2]),
             "it has more entries than known": (RECORDS, [(0, 1), (1, 4), (4, 1)], MATERIALS, [2]),
             "another body uses the entry": (RECORDS, [(0, 2), (1, 3), (4, 1)], MATERIALS, [0]),
-            "a place outside its entries": (RECORDS, BODIES, MATERIALS, [3]),
+            "a place outside its entries": (RECORDS, BODIES, MATERIALS, [4]),
+            "another actor's body uses its second body's entry": (RECORDS, [(4, 1), (1, 3), (4, 1)], MATERIALS, [3]),
             "no place at all": (RECORDS, BODIES, MATERIALS, []),
             "it has no body": ([(OTHER, 0, 0), (WELL, 0xffffffff, 0xffffffff)], BODIES, MATERIALS, [2]),
         }

@@ -2526,6 +2526,10 @@ static void oot_adult_door(Ctx *c, uint64_t actor, const char *map) {
         memset(armed, 0, sizeof armed);
     }
     if (!map[0] || oot_link_child != 0 || !strstr(map, "_Adult")) return;
+    static int off = -1;   /* (HOS_OOT_ADULT_DOOR_OFF=1, a test's: nothing sent through or put out, to see what the map itself lets
+                              him do; the well's wall, rando_seed.py WELL_PIECES) */
+    if (off < 0) off = env_on("HOS_OOT_ADULT_DOOR_OFF");
+    if (off) return;
     for (unsigned i = 0; i < sizeof oot_adult_doors / sizeof oot_adult_doors[0]; i++) {
         if (!oot_banc_in_folder(map, oot_adult_doors[i].folder)) continue;
         const float dx = oot_link_place[0] - oot_adult_doors[i].at[0], dy = oot_link_place[1] - oot_adult_doors[i].at[1],
