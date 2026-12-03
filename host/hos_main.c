@@ -407,11 +407,13 @@ static void save_folder_import(const char *game_dir, const char *user_dir) {
     char stamp[64], target[MAX_PATH], backup[MAX_PATH], done[MAX_PATH];
     snprintf(stamp, sizeof stamp, "%04d-%02d-%02d %02dh%02d-%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
     CreateDirectoryA(user_dir, NULL);
-    /* (into the saves this start plays with: the randomizer's own folder while it is on, oot_rando.c) */
-    const char *hos_save_folder(void);
-    snprintf(target, sizeof target, "%s\\%s", user_dir, hos_save_folder());
+    /* (into the normal game's saves, hos_save_dir, whatever game this start plays: a save from another port is never the
+       randomizer's. It went into the saves the start played with, the randomizer's while it is on: a new player, whom the
+       launcher's welcome puts in Randomizer mode, got their Longshot or Mako save as the randomizer's Save 1, on a seed it
+       was never made for, and the normal game had nothing: bug 197, seen on a test copy 2026-12-03) */
+    snprintf(target, sizeof target, "%s\\%s", user_dir, hos_save_dir());
     CreateDirectoryA(target, NULL);
-    snprintf(target, sizeof target, "%s\\%s\\5a3c9e1f0b7d24680000000000000001", user_dir, hos_save_folder());
+    snprintf(target, sizeof target, "%s\\%s\\5a3c9e1f0b7d24680000000000000001", user_dir, hos_save_dir());
     snprintf(backup, sizeof backup, "%s\\_backup %s", sf, stamp);
     if (sf_is_dir(target) && !sf_copy(target, backup)) {
         hos_log("save folder: the saves could not be backed up into %s: nothing imported", backup);
@@ -458,10 +460,14 @@ static void save_folder_import(const char *game_dir, const char *user_dir) {
     }
     hos_log("save folder: %d slots imported from %s (%s), the saves before kept in %s", slots, root,
             ok ? "all copied" : "some failed", backup);
-    char msg[1600];
+    char msg[2000];
     snprintf(msg, sizeof msg,
              "SAVE FOLDER: %d save slot(s) imported%s.\nYour previous saves are kept in:\n%s\n\n"
-             "SAVE FOLDER : %d emplacement(s) de sauvegarde importe(s)%s.\nTes anciennes sauvegardes sont gardees dans :\n%s",
+             "The imported save is the normal game's, not the randomizer's. To play it: in the launcher,\n"
+             "Choose game and save > Normal game.\n\n"
+             "SAVE FOLDER : %d emplacement(s) de sauvegarde importe(s)%s.\nTes anciennes sauvegardes sont gardees dans :\n%s\n\n"
+             "La sauvegarde importee est celle du jeu normal, pas du randomizer. Pour la jouer : dans le lanceur, Choose game "
+             "and save > Normal game.",
              slots, ok ? "" : " (some files failed)", backup, slots, ok ? "" : " (certains fichiers ont echoue)", backup);
     MessageBoxA(NULL, msg, HOS_GAME_TITLE, MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
 }

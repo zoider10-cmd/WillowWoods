@@ -7796,7 +7796,8 @@ class LauncherForm : Form {
     void OnImport() {
         OpenFolder(Path.Combine(dir, "SAVE FOLDER"));
         MessageBox.Show(this, "Put saves from another emulator here (the folder holding slot_00, slot_01… or a folder above it).\n" +
-                        "They are copied into the game at the next start, and the saves you had are kept in a backup folder.",
+                        "They are copied into the game at the next start, and the saves you had are kept in a backup folder.\n\n" +
+                        "They become the normal game's save, not the randomizer's: to play them, Choose game and save > Normal game.",
                         "Import saves", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
