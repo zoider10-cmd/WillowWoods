@@ -6125,13 +6125,20 @@ class LauncherForm : Form {
             using (var b = new SolidBrush(Theme.A(Theme.Bg1, (int)(255 * (1 - Ease(pageFade)))))) g.FillRectangle(b, LeftW + 1, 100, W - LeftW - 2, 496);
         PaintPageExtras(g);
 
-        // (help line)
+        // (help line: as tall as its words, growing up over the list, its bottom just above the slow-start note; it once
+        //  held two lines, and a longer description was cut off with the faint line under it showing through)
         if (helpFade > 0.01f) {
-            var r = new RectangleF(LeftW + 36, 548, W - LeftW - 72, 46);
+            float tw = W - LeftW - 72 - 40;
+            float th = g.MeasureString(helpShown ?? "", Theme.Small, (int)tw).Height;
+            bool slowNote = PageNow == RandoPage || PageNow == CosmeticPage;   // (PaintSlowStart's note at 610: down to it; else as before)
+            float bottom = slowNote ? 604 : 594;
+            float h = Math.Min(Math.Max(slowNote ? 68 : 46, th + 16), bottom - RandoTop);   // (68: over the whole of the seed's and Randomize all's buttons)
+            var r = new RectangleF(LeftW + 36, bottom - h, W - LeftW - 72, h);
+            float dotY = r.Y + Math.Max(8, (h - th) / 2) + Theme.Small.GetHeight(g) / 2;   // (by the first line)
             // (over what the page has there, the Randomizer page's seed buttons: the words were read through them)
             using (var p = Theme.Round(r, 10)) using (var b = new SolidBrush(Theme.A(Theme.Bg1, (int)(255 * helpFade)))) g.FillPath(b, p);
             using (var p = Theme.Round(r, 10)) using (var b = new SolidBrush(Theme.A(Theme.Blue, (int)(22 * helpFade)))) g.FillPath(b, p);
-            using (var b = new SolidBrush(Theme.A(Theme.Cyan, (int)(255 * helpFade)))) g.FillEllipse(b, r.X + 14, r.Y + r.Height / 2 - 3, 6, 6);
+            using (var b = new SolidBrush(Theme.A(Theme.Cyan, (int)(255 * helpFade)))) g.FillEllipse(b, r.X + 14, dotY - 3, 6, 6);
             Theme.Text_(g, helpShown, Theme.Small, Theme.A(Theme.Text, (int)(230 * helpFade)), new RectangleF(r.X + 30, r.Y, r.Width - 40, r.Height),
                         StringAlignment.Near, StringAlignment.Center);
         }
