@@ -43,8 +43,8 @@ that it goes wherever the stamp's own code goes (the builder's zip, a dev pack's
 import hashlib
 import os
 
-PIN_STAMP = "ecc90db34cb9814a"     # (what the build uses while the sources are the ones below: v0.1.11's)
-PIN_SOURCES = "ecc90db34cb9814a"   # (the sources' own stamp the pin was last decided for)
+PIN_STAMP = "41ab9de735726d72"     # (what the build uses while the sources are the ones below: v0.1.11's)
+PIN_SOURCES = "41ab9de735726d72"   # (the sources' own stamp the pin was last decided for)
 # (each "keep", newest last: the sources' stamp it was decided for and why)
 PIN_KEPT = (
 )
