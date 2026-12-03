@@ -47,7 +47,7 @@ def read_rows(text):
                 _name, label, key, about = args[:4]
                 rows.append((key, label, about, args[4:]))
                 args = None
-    if not rows or any(not re.fullmatch(r"rando_\w+", k) or not 2 <= len(c) <= 4 or not all(c) for k, _, _, c in rows):
+    if not rows or any(not re.fullmatch(r"rando_\w+", k) or not 2 <= len(c) <= 16 or not all(c) for k, _, _, c in rows):
         raise ValueError("the settings' table in oot_rando.h could not be read")
     return rows
 
@@ -85,10 +85,17 @@ def _get(bits, at, width):
     return sum(bits[at + i] << i for i in range(width))
 
 
+def _width(choices):
+    """the slots of 2 bits a setting takes in an ID: two with more than 4 choices, its low bits in the first
+    (gpu/vk/oot_rando.h oot_rando_width: Triforce Hunt's two, 2026-12-03)"""
+    return 2 if len(choices) > 4 else 1
+
+
 def make(seed, picks):
     """the seed ID of a seed's number and its settings' choices ({key: value}; one out of its range is the game's own)"""
     rows = table()
     values = [v if 0 < v < len(choices) else 0 for v, choices in ((picks.get(k, 0), c) for k, _, c in rows)]
+    values = [v >> 2 * k & 3 for v, (_, _, choices) in zip(values, rows) for k in range(_width(choices))]   # (the slots)
     last = max((i + 1 for i, v in enumerate(values) if v), default=0)
     total, slots, version = next(form for form in FORMS if last <= form[1])
     bits = _put(version, 4) + _put(seed & SEED_MAX, 31)
@@ -121,12 +128,16 @@ def read(text):
     if _get(bits, 0, 4) != version:
         raise BadID("it is from another version of the randomizer")
     rows, picks = table(), {}
-    for i in range(slots):
-        v = _get(bits, 35 + 2 * i, 2)
-        if v >= (len(rows[i][2]) if i < len(rows) else 1):
+    slot = [_get(bits, 35 + 2 * i, 2) for i in range(slots)]
+    at = 0
+    for key, _, choices in rows:   # (a setting's slots this form has not: 0)
+        v = sum(slot[at + k] << 2 * k for k in range(_width(choices)) if at + k < slots)
+        if v >= len(choices):
             raise BadID("it has a setting this version does not have")
-        if i < len(rows):
-            picks[rows[i][0]] = v
+        picks[key] = v
+        at += _width(choices)
+    if any(slot[at:]):   # (a slot no setting of the table has)
+        raise BadID("it has a setting this version does not have")
     if any(bits[35 + 2 * slots:total - CHECK]):
         raise BadID("it has a setting this version does not have")
     for key, _, _ in rows:

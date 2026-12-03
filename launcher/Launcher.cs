@@ -50,9 +50,34 @@ static class RandoId {
         unchecked { for (int i = 0; i < total - Check; i++) h = (h ^ bits[i]) * 0x01000193u; }
         return (h ^ h >> 8 ^ h >> 16 ^ h >> 24) & ((1u << Check) - 1);
     }
-    static uint Choice(int[] choices, int i) { return i < choices.Length && choices[i] > 0 && choices[i] < 4 ? (uint)choices[i] : 0; }
+    // (how many choices each setting has, in the table's order: the page's rows. A setting of more than 4 choices takes two
+    //  slots of 2 bits, its low bits in the first, as gpu/vk/oot_rando.h oot_rando_width: Triforce Hunt's two, 2026-12-03)
+    static int[] counts;
+    static int[] Counts {
+        get {
+            if (counts == null) {
+                var c = new int[LauncherForm.RandoRows.Length - 1];
+                for (int i = 1; i < LauncherForm.RandoRows.Length; i++) c[i - 1] = ((string[])LauncherForm.RandoRows[i][2]).Length;
+                counts = c;
+            }
+            return counts;
+        }
+    }
+    static int Width(int[] of, int i) { return i < of.Length && of[i] > 4 ? 2 : 1; }
+    // (the slots of the settings' choices: one out of its setting's range is the game's own)
+    static uint[] SlotsOf(int[] choices) {
+        var of = Counts;
+        var slots = new List<uint>();
+        for (int i = 0; i < of.Length; i++) {
+            uint v = i < choices.Length && choices[i] > 0 && choices[i] < of[i] ? (uint)choices[i] : 0;
+            for (int k = 0; k < Width(of, i); k++) slots.Add(v >> (2 * k) & 3);
+        }
+        return slots.ToArray();
+    }
+    static uint Choice(uint[] slots, int i) { return i < slots.Length ? slots[i] : 0; }
 
-    public static string Make(int seed, int[] choices) {
+    public static string Make(int seed, int[] settings) {
+        var choices = SlotsOf(settings);
         bool longer = false;
         for (int i = Slots; i < LongSlots; i++) longer |= Choice(choices, i) != 0;
         bool xl = false, xxl = false;
@@ -60,14 +85,15 @@ static class RandoId {
         for (int i = XlSlots; i < XxlSlots; i++) xxl |= Choice(choices, i) != 0;
         bool x3l = false;
         for (int i = XxlSlots; i < X3lSlots; i++) x3l |= Choice(choices, i) != 0;
-        return Make(seed, choices, x3l ? 4 : xxl ? 3 : xl ? 2 : longer ? 1 : 0);
+        return Make(seed, settings, x3l ? 4 : xxl ? 3 : xl ? 2 : longer ? 1 : 0);
     }
 
     // (longer: the 20 characters, which hold the settings past the sixteenth; else the 15)
     public static string Make(int seed, int[] choices, bool longer) { return Make(seed, choices, longer ? 1 : 0); }
 
     // (form 0: the 15 characters, 1: the 20, 2: the 25, which hold the settings past the 28th, 3: the 30, past the 41st)
-    public static string Make(int seed, int[] choices, int form) {
+    public static string Make(int seed, int[] settings, int form) {
+        var choices = SlotsOf(settings);
         int total = FormBits(form);
         var bits = new byte[total];
         int n = 0;
@@ -110,11 +136,18 @@ static class RandoId {
         n = 0;
         if (Get(bits, ref n, 4) != (uint)FormVersion(form)) return "it is from another version of the randomizer";
         seed = (int)Get(bits, ref n, 31);
-        for (int i = 0; i < FormSlots(form); i++) {
-            int v = (int)Get(bits, ref n, 2);
-            if (v >= (i < counts.Length ? counts[i] : 1)) return "it has a setting this version does not have";
-            if (i < counts.Length) choices[i] = v;
+        var slot = new int[FormSlots(form)];
+        for (int i = 0; i < slot.Length; i++) slot[i] = (int)Get(bits, ref n, 2);
+        int first = 0;
+        for (int i = 0; i < counts.Length; first += Width(counts, i), i++) {   // (a setting's slots this form has not: 0)
+            int v = 0;
+            for (int k = 0; k < Width(counts, i); k++)
+                if (first + k < slot.Length) v |= slot[first + k] << (2 * k);
+            if (v >= counts[i]) return "it has a setting this version does not have";
+            choices[i] = v;
         }
+        for (int i = first; i < slot.Length; i++)   // (a slot no setting of the table has)
+            if (slot[i] != 0) return "it has a setting this version does not have";
         if (longer && Get(bits, ref n, 1) != 0) return "it has a setting this version does not have";
         return null;
     }
@@ -3707,7 +3740,7 @@ static class RandoLayout {
     // (how far each is tested: Tested unless named here)
     static readonly string[] ShouldWorkKeys = { "rando_ganon_bridge", "rando_bridge_medallions", "rando_hints", "rando_water_gate", "rando_magic", "rando_ageless_items", "rando_ageless_tunics",
         "rando_chest_size", "rando_master_sword", "rando_infinite_ammo", "rando_epona_song", "rando_ocarinas", "rando_any_fish", "rando_skull_kid_fast", "rando_skip_tower", "rando_fairy_prices", "rando_archery_wins", "rando_fast_push", "rando_maps", "rando_boss_keys", "rando_fast_crawl", "rando_pots", "rando_gerudo_card", "rando_low_health" };
-    public static readonly string[] NotYetKeys = { "rando_keys", "rando_dungeon_rewards", "rando_keyrings", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle", "rando_no_logic" };
+    public static readonly string[] NotYetKeys = { "rando_keys", "rando_dungeon_rewards", "rando_keyrings", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle", "rando_no_logic", "rando_triforce_hunt", "rando_triforce_need" };
     public static Color Status(string key) {
         if (Array.IndexOf(NotYetKeys, key) >= 0) return Experimental;
         return Array.IndexOf(ShouldWorkKeys, key) >= 0 ? ShouldWork : Tested;
@@ -3737,6 +3770,9 @@ static class RandoLayout {
         new RandoDuo { Id = "skips", Label = "Skip scenes", A = new RandoHalf { Key = "rando_skip_intro", Caption = "The opening" },
             B = new RandoHalf { Key = "rando_skip_cutscenes", Caption = "Cutscenes" }, BWhen = new[] { 0, 1 },
             Help = "The opening: a new game starts in Link's house, without the narration and Navi's flight. Cutscenes: passed over as they start; scenes made of talk keep only what they do, and song lessons go straight to the song. Chests, item scenes, the Great Fairies and the Royal Family's Tomb still play. Moves no item." },
+        new RandoDuo { Id = "triforce", Label = "Triforce Hunt", A = new RandoHalf { Key = "rando_triforce_hunt", Caption = "Pieces" },
+            B = new RandoHalf { Key = "rando_triforce_need", Caption = "Required" }, BWhen = new[] { 1, 2, 3, 4, 5 },
+            Help = "Pieces: that many Triforce Pieces are added to the shuffle, and the seed is won by finding them: the ending plays when you pick up the last one required. Ganon is not needed. Required: how many win the seed, all of them or fewer. Pieces are in chests, characters' gifts and Pieces of Heart for now." },
         new RandoDuo { Id = "rupees", Label = "Rupees", A = new RandoHalf { Key = "rando_start_rupees", Caption = "Start with" },
             B = new RandoHalf { Key = "rando_rupee_fill", Caption = "Pick-ups fill the wallet" }, BWhen = new[] { 0, 1 },
             Help = "Start with 200: a new game starts with 200 rupees. Pick-ups fill the wallet: a rupee lying in the world or dropped by grass, pots and enemies fills the wallet to what it holds (not chests, shops or prizes). Moves no item." },
@@ -3753,6 +3789,9 @@ static class RandoLayout {
             Rows = new[] { "+forest", "rando_open_door", "rando_letter", "+bridge", "rando_water_gate" } },
         new RandoSection { Title = "ITEMS", Sub = "how items work", Accent = SectionColor,
             Rows = new[] { "rando_progressive", "+ageless", "rando_ageless_tunics" } },
+        // (Triforce Hunt, asked 2026-12-03: share/design-triforce-hunt.md)
+        new RandoSection { Title = "GOAL", Sub = "how the seed is won", Accent = SectionColor,
+            Rows = new[] { "+triforce" } },
         new RandoSection { Title = "QUALITY OF LIFE", Sub = "moves no item: can be changed for a seed being played", Accent = SectionColor,
             Rows = new[] { "-Faster", "+skips", "rando_fast_push", "rando_fast_crawl", "rando_skull_kid_fast", "rando_skip_tower", "rando_any_fish", "rando_archery_wins",
                            "-Help", "rando_hints", "rando_house_hints", "rando_chest_size",
@@ -5421,7 +5460,11 @@ class LauncherForm : Form {
         new object[] { "rando_gerudo_card", "Shuffle the Gerudo's Card", new[] { "Off", "On" }, new[] { 0, 1 },
             "The carpenters' thanks after the rescue at Gerudo's Fortress is a check, and the Gerudo's Card is an item of the shuffle, found in a chest, as a character's gift or as a Piece of Heart lying in the world. Finding it makes the Gerudo friendly without the rescue; the rescue still does too. The card is needed for nothing. Not tried in play yet." },
         new object[] { "rando_low_health", "No low-health warning", new[] { "Off", "On" }, new[] { 0, 1 },
-            "Off: the game's warning, as it has it. On: it is gone: no beep when Link's hearts run low, the hearts don't flash, and Link has no tired pose, pained face or red pulse. Getting hurt still looks and sounds as it does. Not tried in play yet. Moves no item: it can be turned on for a seed being played." }
+            "Off: the game's warning, as it has it. On: it is gone: no beep when Link's hearts run low, the hearts don't flash, and Link has no tired pose, pained face or red pulse. Getting hurt still looks and sounds as it does. Not tried in play yet. Moves no item: it can be turned on for a seed being played." },
+        new object[] { "rando_triforce_hunt", "Triforce Hunt", new[] { "Off", "10 pieces", "20 pieces", "30 pieces", "40 pieces", "50 pieces" }, new[] { 0, 1, 2, 3, 4, 5 },
+            "Triforce Pieces are added to the shuffle, and the seed is won by finding them: the ending plays when you pick up the last one required. Ganon is not needed. Pieces are in chests, characters' gifts and Pieces of Heart for now. Needs enough rupees and ammo shuffled to take their places." },
+        new object[] { "rando_triforce_need", "Triforce Pieces required", new[] { "All", "5", "10", "15", "20", "25", "30", "35", "40", "45" }, new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 },
+            "How many Triforce Pieces win the seed: all of them, or fewer, so some can be left where they are hard to get. Never more than the seed has." }
     };
     // (cosmetics: the colours of the tunics, the hearts and the magic meter, kept in hookshot_cosmetics.ini beside the options (the game's menu writes the options file
     // whole and would drop lines it does not know). tools/rando/rando_cosmetics.py reads them at Play: the same keys, and

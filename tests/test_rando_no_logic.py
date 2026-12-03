@@ -61,7 +61,7 @@ check(any(S.boss_shuffle(s, True, True)["ShadowTemple"] in S.ENTRANCE_NOCTURNE_W
 header = (ROOT / "gpu" / "vk" / "oot_rando.h").read_text(encoding="utf-8")
 launcher = (ROOT / "launcher" / "Launcher.cs").read_text(encoding="utf-8")
 check('X(NO_LOGIC, "No logic", "rando_no_logic",' in header and header.index("X(NO_LOGIC,") > header.index("X(BOSS_SHUFFLE,")
-      and '"Off", "On")\n\nenum {' in header[header.index("X(NO_LOGIC,"):], "the menu's table: not there, or not last")
+      and '")\n\nenum {' in header[header.index("X(NO_LOGIC,"):], "the menu's table: not there, or not after the bosses'")
 check('new object[] { "rando_no_logic", "No logic", new[] { "Off", "On" }, new[] { 0, 1 },' in launcher
       and launcher.index('new object[] { "rando_no_logic"') > launcher.index('new object[] { "rando_boss_shuffle"')
       and '"rando_boss_shuffle", "rando_no_logic" } },' in launcher, "the launcher's table or section")

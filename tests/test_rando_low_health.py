@@ -285,14 +285,18 @@ def check_wiring():
         check(fn in body, "the seed's step does not use %s" % fn)
     header = open(os.path.join(ROOT, "gpu", "vk", "oot_rando.h"), encoding="utf-8").read()
     order = re.findall(r"^    X\(([A-Z_]+),", header, re.M)
-    check(order[-1:] == ["LOW_HEALTH"] and 'X(LOW_HEALTH, "No low-health warning", "rando_low_health",' in header,
-          "the game's menu has no row for it, the last (a seed ID's settings keep their places)")
+    # (the last when it was made; Triforce Hunt's two rows came after it, 2026-12-03: a row's place never changes)
+    check("LOW_HEALTH" in order and order[order.index("LOW_HEALTH") - 1:][:4] == ["GERUDO_CARD", "LOW_HEALTH", "TRIFORCE_HUNT", "TRIFORCE_NEED"]
+          and 'X(LOW_HEALTH, "No low-health warning", "rando_low_health",' in header,
+          "the game's menu has no row for it after the Gerudo's Card's (a seed ID's settings keep their places)")
     launcher = open(os.path.join(ROOT, "launcher", "Launcher.cs"), encoding="utf-8-sig").read()
     check('new object[] { "rando_low_health", "No low-health warning", new[] { "Off", "On" }, new[] { 0, 1 },' in launcher,
           "the launcher has no Off / On row for it")
     rows = launcher[launcher.index("RandoRows = {"):]
     rows = re.findall(r'new object\[\] \{ "(rando_[a-z_]+)"', rows[:rows.index("\n    };")])
-    check(rows[-1:] == ["rando_low_health"], "the launcher's row is not the last, as the game's menu has it")
+    check("rando_low_health" in rows and rows[rows.index("rando_low_health") - 1:][:4] ==
+          ["rando_gerudo_card", "rando_low_health", "rando_triforce_hunt", "rando_triforce_need"],
+          "the launcher's row is not where the game's menu has it")
     no_item = launcher[launcher.index("NoItemKeys = new HashSet<string>"):launcher.index("static bool MovesNoItem")]
     qol = launcher[launcher.index('Title = "QUALITY OF LIFE"'):]
     check('"rando_low_health"' in no_item and '"rando_low_health"' in qol[:qol.index("} },")],

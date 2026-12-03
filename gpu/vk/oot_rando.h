@@ -37,7 +37,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* X(NAME, label, ini key, help, choices...): choice 0 is the game's own; 4 choices at most (2 bits in a seed ID).
+/* X(NAME, label, ini key, help, choices...): choice 0 is the game's own; 16 choices at most (a seed ID's slot has 2 bits; more than 4 choices take two slots, oot_rando_width).
    Append only: a setting's place is its place in a seed ID. Each is a selector of the launcher's Randomizer page
    (launcher/Launcher.cs RandoRows: the same keys and choices, kept in step by tests/test_rando_settings.py). */
 #define OOT_RANDO_SETTINGS(X) \
@@ -222,7 +222,13 @@
       "Off", "On") \
     X(LOW_HEALTH, "No low-health warning", "rando_low_health", \
       "Off: the game's warning, as it has it. On: it is gone: no beep when Link's hearts run low, the hearts don't flash, and Link has no tired pose, pained face or red pulse. Getting hurt still looks and sounds as it does. Not tried in play yet. Moves no item: it can be turned on for a seed being played.", \
-      "Off", "On")
+      "Off", "On") \
+    X(TRIFORCE_HUNT, "Triforce Hunt", "rando_triforce_hunt", \
+      "Triforce Pieces are added to the shuffle, and the seed is won by finding them: the ending plays when you pick up the last one required. Ganon is not needed. Pieces are in chests, characters' gifts and Pieces of Heart for now. Needs enough rupees and ammo shuffled to take their places.", \
+      "Off", "10 pieces", "20 pieces", "30 pieces", "40 pieces", "50 pieces") \
+    X(TRIFORCE_NEED, "Triforce Pieces required", "rando_triforce_need", \
+      "How many Triforce Pieces win the seed: all of them, or fewer, so some can be left where they are hard to get. Never more than the seed has.", \
+      "All", "5", "10", "15", "20", "25", "30", "35", "40", "45")
 
 enum {
 #define OOT_RANDO_ENUM(NAME, label, key, help, ...) OOT_RANDO_##NAME,
@@ -250,7 +256,6 @@ enum {
     OOT_RANDO_ID_TEXT = 42,      /* 35 characters, 6 dashes and the end */
     OOT_RANDO_SEED_MAX = 0x7fffffff
 };
-typedef char oot_rando_fits_an_id[(int)OOT_RANDO_N <= (int)OOT_RANDO_ID_X3L_SLOTS ? 1 : -1];
 
 typedef struct OotRandoSetting {
     const char *label, *key, *help;
@@ -267,6 +272,14 @@ static const OotRandoSetting oot_rando_settings[OOT_RANDO_N] = {
     OOT_RANDO_SETTINGS(OOT_RANDO_ROW)
 #undef OOT_RANDO_ROW
 };
+
+/* A setting of more than 4 choices (16 at most) takes two of an ID's slots of 2 bits, its low bits in the first: Triforce
+   Hunt's two, 2026-12-03 (Off and five counts; all and nine counts). The others one, as before: their IDs are what they were. */
+#define OOT_RANDO_WIDTH(NAME, label, key, help, ...) + (sizeof oot_rando_choices_##NAME / sizeof oot_rando_choices_##NAME[0] > 4 ? 2 : 1)
+enum { OOT_RANDO_ID_USED = 0 OOT_RANDO_SETTINGS(OOT_RANDO_WIDTH) };   /* (the slots the table's settings take) */
+#undef OOT_RANDO_WIDTH
+typedef char oot_rando_fits_an_id[(int)OOT_RANDO_ID_USED <= (int)OOT_RANDO_ID_X3L_SLOTS ? 1 : -1];
+static inline int oot_rando_width(int i) { return oot_rando_settings[i].count > 4 ? 2 : 1; }
 
 typedef struct OotRando {
     int on;
@@ -297,6 +310,13 @@ static inline uint32_t oot_rando_choice(const OotRando *r, int i) {
     return i < OOT_RANDO_N && v > 0 && v < oot_rando_settings[i].count ? (uint32_t)v : 0;
 }
 
+/* An ID's slot s (2 bits): the setting's choice whose slot it is, or its high bits (oot_rando_width); past the table: 0 */
+static inline uint32_t oot_rando_slot(const OotRando *r, int s) {
+    for (int i = 0, at = 0; i < OOT_RANDO_N; at += oot_rando_width(i), i++)
+        if (s < at + oot_rando_width(i)) return oot_rando_choice(r, i) >> (2 * (s - at)) & 3;
+    return 0;
+}
+
 /* An ID's form (0: the 15 characters, 1: the 20, 2: the 25, 3: the 30, 4: the 35): its bits, the settings it holds, its version */
 static inline int oot_rando_form_bits(int form) {
     return form == 4 ? OOT_RANDO_ID_X3L_BITS : form == 3 ? OOT_RANDO_ID_XXL_BITS : form == 2 ? OOT_RANDO_ID_XL_BITS : form ? OOT_RANDO_ID_LONG_BITS : OOT_RANDO_ID_BITS;
@@ -318,7 +338,7 @@ static inline void oot_rando_id_as(const OotRando *r, char *out, int form) {
     memset(bits, 0, sizeof bits);
     oot_rando_put(bits, &n, (uint32_t)oot_rando_form_version(form), 4);
     oot_rando_put(bits, &n, (uint32_t)r->seed & OOT_RANDO_SEED_MAX, 31);
-    for (int i = 0; i < oot_rando_form_slots(form); i++) oot_rando_put(bits, &n, oot_rando_choice(r, i), 2);
+    for (int i = 0; i < oot_rando_form_slots(form); i++) oot_rando_put(bits, &n, oot_rando_slot(r, i), 2);
     n = total - OOT_RANDO_ID_CHECK;   /* (the longer one's bit before the checksum stays 0) */
     oot_rando_put(bits, &n, oot_rando_check_of(bits, total), OOT_RANDO_ID_CHECK);
     char *p = out;
@@ -336,10 +356,10 @@ static inline void oot_rando_id_as(const OotRando *r, char *out, int form) {
    A choice past its setting's last counts as the game's own, as oot_rando_read keeps them. */
 static inline void oot_rando_id(const OotRando *r, char *out) {
     int longer = 0, xl = 0, xxl = 0, x3l = 0;
-    for (int i = OOT_RANDO_ID_SLOTS; i < OOT_RANDO_ID_LONG_SLOTS; i++) longer |= oot_rando_choice(r, i) != 0;
-    for (int i = OOT_RANDO_ID_LONG_SLOTS; i < OOT_RANDO_ID_XL_SLOTS; i++) xl |= oot_rando_choice(r, i) != 0;
-    for (int i = OOT_RANDO_ID_XL_SLOTS; i < OOT_RANDO_ID_XXL_SLOTS; i++) xxl |= oot_rando_choice(r, i) != 0;
-    for (int i = OOT_RANDO_ID_XXL_SLOTS; i < OOT_RANDO_ID_X3L_SLOTS; i++) x3l |= oot_rando_choice(r, i) != 0;
+    for (int i = OOT_RANDO_ID_SLOTS; i < OOT_RANDO_ID_LONG_SLOTS; i++) longer |= oot_rando_slot(r, i) != 0;
+    for (int i = OOT_RANDO_ID_LONG_SLOTS; i < OOT_RANDO_ID_XL_SLOTS; i++) xl |= oot_rando_slot(r, i) != 0;
+    for (int i = OOT_RANDO_ID_XL_SLOTS; i < OOT_RANDO_ID_XXL_SLOTS; i++) xxl |= oot_rando_slot(r, i) != 0;
+    for (int i = OOT_RANDO_ID_XXL_SLOTS; i < OOT_RANDO_ID_X3L_SLOTS; i++) x3l |= oot_rando_slot(r, i) != 0;
     oot_rando_id_as(r, out, x3l ? 4 : xxl ? 3 : xl ? 2 : longer);
 }
 
@@ -373,11 +393,20 @@ static inline const char *oot_rando_from_id(const char *text, OotRando *r) {
     memset(&t, 0, sizeof t);
     t.on = 1;
     t.seed = (int)oot_rando_get(bits, &n, 31);
-    for (int i = 0; i < oot_rando_form_slots(form); i++) {
-        const int v = (int)oot_rando_get(bits, &n, 2);
-        if (v >= (i < OOT_RANDO_N ? oot_rando_settings[i].count : 1)) return "a seed ID with a setting this version does not have";
-        if (i < OOT_RANDO_N) t.v[i] = v;
+    uint8_t slot[OOT_RANDO_ID_X3L_SLOTS];
+    memset(slot, 0, sizeof slot);
+    const int slots = oot_rando_form_slots(form);
+    for (int i = 0; i < slots; i++) slot[i] = (uint8_t)oot_rando_get(bits, &n, 2);
+    int at = 0;
+    for (int i = 0; i < OOT_RANDO_N; at += oot_rando_width(i), i++) {   /* (a setting's slots this form has not: 0) */
+        int v = 0;
+        for (int k = 0; k < oot_rando_width(i); k++)
+            if (at + k < slots) v |= slot[at + k] << (2 * k);
+        if (v >= oot_rando_settings[i].count) return "a seed ID with a setting this version does not have";
+        t.v[i] = v;
     }
+    for (int i = at; i < slots; i++)   /* (a slot no setting of the table has) */
+        if (slot[i]) return "a seed ID with a setting this version does not have";
     if (longer && oot_rando_get(bits, &n, 1)) return "a seed ID with a setting this version does not have";
     *r = t;
     return NULL;

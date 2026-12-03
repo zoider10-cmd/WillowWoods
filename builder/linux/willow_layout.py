@@ -20,6 +20,8 @@ SECTIONS = (
         "rando_bridge_medallions", "rando_water_gate")),
     ("Items", "How items work", (
         "rando_progressive", "rando_ageless", "rando_ageless_items", "rando_ageless_tunics")),
+    ("Goal", "How the seed is won", (
+        "rando_triforce_hunt", "rando_triforce_need")),
     ("Quality of life", "Moves no item", (
         "rando_skip_intro", "rando_skip_cutscenes", "rando_fast_push", "rando_fast_crawl", "rando_skull_kid_fast",
         "rando_skip_tower", "rando_any_fish", "rando_archery_wins", "rando_hints", "rando_house_hints", "rando_chest_size",
@@ -30,7 +32,8 @@ SECTIONS = (
 )
 # (a setting that means something only with one of these values of another: RandoDuo.BWhen, None any but 0)
 NEEDS = {"rando_light_arrows": ("rando_quests", None), "rando_ocarinas": ("rando_songs", None),
-         "rando_shop_shelves": ("rando_shops", None), "rando_bridge_medallions": ("rando_ganon_bridge", (2,))}
+         "rando_shop_shelves": ("rando_shops", None), "rando_bridge_medallions": ("rando_ganon_bridge", (2,)),
+         "rando_triforce_need": ("rando_triforce_hunt", (1, 2, 3, 4, 5))}
 HIDDEN = frozenset(("rando_frogs",))                          # (RandoHidden)
 OFFERED = {"rando_dungeon_rewards": 2, "rando_songs": 3}      # (RandoNotYet: the first choices alone are offered)
 SHOULD_WORK = frozenset((                                     # (the yellow dot)
@@ -41,7 +44,7 @@ SHOULD_WORK = frozenset((                                     # (the yellow dot)
     "rando_gerudo_card", "rando_low_health"))
 EXPERIMENTAL = frozenset((                                    # (the red one: NotYetKeys)
     "rando_keys", "rando_dungeon_rewards", "rando_keyrings", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle",
-    "rando_no_logic"))
+    "rando_no_logic", "rando_triforce_hunt", "rando_triforce_need"))
 # (a setting a preset does not name is its first choice)
 PRESETS = (
     ("Beginner", {

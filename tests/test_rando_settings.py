@@ -93,9 +93,9 @@ def sources(rows):
     check(len(duos) >= 9 and len(named) == len(set(named)) and set(named) == {f[0] for f in found} - {"rando_frogs"} and
           "internal static readonly string[][] Sections = RandoLayout.KeySections();" in launcher and
           'order.Add(new KeyValuePair<string, List<string>>("Other", rest));' in launcher and
-          [t for t in re.findall(r'Title = "([^"]+)"', layout)] == ["WHAT'S SHUFFLED", "OPEN WORLD", "ITEMS", "QUALITY OF LIFE", "EXPERIMENTAL"],
+          [t for t in re.findall(r'Title = "([^"]+)"', layout)] == ["WHAT'S SHUFFLED", "OPEN WORLD", "ITEMS", "GOAL", "QUALITY OF LIFE", "EXPERIMENTAL"],
           "the Randomizer page's sections name a setting twice, one that is not a row, or leave a setting off the page, "
-          "or are not the five by kind")
+          "or are not the six by kind")
     # (a pair's second half is dimmed only for values its first setting has)
     rows_by_key = {g[0]: g for g in got}
     for did, (a, b) in duos.items():

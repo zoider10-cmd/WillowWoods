@@ -35,10 +35,15 @@ int main(int argc, char** argv) {
     // ---- the table ----
     for (int i = 0; i < OOT_RANDO_N; i++) {
         const OotRandoSetting& s = oot_rando_settings[i];
-        CHECK("a setting has 2 to 4 choices (2 bits in an ID)", s.count >= 2 && s.count <= 4);
+        // (2 bits in an ID's slot; more than 4 choices take two slots, oot_rando_width: Triforce Hunt's two, 2026-12-03)
+        CHECK("a setting has 2 to 16 choices", s.count >= 2 && s.count <= 16);
+        CHECK("a setting of more than 4 choices takes two of an ID's slots, the others one", oot_rando_width(i) == (s.count > 4 ? 2 : 1));
+        CHECK("a setting of two slots is after every setting of one (the checks below count settings as slots up to the 53rd)",
+              s.count <= 4 || i >= OOT_RANDO_ID_XXL_SLOTS);
         CHECK("a setting's first choice is Off, the game's own", !std::strcmp(s.choices[0], "Off") || !std::strcmp(s.choices[0], "As the game has it") ||
                                                                   (!std::strcmp(s.key, "rando_bridge_medallions") && !std::strcmp(s.choices[0], "6")) ||   // (the game's own count)
                                                                   (!std::strcmp(s.key, "rando_water_gate") && !std::strcmp(s.choices[0], "Shut")) ||   // (the game's own gate)
+                                                                  (!std::strcmp(s.key, "rando_triforce_need") && !std::strcmp(s.choices[0], "All")) ||   // (every piece: the way without the setting)
                                                                   (!std::strcmp(s.key, "rando_fairy_prices") && !std::strcmp(s.choices[0], "As the shops")) ||   // (the way before the setting)
                                                                   ((!std::strcmp(s.key, "rando_maps") || !std::strcmp(s.key, "rando_boss_keys")) &&
                                                                    !std::strcmp(s.choices[0], "With the keys")));   // (as Dungeon keys has them, the way before)
