@@ -2693,10 +2693,12 @@ class PlayChoiceForm : Form {
         BackColor = Color.FromArgb(28, 43, 22); ForeColor = Theme.Text; Font = new Font("Segoe UI", 10f);
         var top = new Label { Text = "The game:", AutoSize = true, Location = new Point(16, 14) };
         Controls.Add(top);
+        // (the randomizer first, the normal game second: what Willow Woods is for, first. The owner's tidy-up, 2026-12-03)
+        int[] place = { 1, 0, 2 };
         for (int i = 0; i < 3; i++) {
             int at = i;
             modes[i] = new Button();
-            Style(modes[i], Modes[i], 16 + i * 166, 40, 156); modes[i].Height = 36;
+            Style(modes[i], i == 0 ? "Normal game" : Modes[i], 16 + place[i] * 166, 40, 156); modes[i].Height = 36;
             modes[i].Click += (o, e) => { Mode = at; Fill(null); };
             modes[i].Visible = i < 2 || LauncherForm.MasterQuestOn;
             Controls.Add(modes[i]);
@@ -2717,14 +2719,21 @@ class PlayChoiceForm : Form {
         list.DrawItem += (o, e) => SaveCopiesForm.DrawCopy(list, e, current, 0, "   (last played)", n => SaveSlots.Shown(n, empty.Contains(n)),
                                                            n => Mode == 1 ? SaveSlots.SeedTag(dir, n) : "");
         var low = new Label { Text = "A name (or none), for one more save or a copy of the chosen one:", AutoSize = true, Location = new Point(16, 360) };
-        name.SetBounds(16, 386, 170, 26); name.MaxLength = 80;
+        name.SetBounds(16, 386, 136, 26); name.MaxLength = 80;
         name.BackColor = Color.FromArgb(40, 60, 32); name.ForeColor = Theme.Text; name.BorderStyle = BorderStyle.FixedSingle;
-        Style(add, "New save", 196, 384, 100); Style(copy, "Copy save", 302, 384, 100); Style(rename, "Rename", 408, 384, 96);
-        Style(play, "Play", 354, 444, 76); Style(cancel, "Cancel", 436, 444, 68); Style(delete, "Delete", 16, 444, 84);
-        Style(seed, "New seed...", 106, 444, 112);
+        Style(add, "New save", 160, 384, 90); Style(copy, "Copy save", 256, 384, 90); Style(rename, "Rename", 352, 384, 76);
+        // (Delete with the other changes to a save, away from New seed... and Play: it sat beside New seed..., easy to press by
+        //  mistake. The owner's tidy-up, 2026-12-03)
+        Style(delete, "Delete", 434, 384, 70); delete.FlatAppearance.BorderColor = Color.FromArgb(190, 96, 76);
+        Style(play, "Play", 354, 444, 76); Style(cancel, "Cancel", 436, 444, 68);
+        Style(seed, "New seed...", 16, 444, 112);
         // (the chosen save made the one the game plays, without starting it: asked for 2026-11-18, as the main window's
         //  save list has it)
-        Style(use, "Use this save", 224, 444, 124);   // (the randomizer's saves: the settings chosen and a seed made, RandoSeedForm)
+        Style(use, "Use this save", 134, 444, 124);  // (the randomizer's saves: the settings chosen and a seed made, RandoSeedForm)
+        var tips = new ToolTip();
+        tips.SetToolTip(use, "The chosen save becomes the one Continue plays, without starting the game.");
+        tips.SetToolTip(seed, "A new randomizer seed for the chosen save.");
+        tips.SetToolTip(delete, "Deletes the chosen save (you are asked first).");
         Style(up, "\u25B2", 472, 118, 32); Style(down, "\u25BC", 472, 152, 32);   // (the chosen save moved up or down in the list)
         play.BackColor = Theme.Blue;
         if (forSeed) { play.Text = "Next"; use.Visible = false; }
@@ -3732,18 +3741,25 @@ static class RandoLayout {
             B = new RandoHalf { Key = "rando_rupee_fill", Caption = "Pick-ups fill the wallet" }, BWhen = new[] { 0, 1 },
             Help = "Start with 200: a new game starts with 200 rupees. Pick-ups fill the wallet: a rupee lying in the world or dropped by grass, pots and enemies fills the wallet to what it holds (not chests, shops or prizes). Moves no item." },
     };
+    // (an entry "-Words" is a smaller heading inside its section, over the rows after it: the long sections in groups. Asked
+    //  2026-12-03: the owner's tidy-up, points 2, 8, 9)
     public static readonly RandoSection[] Sections = {
         new RandoSection { Title = "WHAT'S SHUFFLED", Sub = "where items can be", Accent = SectionColor,
-            Rows = new[] { "rando_on", "rando_chests", "+skulltulas", "+quests", "+songs", "+shops", "rando_fairy_prices", "rando_heart_pieces", "rando_scrubs",
-                           "rando_major", "rando_sword_shield", "rando_master_sword", "rando_gerudo_card", "rando_magic", "rando_keys", "rando_keyrings", "rando_boss_keys", "rando_maps", "rando_pots", "rando_dungeon_rewards", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle", "rando_no_logic" } },
+            Rows = new[] { "rando_on", "-Where items hide", "rando_chests", "rando_heart_pieces", "rando_scrubs", "rando_pots", "+skulltulas", "+quests", "+songs",
+                           "+shops", "rando_fairy_prices",
+                           "-Which items take part", "rando_major", "rando_sword_shield", "rando_master_sword", "rando_gerudo_card", "rando_magic",
+                           "-Dungeon items", "rando_keys", "rando_keyrings", "rando_boss_keys", "rando_maps", "rando_dungeon_rewards" } },
         new RandoSection { Title = "OPEN WORLD", Sub = "what's open from a new game's start", Accent = SectionColor,
             Rows = new[] { "+forest", "rando_open_door", "rando_letter", "+bridge", "rando_water_gate" } },
         new RandoSection { Title = "ITEMS", Sub = "how items work", Accent = SectionColor,
             Rows = new[] { "rando_progressive", "+ageless", "rando_ageless_tunics" } },
         new RandoSection { Title = "QUALITY OF LIFE", Sub = "moves no item: can be changed for a seed being played", Accent = SectionColor,
-            Rows = new[] { "+skips", "+rupees", "rando_ammo_pickups", "rando_infinite_ammo", "rando_hints", "rando_chest_size", "rando_epona_song",
-                           "rando_castle_guards", "rando_free_scarecrow", "rando_any_fish", "rando_skull_kid_fast", "rando_skip_tower",
-                           "rando_archery_wins", "rando_fast_push", "rando_soil_bottle", "rando_gerudo_guards", "rando_house_hints", "rando_fast_crawl", "rando_low_health" } },
+            Rows = new[] { "-Faster", "+skips", "rando_fast_push", "rando_fast_crawl", "rando_skull_kid_fast", "rando_skip_tower", "rando_any_fish", "rando_archery_wins",
+                           "-Help", "rando_hints", "rando_house_hints", "rando_chest_size",
+                           "-Easier", "+rupees", "rando_ammo_pickups", "rando_infinite_ammo", "rando_epona_song", "rando_free_scarecrow", "rando_castle_guards",
+                           "rando_gerudo_guards", "rando_soil_bottle", "rando_low_health" } },
+        new RandoSection { Title = "EXPERIMENTAL", Sub = "not finished: a seed may break or not be beatable", Accent = Experimental,
+            Rows = new[] { "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle", "rando_no_logic" } },
     };
     public static RandoDuo Duo(string entry) {
         if (!entry.StartsWith("+")) return null;
@@ -3755,7 +3771,7 @@ static class RandoLayout {
         var all = new List<string[]>();
         foreach (var s in Sections) {
             var keys = new List<string> { s.Title.Substring(0, 1) + s.Title.Substring(1).ToLowerInvariant() };
-            foreach (string e in s.Rows) if (e != "rando_on") keys.Add(e);
+            foreach (string e in s.Rows) if (e != "rando_on" && !e.StartsWith("-")) keys.Add(e);   // (the window has no groups)
             all.Add(keys.ToArray());
         }
         return all.ToArray();
@@ -3895,14 +3911,36 @@ class WelcomeForm : Form {
 // (Willow Woods) a heading over a group of rows in a scrolling list: its name in its colour, a few words after, a line
 class Heading : Widget {
     public string Text, Sub; public Color Accent;
+    public bool DotKey;   // (the Randomizer page's first: what the rows' dots say, at its right end. Asked 2026-12-03: they had no key)
     public override bool Hit(PointF p) { return false; }
     public override void Paint(Graphics g, LauncherForm ui) {
         using (var b = new SolidBrush(Accent)) g.FillEllipse(b, R.X + 2, R.Y + R.Height / 2 - 5, 8, 8);
         var size = g.MeasureString(Text, Theme.Caps);
         using (var b = new SolidBrush(Accent)) g.DrawString(Text, Theme.Caps, b, R.X + 16, R.Y + R.Height / 2 - size.Height / 2 - 1);
-        Theme.Text_(g, Sub, Theme.Small, Theme.Dim, new RectangleF(R.X + 26 + size.Width, R.Y, R.Width - size.Width - 26, R.Height),
+        float right = R.Right;
+        if (DotKey) {
+            var key = new[] { new KeyValuePair<Color, string>(RandoLayout.Tested, "tested"), new KeyValuePair<Color, string>(RandoLayout.ShouldWork, "should work"),
+                              new KeyValuePair<Color, string>(RandoLayout.Experimental, "experimental") };
+            for (int i = key.Length - 1; i >= 0; i--) {
+                float w = g.MeasureString(key[i].Value, Theme.Small).Width;
+                right -= w;
+                Theme.Text_(g, key[i].Value, Theme.Small, Theme.Dim, new RectangleF(right, R.Y, w + 4, R.Height), StringAlignment.Near, StringAlignment.Center);
+                using (var b = new SolidBrush(key[i].Key)) g.FillEllipse(b, right - 12, R.Y + R.Height / 2 - 4, 8, 8);
+                right -= 26;
+            }
+        }
+        Theme.Text_(g, Sub, Theme.Small, Theme.Dim, new RectangleF(R.X + 26 + size.Width, R.Y, right - R.X - size.Width - 26, R.Height),
                     StringAlignment.Near, StringAlignment.Center);
         using (var pen = new Pen(Theme.A(Accent, 70))) g.DrawLine(pen, R.X, R.Bottom - 1, R.Right, R.Bottom - 1);
+    }
+}
+
+// (Willow Woods) a group's name inside a section ("-Words" in RandoLayout.Sections): smaller, no line
+class SubHeading : Widget {
+    public string Text;
+    public override bool Hit(PointF p) { return false; }
+    public override void Paint(Graphics g, LauncherForm ui) {
+        Theme.Text_(g, Text, Theme.Label, Theme.A(Theme.Text, 190), new RectangleF(R.X + 4, R.Y, R.Width - 4, R.Height), StringAlignment.Near, StringAlignment.Center);
     }
 }
 
@@ -5843,6 +5881,7 @@ class LauncherForm : Form {
     // selector or a pair of them side by side (RandoDuo, DuoSelector).
     // (the page's sections as made: each heading and its rows, in order; LayoutRando places the ones the search leaves)
     readonly List<KeyValuePair<Heading, List<Selector>>> randoSections = new List<KeyValuePair<Heading, List<Selector>>>();
+    readonly Dictionary<Selector, SubHeading> randoGroups = new Dictionary<Selector, SubHeading>();   // (a group's first row: its name, over it)
     float randoX0, randoColW;
     TextBox randoSearch;
     void BuildRandoPage(float x0, float colW) {
@@ -5854,10 +5893,17 @@ class LauncherForm : Form {
             s.Changed = OnSetting; settings[s.Key] = s; widgets.Add(s);
         }
         foreach (var section in RandoLayout.Sections) {
-            var head = new Heading { Text = section.Title, Sub = section.Sub, Accent = section.Accent, Page = RandoPage, Scrolls = true };
+            var head = new Heading { Text = section.Title, Sub = section.Sub, Accent = section.Accent, Page = RandoPage, Scrolls = true,
+                                     DotKey = randoSections.Count == 0 };
             widgets.Add(head);
             var rows = new List<Selector>();
+            SubHeading group = null;
             foreach (string entry in section.Rows) {
+                if (entry.StartsWith("-")) {   // (a group's name: over the next row)
+                    group = new SubHeading { Text = entry.Substring(1), Page = NoPage, Scrolls = true };
+                    widgets.Add(group);
+                    continue;
+                }
                 Selector s;
                 var duo = RandoLayout.Duo(entry);
                 if (duo != null) {
@@ -5872,6 +5918,7 @@ class LauncherForm : Form {
                 } else { s = settings[entry]; s.Status = RandoLayout.Status(entry); }
                 s.Scrolls = true;
                 rows.Add(s);
+                if (group != null) { randoGroups[s] = group; group = null; }
             }
             randoSections.Add(new KeyValuePair<Heading, List<Selector>>(head, rows));
         }
@@ -5911,6 +5958,7 @@ class LauncherForm : Form {
         float y = RandoTop + 8;
         randoShown = 0;
         bool loose = !randoSections.Exists(sec => sec.Value.Exists(s => Matches(s, q, false)));
+        foreach (var group in randoGroups.Values) group.Page = NoPage;   // (shown below, over their rows, when nothing is searched)
         foreach (var section in randoSections) {
             var shown = section.Value.FindAll(s => Matches(s, q, loose));
             foreach (var s in section.Value) s.Page = NoPage;
@@ -5922,6 +5970,12 @@ class LauncherForm : Form {
             int col = 0;   // (a single row takes a column; a pair (DuoSelector) the whole width, on a line of its own)
             foreach (var s in shown) {
                 bool wide = s is DuoSelector;
+                SubHeading group;
+                if (q.Length == 0 && randoGroups.TryGetValue(s, out group)) {   // (a group starts on a line of its own, under its name)
+                    if (col == 1) { y += 47; col = 0; }
+                    group.Page = RandoPage; group.R = new RectangleF(randoX0, y + 2, randoColW * 2 + 14, 22); group.HomeY = y + 2;
+                    y += 26;
+                }
                 if (wide && col == 1) { y += 47; col = 0; }
                 s.Page = RandoPage; s.HomeY = y;
                 s.R = new RectangleF(randoX0 + col * (randoColW + 14), y, wide ? randoColW * 2 + 14 : randoColW, 45);
@@ -6256,10 +6310,10 @@ class LauncherForm : Form {
             if (randoShown == 0)
                 Theme.Text_(g, "No setting matches \"" + randoSearch.Text.Trim() + "\".", Theme.Body, Theme.Dim, new RectangleF(x, RandoTop + 20, 500, 24),
                             StringAlignment.Near, StringAlignment.Near);
-            Theme.Text_(g, "Placed when Play is pressed. The seed's ID holds the seed and every setting above: the same ID is the same seed.",
-                        Theme.Small, Theme.Faint, new RectangleF(x, 584, W - LeftW - 72, 18), StringAlignment.Near, StringAlignment.Near);
         }
-        if (PageNow == RandoPage || PageNow == CosmeticPage) PaintSlowStart(g, x);
+        // (only when the next start will be slow: a new seed or changes not played yet, as Continue says. It showed always,
+        //  and said what Continue and the line under the seed said: the owner's tidy-up, 2026-12-03, point 3)
+        if ((PageNow == RandoPage || PageNow == CosmeticPage) && PlayStamp() != PlayedStamp()) PaintSlowStart(g, x);
         if (PageNow == CosmeticPage)
             Theme.Text_(g, "Written when Play is pressed (about half a minute after a change). The equipment menu's pictures keep the game's own.",
                         Theme.Small, Theme.Faint, new RectangleF(x + 172, 540, W - LeftW - 72 - 172, 40), StringAlignment.Near, StringAlignment.Near);

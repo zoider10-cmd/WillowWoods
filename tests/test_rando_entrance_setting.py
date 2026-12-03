@@ -112,7 +112,8 @@ launcher = (ROOT / "launcher" / "Launcher.cs").read_text(encoding="utf-8")
 check('X(ENTRANCES, "Dungeon entrances", "rando_entrances",' in header and '"Off", "Adult dungeons", "Child dungeons", "Both") \\\n    X(ENTRANCES_MIX,' in header
       and header.index("X(ENTRANCES,") > header.index("X(KEYRINGS,"), "the menu's table: not there, or not last")
 check('new object[] { "rando_entrances", "Dungeon entrances", new[] { "Off", "Adult dungeons", "Child dungeons", "Both" }, new[] { 0, 1, 2, 3 },' in launcher
-      and launcher.index('new object[] { "rando_entrances"') > launcher.index('new object[] { "rando_keyrings"') and '"rando_dungeon_rewards", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle", "rando_no_logic" } },' in launcher,
+      and launcher.index('new object[] { "rando_entrances"') > launcher.index('new object[] { "rando_keyrings"') and 'Title = "EXPERIMENTAL"' in launcher and   # (2026-12-03: the unfinished ones in a section of their own, at the end)
+      '"rando_entrances", "rando_entrances_mix", "rando_boss_shuffle", "rando_no_logic" } },' in launcher[launcher.index('Title = "EXPERIMENTAL"'):],
       "the launcher's table or section")
 
 # the child's dungeons (2026-11-27 later): the Deku Tree, Dodongo's Cavern and the well, each only where the rules stay true.

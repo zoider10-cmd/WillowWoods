@@ -49,8 +49,8 @@ class AsOnWindows(unittest.TestCase):
         block = between(self.source, "public static readonly RandoSection[] Sections = {", "\n    };")
         for title, rows in re.findall(r'Title = "([^"]+)".*?Rows = new\[\] \{(.*?)\}', block, re.S):
             keys = []
-            for entry in re.findall(r'"([^"]+)"', rows):
-                keys += duos[entry][:2] if entry.startswith("+") else [entry] if entry != "rando_on" else []
+            for entry in re.findall(r'"([^"]+)"', rows):   # (a "-Words" entry is a group's name on the Windows page: no setting)
+                keys += duos[entry][:2] if entry.startswith("+") else [entry] if entry != "rando_on" and not entry.startswith("-") else []
             want.append((title.casefold(), tuple(keys)))
         self.assertEqual(want, [(title.casefold(), keys) for title, _, keys in layout.SECTIONS])
 

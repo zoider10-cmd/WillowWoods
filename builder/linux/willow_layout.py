@@ -11,23 +11,22 @@ import willow_ids as ids  # noqa: E402  (same folder; python -I leaves it off th
 # (a pair of the Windows page is its two settings here, one after the other)
 SECTIONS = (
     ("What's shuffled", "Where items can be", (
-        "rando_chests", "rando_skulltulas", "rando_skulltulas_day", "rando_quests", "rando_light_arrows", "rando_songs",
-        "rando_ocarinas", "rando_shops", "rando_shop_shelves", "rando_fairy_prices", "rando_heart_pieces", "rando_scrubs",
-        "rando_major", "rando_sword_shield", "rando_master_sword", "rando_gerudo_card", "rando_magic", "rando_keys",
-        "rando_keyrings",
-        "rando_boss_keys", "rando_maps", "rando_pots", "rando_dungeon_rewards", "rando_entrances", "rando_entrances_mix",
-        "rando_boss_shuffle", "rando_no_logic")),
+        "rando_chests", "rando_heart_pieces", "rando_scrubs", "rando_pots", "rando_skulltulas", "rando_skulltulas_day",
+        "rando_quests", "rando_light_arrows", "rando_songs", "rando_ocarinas", "rando_shops", "rando_shop_shelves",
+        "rando_fairy_prices", "rando_major", "rando_sword_shield", "rando_master_sword", "rando_gerudo_card", "rando_magic", "rando_keys",
+        "rando_keyrings", "rando_boss_keys", "rando_maps", "rando_dungeon_rewards")),
     ("Open world", "What's open from a new game's start", (
         "rando_open_deku", "rando_open_forest", "rando_open_door", "rando_letter", "rando_ganon_bridge",
         "rando_bridge_medallions", "rando_water_gate")),
     ("Items", "How items work", (
         "rando_progressive", "rando_ageless", "rando_ageless_items", "rando_ageless_tunics")),
     ("Quality of life", "Moves no item", (
-        "rando_skip_intro", "rando_skip_cutscenes", "rando_start_rupees", "rando_rupee_fill", "rando_ammo_pickups",
-        "rando_infinite_ammo", "rando_hints", "rando_chest_size", "rando_epona_song", "rando_castle_guards",
-        "rando_free_scarecrow", "rando_any_fish", "rando_skull_kid_fast", "rando_skip_tower", "rando_archery_wins",
-        "rando_fast_push", "rando_soil_bottle", "rando_gerudo_guards", "rando_house_hints", "rando_fast_crawl",
-        "rando_low_health")),
+        "rando_skip_intro", "rando_skip_cutscenes", "rando_fast_push", "rando_fast_crawl", "rando_skull_kid_fast",
+        "rando_skip_tower", "rando_any_fish", "rando_archery_wins", "rando_hints", "rando_house_hints", "rando_chest_size",
+        "rando_start_rupees", "rando_rupee_fill", "rando_ammo_pickups", "rando_infinite_ammo", "rando_epona_song",
+        "rando_free_scarecrow", "rando_castle_guards", "rando_gerudo_guards", "rando_soil_bottle", "rando_low_health")),
+    ("Experimental", "Not finished: a seed may break or not be beatable", (
+        "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle", "rando_no_logic")),
 )
 # (a setting that means something only with one of these values of another: RandoDuo.BWhen, None any but 0)
 NEEDS = {"rando_light_arrows": ("rando_quests", None), "rando_ocarinas": ("rando_songs", None),
