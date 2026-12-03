@@ -285,10 +285,10 @@ def check_wiring():
         check(fn in body, "the seed's step does not use %s" % fn)
     header = open(os.path.join(ROOT, "gpu", "vk", "oot_rando.h"), encoding="utf-8").read()
     order = re.findall(r"^    X\(([A-Z_]+),", header, re.M)
-    check(order[-1:] == ["LOW_HEALTH"] and 'X(LOW_HEALTH, "Low-health warning", "rando_low_health",' in header,
+    check(order[-1:] == ["LOW_HEALTH"] and 'X(LOW_HEALTH, "No low-health warning", "rando_low_health",' in header,
           "the game's menu has no row for it, the last (a seed ID's settings keep their places)")
     launcher = open(os.path.join(ROOT, "launcher", "Launcher.cs"), encoding="utf-8-sig").read()
-    check('new object[] { "rando_low_health", "Low-health warning", new[] { "Off", "On" }, new[] { 0, 1 },' in launcher,
+    check('new object[] { "rando_low_health", "No low-health warning", new[] { "Off", "On" }, new[] { 0, 1 },' in launcher,
           "the launcher has no Off / On row for it")
     rows = launcher[launcher.index("RandoRows = {"):]
     rows = re.findall(r'new object\[\] \{ "(rando_[a-z_]+)"', rows[:rows.index("\n    };")])
