@@ -5914,6 +5914,52 @@ TRIFORCE_WIN_SCENES = ("Dm_Ending_0000", "Dm_StaffCredit_0000")
 TRIFORCE_ITEM, TRIFORCE_PARENT = "Item_TriforcePiece", "Item_Token_Gold"
 TRIFORCE_WORDS = {"_Name": "Triforce Piece", "_Caption": "A shard of the sacred Triforce. Find enough of them to win.",
                   "_GetMessage": "You found a Triforce Piece!", "_GetCaption": "A shard of the sacred Triforce."}
+# The mode's two settings (the owner, 2026-12-03: "20 in total, but set it so only 15 are required, or still require 20 out
+# of 20"): rando_triforce_hunt, the pieces in the seed (TRIFORCE_COUNTS by its value, 0 off), and rando_triforce_need, the
+# pieces required: 0 all of them, else that many times TRIFORCE_NEED_STEP, never more than there are (triforce_numbers).
+# The pieces take the places of junk that takes part, the smallest rupees first and ammo last (triforce_take), and place()
+# puts each, after the gating items, where Link can come with everything: so every piece can be got, and the number
+# required with them. Nothing else changes in the rules: Ganon's own checks ask what they asked, and he is needed for none.
+# The game's side is told the two numbers (TRIFORCE_FILE in the mod: "<required> <in the seed>") and counts the collected
+# checks that hold a piece (host/hos_main.c oot_triforce_hunt).
+# Where a piece can't be yet (TRIFORCE_NOT_YET, triforce_holds): a Gold Skulltula's or a pot's drop and a shop's or a
+# scrub's sale are made from the item's own pack in the game's files, which an item of our own has none of. To be made
+# and tried, kind by kind (the plan's stage C). A lying Piece of Heart gives its item by the pouch's add: any name.
+TRIFORCE_COUNTS = (0, 10, 20, 30, 40, 50)
+TRIFORCE_NEED_STEP = 5
+TRIFORCE_FILE = "triforce.txt"
+TRIFORCE_NOT_YET = ("skulltula", "pot", "shop", "scrub")
+
+
+def triforce_numbers(hunt, need):
+    """(the pieces in the seed, the pieces required) for the two settings' values; (0, 0): the mode is off"""
+    total = TRIFORCE_COUNTS[hunt] if 0 < hunt < len(TRIFORCE_COUNTS) else 0
+    return total, (min(total, need * TRIFORCE_NEED_STEP) if need > 0 else total)
+
+
+def triforce_take(spots, count, which, skip=()):
+    """the spots whose junk `count` pieces take the places of: {hash: [area, item, a dungeon's, why it stays, ...]}'s spots
+    that take part (as place() chooses them: none that stays, `which` the Chests setting) and hold junk (junk_holds), the
+    smallest rupees first, ammo last; skip: spots left alone. ValueError: fewer than `count`, said with how many there are"""
+    rank = lambda item: (0 if "Rupee_Green" in item else 1 if "Rupee_Blue" in item else 2 if "Rupee_Red" in item else 3 if "Rupee" in item else 4)
+    able = [h for h, s in spots.items() if not s[3] and h not in skip and junk_holds(s[1]) and
+            not (s[2] is not None and (which == 1 and s[2] or which == 2 and not s[2]))]
+    if len(able) < count:
+        raise ValueError("Triforce Hunt: %d pieces, and only %d rupees and ammo take part for them to take the places of" % (count, len(able)))
+    return sorted(able, key=lambda h: (rank(spots[h][1]), h))[:count]
+
+
+def triforce_holds(spots, holds):
+    """place()'s `holds` ({hash: the items that spot may hold}, or None) with the piece kept off the spots that can't hold
+    one yet (TRIFORCE_NOT_YET, by a spot's kind, its fifth field) and let on the lying Pieces of Heart: a new dict"""
+    holds = dict(holds or {})
+    every = frozenset(s[1] for s in spots.values())
+    for h, s in spots.items():
+        if s[4] in TRIFORCE_NOT_YET:
+            holds[h] = frozenset(holds.get(h, every)) - {TRIFORCE_ITEM}
+        elif s[4] == "piece" and h in holds:
+            holds[h] = frozenset(holds[h]) | {TRIFORCE_ITEM}
+    return holds
 
 
 def triforce_win_flow(ganon_raw):
@@ -8379,7 +8425,7 @@ def settings(game):
            "rando_start_rupees": 0, "rando_scrubs": 0, "rando_shops": 0, "rando_progressive": 0, "rando_songs": 0, "rando_heart_pieces": 0,
            "rando_shop_shelves": 0, "rando_sword_shield": 0, "rando_dungeon_rewards": 0, "rando_open_door": 0,
            "rando_ammo_pickups": 0, "rando_rupee_fill": 0, "rando_skulltulas_day": 0,
-           "rando_ganon_bridge": 0, "rando_hints": 0, "rando_ageless": 0, "rando_letter": 0, "rando_magic": 0, "rando_ageless_items": 0, "rando_ageless_tunics": 0, "rando_chest_size": 0, "rando_bridge_medallions": 0, "rando_master_sword": 0, "rando_dampe_hookshot": 0, "rando_epona_song": 0, "rando_ocarinas": 0, "rando_castle_guards": 0, "rando_free_scarecrow": 0, "rando_any_fish": 0, "rando_skull_kid_fast": 0, "rando_skip_tower": 0, "rando_fairy_prices": 0, "rando_archery_wins": 0, "rando_fast_push": 0, "rando_low_health": 0, "rando_soil_bottle": 0, "rando_gerudo_guards": 0, "rando_house_hints": 0, "rando_maps": 0, "rando_boss_keys": 0, "rando_pots": 0}   # (ammo, rupees and the bridge: the game's side's alone, host/hos_main.c oot_pickup_qol and oot_ganon_bridge)
+           "rando_ganon_bridge": 0, "rando_hints": 0, "rando_ageless": 0, "rando_letter": 0, "rando_magic": 0, "rando_ageless_items": 0, "rando_ageless_tunics": 0, "rando_chest_size": 0, "rando_bridge_medallions": 0, "rando_master_sword": 0, "rando_dampe_hookshot": 0, "rando_epona_song": 0, "rando_ocarinas": 0, "rando_castle_guards": 0, "rando_free_scarecrow": 0, "rando_any_fish": 0, "rando_skull_kid_fast": 0, "rando_skip_tower": 0, "rando_fairy_prices": 0, "rando_archery_wins": 0, "rando_fast_push": 0, "rando_low_health": 0, "rando_triforce_hunt": 0, "rando_triforce_need": 0, "rando_soil_bottle": 0, "rando_gerudo_guards": 0, "rando_house_hints": 0, "rando_maps": 0, "rando_boss_keys": 0, "rando_pots": 0}   # (ammo, rupees and the bridge: the game's side's alone, host/hos_main.c oot_pickup_qol and oot_ganon_bridge)
     try:
         with open(os.path.join(game, "hookshot_options.ini"), encoding="utf-8-sig", errors="replace") as f:
             for line in f:
@@ -11281,6 +11327,9 @@ def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart
     compasses and Boss Keys that are anywhere, from DUNGEON_DROPS_FROM: left to the filling below, the Gold Skulltulas and
     the pots, which choose first, took nearly all of them, 37 Boss Keys of 48 on the hundred Skulltulas)."""
     only = only or {}
+    # (the items the logic places after the gating ones, each where Link can come with everything: the tokens when the
+    #  rules count them, and Triforce Hunt's pieces always, so that every piece can be got: TRIFORCE_ITEM)
+    late = lambda i: counted and i == TOKEN or i == TRIFORCE_ITEM
     groups = [g for g in ([bound] if isinstance(bound, tuple) else bound or []) if g]
     bound = groups or None
     bound_items = frozenset(i for items, _ in groups for i in items)
@@ -11342,11 +11391,11 @@ def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart
     held = None   # (what the spots of `only` hold that the logic did not put there)
     if needs is not None:
         gating = sorted(i for i in items if i in PROGRESSION)
-        tokens_in = [i for i in items if counted and i == TOKEN]   # (placed after the gating items: counted)
+        tokens_in = [i for i in items if late(i)]   # (placed after the gating items: the tokens counted, and Triforce Hunt's pieces)
         # (a gating item in a chest that stays is got there, as the game has it; and a token that stays, counted)
         fixed = [(needs[h], spots[h][1]) for h in spots if h not in pool and (spots[h][1] in PROGRESSION or counted and spots[h][1] == TOKEN)]
         fixed += list(fixed_more)
-        plain_items = [i for i in items if i not in PROGRESSION and not (counted and i == TOKEN)]   # (what the logic does not place)
+        plain_items = [i for i in items if i not in PROGRESSION and not late(i)]   # (what the logic does not place)
         for attempt in range(400):
             order = list(gating)
             rng.shuffle(order)
@@ -11381,7 +11430,7 @@ def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart
                     break
                 placed[rng.choice(free)] = item
             if ok and only:
-                held = fill_only([h for h in rest if h not in placed], [i for i in items if i not in PROGRESSION and not (counted and i == TOKEN)])
+                held = fill_only([h for h in rest if h not in placed], [i for i in items if i not in PROGRESSION and not late(i)])
                 ok = held is not None
             if ok and holds:   # (the items left can fill the spots of `holds` that are left)
                 left_items = list(plain_items)
@@ -11403,7 +11452,7 @@ def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart
             raise ValueError("no arrangement the logic accepts was found: fewer chests take part than it needs")
         gives.update(placed)
         rest = [h for h in rest if h not in placed]
-        items = [i for i in items if i not in PROGRESSION and not (counted and i == TOKEN)]
+        items = [i for i in items if i not in PROGRESSION and not late(i)]
     elif only:
         held = fill_only(rest, items)
         if held is None:
@@ -11634,6 +11683,7 @@ def main():
     a.soil_bottle = ini["rando_soil_bottle"] != 0       # (SOIL_FILES, 2026-11-24: a Quality of life setting; moves no item)
     a.fast_push = ini["rando_fast_push"] != 0           # (FAST_PUSH, 2026-11-24: the blocks' curves; moves no item)
     a.low_health = ini["rando_low_health"] != 0         # (LOW_HEALTH_SELECTORS, 2026-12-03: the warning gone; moves no item)
+    a.triforce, a.triforce_need = triforce_numbers(ini["rando_triforce_hunt"], ini["rando_triforce_need"])   # (Triforce Hunt: the pieces in the seed, the pieces required; 0: off)
     a.archery_wins = ini["rando_archery_wins"] != 0     # (ARCHERY_WINS, 2026-11-24: qol_flow; moves no item)
     a.any_fish = ini["rando_any_fish"] != 0             # (time savers, 2026-11-22: qol_flow; move no item)
     a.skull_kid_fast = ini["rando_skull_kid_fast"] != 0
@@ -11748,7 +11798,8 @@ def main():
                                                                (" test pickups " + ",".join(pickups) if pickups else "") +
                                                                (" test chests %08x" % (zlib.crc32(repr(sorted(test_chests.items())).encode()) & 0xffffffff) if test_chests else "") +
                                                                (" test gifts %08x" % (zlib.crc32(repr(sorted(test_gifts)).encode()) & 0xffffffff) if test_gifts else "") +
-                                                               (" gerudo card 1" if a.gerudo_card else ""))
+                                                               (" gerudo card 1" if a.gerudo_card else "") +
+                                                               (" triforce %d of %d" % (a.triforce_need, a.triforce) if a.triforce else ""))
     # (the settings that move no item: on the second line, QOL_STAMP)
     qol = "".join(word for word in QOL_STAMP if word + " " in rest or word + "\n" in rest)
     rest = stamp_settings(rest)
@@ -12684,6 +12735,13 @@ def main():
                 print("Small keys: Anywhere: %d checks held back until temples are done ask for their keys too" % more)
         PROGRESSION = PROGRESSION | frozenset(small_tags.values())
         loose = loose | frozenset(small_tags.values())
+    if a.triforce:   # (Triforce Hunt: its pieces in the places of junk that takes part, triforce_take; placed by the logic, place())
+        try:
+            for h in triforce_take(spots, a.triforce, which):
+                spots[h][1] = TRIFORCE_ITEM
+        except ValueError as e:
+            sys.exit("%s. Nothing written. Choose fewer pieces, or shuffle more (Chests: All, Pots, Gold Skulltulas)." % e)
+        print("Triforce Hunt: %d pieces in the shuffle, %d required to win" % (a.triforce, a.triforce_need))
     pinned = pin_groups(spots, read_pins())
     pinned_spots = frozenset(h for _, where in pinned for h in where)
     if loose:   # (Anywhere: chests, and from DUNGEON_DROPS_FROM Gold Skulltulas and pots, drop_holds; a Boss Key where its boss's rule covers, boss_key_fits)
@@ -12697,6 +12755,8 @@ def main():
                 through = door_access[door_of[d]]
                 caps[t] = cap | min(through if isinstance(through, Either) else (through,), key=lambda w: (len(w), sorted(w)))
         holds = anywhere_holds(spots, holds, needs, loose, caps, placement, logic)
+    if a.triforce:   # (a piece only where it can be held yet: TRIFORCE_NOT_YET)
+        holds = triforce_holds(spots, holds)
     if holds and pinned_spots:   # (a test pin: its item wherever it is, a dungeon item on a Gold Skulltula or in a pot too)
         holds = {h: v for h, v in holds.items() if h not in pinned_spots}
     try:
@@ -13128,7 +13188,7 @@ def main():
     except (OSError, ValueError, struct.error, ImportError) as e:
         sys.exit("the Gerudo's Card's event: %s. Nothing written." % e)
     print("The Gerudo's Card: held, it takes the quest %s to %s (the event %s)" % (GERUDO_CARD_QUEST, GERUDO_CARD_STEP, GERUDO_CARD_EVENT))
-    if os.environ.get("RANDO_TEST_TRIFORCE"):   # (a TRIAL: Triforce Hunt's win event, asked for in the game by HOS_OOT_TEST_EVENT; the rules know nothing of it)
+    if a.triforce or os.environ.get("RANDO_TEST_TRIFORCE"):   # (Triforce Hunt's win event, asked for by the game's side at the last piece required: oot_triforce_hunt; or a test's, by HOS_OOT_TEST_EVENT)
         try:
             ganon = gift_files[GANON_FLOW] if GANON_FLOW in gift_files else unpack(open(os.path.join(romfs, *GANON_FLOW.split("/")), "rb").read(), zs, dicts)
             gift_files[TRIFORCE_WIN_FLOW] = triforce_win_flow(ganon)
@@ -13140,7 +13200,7 @@ def main():
                 gift_sizes[rel[:-3]] = len(gift_files[rel])
         except (OSError, ValueError, struct.error, ImportError) as e:
             sys.exit("Triforce Hunt's win event: %s. Nothing written." % e)
-        print("Triforce Hunt (a trial): the event %s plays the ending and the credits" % TRIFORCE_WIN_EVENT)
+        print("Triforce Hunt: the event %s plays the ending and the credits" % TRIFORCE_WIN_EVENT)
     if os.environ.get("RANDO_TEST_BOSSES") or boss_room:   # (Boss shuffle, or a test's: a boss's room led to another boss's fight, boss_files)
         try:
             if os.environ.get("RANDO_TEST_BOSSES"):   # (a test's: the rules know nothing of it)
@@ -13651,8 +13711,8 @@ def main():
         print("Magic and the fairies' gifts: %s made (its words in %d languages), %d items no longer give magic, the second magic "
               "in a blue rupee's chest" % (MAGIC_ITEM, worded, freed))
 
-    # ---- Triforce Hunt's piece, an item of our own (a TRIAL: RANDO_TEST_TRIFORCE=1; TRIFORCE_ITEM) ----
-    if os.environ.get("RANDO_TEST_TRIFORCE"):
+    # ---- Triforce Hunt's piece, an item of our own (TRIFORCE_ITEM; or a test's, RANDO_TEST_TRIFORCE=1) ----
+    if a.triforce or os.environ.get("RANDO_TEST_TRIFORCE"):
         try:
             rel = "Pack/Actor/%s.pack.zs" % TRIFORCE_PARENT
             new, parts = custom_pack(TRIFORCE_ITEM, TRIFORCE_PARENT, unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts))
@@ -13683,7 +13743,7 @@ def main():
                 worded += 1
         except (OSError, ValueError, KeyError, StopIteration, struct.error) as e:
             sys.exit("Triforce Hunt's piece: %s. Nothing written." % e)
-        print("Triforce Hunt (a trial): %s made from %s (its words in %d languages)" % (TRIFORCE_ITEM, TRIFORCE_PARENT, worded))
+        print("Triforce Hunt: %s made from %s (its words in %d languages)" % (TRIFORCE_ITEM, TRIFORCE_PARENT, worded))
 
     # ---- An ocarina a character hands over: its held item's pack and rows (OCARINA_HELD, bug 162) ----
     if held_used:
@@ -14575,6 +14635,11 @@ def main():
             f.write("%08x|%s\n" % (murmur3(new_game_flag.encode()), new_game_flag))
     elif os.path.exists(os.path.join(mod, NEW_GAME_FLAG)):
         os.remove(os.path.join(mod, NEW_GAME_FLAG))
+    if a.triforce:   # (for the game's side: the pieces required, the pieces in the seed: oot_triforce_hunt)
+        with open(os.path.join(mod, TRIFORCE_FILE), "w", encoding="utf-8", newline="\n") as f:
+            f.write("%d %d\n" % (a.triforce_need, a.triforce))
+    elif os.path.exists(os.path.join(mod, TRIFORCE_FILE)):
+        os.remove(os.path.join(mod, TRIFORCE_FILE))
     with open(os.path.join(mod, "rando_manifest.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(sorted(written)) + "\n")
     # (the check rules' file: its lines kept with the seed, and the checks they name by this writing's list. Found
