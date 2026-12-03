@@ -1239,11 +1239,12 @@ static const OotDestination oot_destinations[] = {   /* (generated: work/oot-tel
      "ZoraFountain_Adult", "ZoraFountain_FromZoraDomain", "Dm_SY_BancChangeArrive"},   /* Zora's Fountain */
     {"GerudoValley_Child", "GerudoValley_Entrance", "FromHyruleField_ArriveGerudoValley",
      "GerudoValley_Adult", "GerudoValley_Entrance", "FromHyruleField_ArriveGerudoValley"},   /* Gerudo Valley */
+    /* Gerudo Fortress: its way in from Gerudo Valley (the owner, 2026-12-01: the Wasteland's side, FromHountedWasteland and _02,
+       is behind the fortress's gate, shut until the carpenters are freed, so the teleport led nowhere). The names are the game's
+       own: Banc/GerudoValley's exit to the fortress names this start place and this arrival. (Each row's own comment is its name
+       alone: tests/test_pipeline_tour.py reads it.) */
     {NULL, NULL, NULL,
-     "GerudoFortress_Adult", "GerudoFortress_FromGerudoValley", "Dm_SY_BancChangeArrive_GerudoFortress_03"},   /* Gerudo Fortress:
-        its way in from Gerudo Valley (the owner, 2026-12-01: the Wasteland's side, FromHountedWasteland and _02, is behind the
-        fortress's gate, shut until the carpenters are freed, so the teleport led nowhere). The names are the game's own:
-        Banc/GerudoValley's exit to the fortress names this start place and this arrival */
+     "GerudoFortress_Adult", "GerudoFortress_FromGerudoValley", "Dm_SY_BancChangeArrive_GerudoFortress_03"},   /* Gerudo Fortress */
     {"HountedWasteland_Child", "HountedWasteland_FromGerudoFortress", "FromGerudoFortress_ArriveWateland",
      "HountedWasteland_Adult", "HountedWasteland_FromGerudoFortress", "FromGerudoFortress_ArriveWateland"},   /* Haunted Wasteland */
     {"DesertColossus_Child", "DesertColossus_FromHountedWasteland", "Dm_SY_BancChangeArrive_DesertColossus_01",

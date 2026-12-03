@@ -56,7 +56,7 @@ class AsOnWindows(unittest.TestCase):
         for name, rows in (("CosmeticRows", looks.COLOUR_ROWS), ("ShieldRows", looks.SHIELD_ROWS),
                            ("CharacterRows", looks.CHARACTER_ROWS)):
             self.assertEqual(self.rows(name), list(rows))
-        self.assertEqual((11, 3, 9), (len(looks.COLOUR_ROWS), len(looks.SHIELD_ROWS), len(looks.CHARACTER_ROWS)))
+        self.assertEqual((12, 3, 9), (len(looks.COLOUR_ROWS), len(looks.SHIELD_ROWS), len(looks.CHARACTER_ROWS)))
 
     def test_the_samples_are_the_windows_launchers(self):
         block = re.search(r"TunicSwatches = \{(.*?)\};", self.source, re.S).group(1)
