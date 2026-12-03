@@ -2424,6 +2424,10 @@ static int oot_teleport(Ctx *c, uint64_t actor, unsigned index);
 static int oot_event_playing(Ctx *c);
 static int oot_gamedata_set_bool(Ctx *c, uint32_t hash, int value);
 static int oot_link_child;   /* (below: Link's age at the last look, -1 not known) */
+static void oot_jabu_adult(Ctx *c, uint64_t actor, const char *map);   /* (below: an adult's door to Jabu-Jabu's belly) */
+static int64_t oot_jabu_out_at;   /* (an adult was sent out of the belly at this time: he is to be put by the door, oot_jabu_adult) */
+static float oot_put_place[3];    /* (a place Link is to be put at in the map he is in, and held a moment: asked for by the game's */
+static int oot_put_asked;         /*  side itself, taken where the Go there's mark is kept) */
 /* A look, each second: map, the map Link is in ("" none yet). See above */
 static void oot_warp_out(Ctx *c, uint64_t actor, const char *map, int64_t now) {
     static int at_boss = -1, rode = 0, pending = -1, settled = 0, rode_child = -1, pending_child = -1;
@@ -2463,6 +2467,10 @@ static void oot_warp_out(Ctx *c, uint64_t actor, const char *map, int64_t now) {
         if (strcmp(oot_door_outside[i].door, door)) continue;
         oot_own_destination = (OotDestination){oot_door_outside[i].child, oot_door_outside[i].start, oot_door_outside[i].boot,
                                                oot_door_outside[i].adult, oot_door_outside[i].start, oot_door_outside[i].boot};
+        if (!strcmp(door, "InsideJabuJabuBelly")) {   /* (the adult's fountain has no such place: its own start point, then by his door, oot_jabu_adult) */
+            oot_own_destination.adult_start = "ZoraFountain_FromZoraDomain", oot_own_destination.adult_boot = "Dm_SY_BancChangeArrive";
+            oot_jabu_out_at = now;
+        }
         if (aged && !oot_gamedata_set_bool(c, 0xcea220d3u, pending_child)) {   /* (Sequence_IsChildhood, as the age switch sets it) */
             hos_log("rando: blue warp: Link's age could not be put back");
             pending = -1;
@@ -4128,6 +4136,7 @@ static void oot_tracker_refresh(Ctx *c, int64_t now, uint64_t actor) {
     oot_doors_note(oot_link_map);   /* (Dungeon entrances: the door of the dungeon Link is in is found) */
     oot_boss_doors_note(oot_link_map, oot_left_map, now - oot_left_at, oot_boss_room_near);   /* (Boss shuffle: the room he was sent from) */
     oot_warp_out(c, actor, oot_link_map, now);   /* (a boss's blue warp: out by the door Link came in by) */
+    oot_jabu_adult(c, actor, oot_link_map);   /* (an adult's door to Jabu-Jabu's belly, in the adult's fountain) */
     for (int i = 0; i < oot_check_count; i++) rx_option_set(OOT_TRACKER_BASE + i, oot_checks[i].done == 1);
     {   /* (where Link is, for the Tracker tab's order: a check of the map he is in, the first of the file) */
         int here = -1;
@@ -4319,6 +4328,78 @@ static void oot_triforce_hunt(Ctx *c, int64_t now, uint64_t actor) {
     asked_at = now;
     hos_log("rando: Triforce Hunt: the last piece required: the event %s %s", OOT_TRIFORCE_EVENT,
             oot_event_request(c, actor, OOT_TRIFORCE_EVENT) ? "asked for" : "NOT SENT");
+}
+
+/* An adult into Jabu-Jabu's belly (the owner, 2026-12-03: share/design-jabu-adult.md, its way 3). Zora's Fountain has a
+   map for each age and Jabu-Jabu, his mouth's door and the place to come out at are the child's alone, so no adult got
+   into his dungeon, which is one map for both ages (an adult stands and walks in it: seen without a window). The door is
+   made here: an adult who stands on a mark on the adult's fountain's ice (OOT_JABU_DOOR: a Triforce mark the seed puts
+   there, tools/rando/rando_seed.py jabu_adult_door) is sent into the belly with the request the mouth's door makes, its
+   first scene the first time; and an adult who walks back to the belly's entrance, up to its wall, is sent out to the
+   adult's fountain: to a start point that map has (a place of the child's name added to the map was not found, and no
+   arrival played: a black screen, seen without a window), and once there put by his door (oot_jabu_out, four metres from
+   the mark), as Barinade's blue warp's way out is (oot_warp_out). Armed only once he has stood OOT_JABU_ARM away from the
+   mark in this map. Looked at each second, with no event playing and no map loading. A child is never sent: his door is
+   Jabu-Jabu's mouth. */
+#define OOT_JABU_FOUNTAIN "ZoraFountain"
+#define OOT_JABU_BELLY "InsideJabuJabuBelly"
+#define OOT_JABU_START "InsideJabuJabuBelly_FromZoraFountain"
+#define OOT_JABU_OUT "ZoraFountain_FromZoraDomain"
+#define OOT_JABU_OUT_KEPT 60000000000LL   /* (an adult sent out is put by the door if he arrives within a minute) */
+static const float oot_jabu_out[3] = {10.0f, 103.3f, -24.5f};
+#define OOT_JABU_ARM 3.5f
+#define OOT_JABU_NEAR 1.5f
+static const float oot_jabu_door[3] = {14.0f, 103.25f, -24.5f};
+static void oot_jabu_adult(Ctx *c, uint64_t actor, const char *map) {
+    static char was[80];
+    static int armed, leaving;
+    if (strcmp(was, map)) {   /* (another map: not armed until he has stood away from the mark; no way out counted) */
+        snprintf(was, sizeof was, "%s", map);
+        armed = leaving = 0;
+    }
+    if (!map[0] || !hos_rando_on() || oot_link_child != 0) return;
+    int loading = 0;
+    if (oot_event_playing(c) || (oot_gamedata_bool(c, 0xef2b60c2u, &loading) && loading)) return;   /* (Sequence_IsLoadingBanc) */
+    if (oot_banc_in_folder(map, OOT_JABU_FOUNTAIN) && strstr(map, "_Adult")) {
+        if (oot_jabu_out_at) {   /* (just out of the belly: by his door) */
+            const int64_t since = hos_now_ns() - oot_jabu_out_at;
+            oot_jabu_out_at = 0;
+            if (since < OOT_JABU_OUT_KEPT && !oot_put_asked) {
+                memcpy(oot_put_place, oot_jabu_out, sizeof oot_put_place);
+                oot_put_asked = 1, armed = 0;
+                hos_log("rando: an adult out of Jabu-Jabu's belly: put by his door on the fountain's ice");
+                return;
+            }
+        }
+        const float dx = oot_link_place[0] - oot_jabu_door[0], dy = oot_link_place[1] - oot_jabu_door[1], dz = oot_link_place[2] - oot_jabu_door[2],
+                    away = sqrtf(dx * dx + dy * dy + dz * dz);
+        if (away > OOT_JABU_ARM) armed = 1;
+        if (!armed || away > OOT_JABU_NEAR) return;
+        int played = 1;   /* (the belly's first scene, the first time: HavePlayedEvent.Dm_InsideJabu_Jabu_0000) */
+        const char *boot = oot_gamedata_bool(c, 0x543721f7u, &played) && !played ? "Get_StoneOfWater_ArriveJabuJabuBelly" : "Dm_SY_BancChangeArrive";
+        oot_own_destination = (OotDestination){OOT_JABU_BELLY, OOT_JABU_START, boot, OOT_JABU_BELLY, OOT_JABU_START, boot};
+        if (oot_teleport(c, actor, OOT_OWN_DESTINATION)) {
+            armed = 0;
+            hos_log("rando: an adult on the fountain's mark: sent into Jabu-Jabu's belly (%s)", boot);
+        }
+        return;
+    }
+    if (!oot_banc_in_folder(map, OOT_JABU_BELLY)) return;
+    /* (the way out: at the wall behind the belly's entrance, where the start point is at -0.2 91.7 -0.8 and Link is stopped
+       at z -7.6: two looks in a row there) */
+    const int at_wall = fabsf(oot_link_place[0] + 0.4f) < 3.0f && fabsf(oot_link_place[1] - 90.2f) < 3.0f && oot_link_place[2] < -7.0f &&
+                        oot_link_place[2] > -12.0f;
+    leaving = at_wall ? leaving + 1 : 0;
+    if (leaving < 2) return;
+    /* (the plain arrival: with Dm_SY_BancChangeArrive_ZoraFountain_01, the child's way out's, no arrival played and the
+       screen stayed black: seen without a window 2026-12-03) */
+    oot_own_destination = (OotDestination){"ZoraFountain_Child", OOT_JABU_OUT, "Dm_SY_BancChangeArrive",
+                                           "ZoraFountain_Adult", OOT_JABU_OUT, "Dm_SY_BancChangeArrive"};
+    if (oot_teleport(c, actor, OOT_OWN_DESTINATION)) {
+        leaving = 0;
+        oot_jabu_out_at = hos_now_ns();
+        hos_log("rando: an adult at the entrance of Jabu-Jabu's belly: sent out to the adult's fountain (%s)", OOT_JABU_OUT);
+    }
 }
 
 /* (hookshot) the control bridge (host/control.c): the map the game is in (Sequence_CurrentBanc), read on the game's thread
@@ -5158,7 +5239,7 @@ static void oot_update_player_cheats(Ctx *c, uint64_t actor, uint64_t components
     static float fly_y;
     static int64_t fly_last;
     if (!fly) fly_last = 0;
-    if (!flying && !fly && action != 2 && action != 3 && !go && now >= hold_until) return;
+    if (!flying && !fly && action != 2 && action != 3 && !go && !oot_put_asked && now >= hold_until) return;
 
     // Follow OneShotPhysicsCctChangePosition to Link's controller.
     const uint64_t controller = oot_player_controller(c, components);
@@ -5203,6 +5284,14 @@ static void oot_update_player_cheats(Ctx *c, uint64_t actor, uint64_t components
             }
             fclose(f);
         }
+    }
+    if (oot_put_asked) {   /* (a place asked for by the game's side itself: an adult's way out of Jabu-Jabu's belly) */
+        oot_put_asked = 0;
+        memcpy(mark, oot_put_place, sizeof mark);
+        marked_actor = actor;
+        marked_controller = controller;
+        hold_until = now + 1500000000LL;
+        trace_until = hold_until + 4000000000LL, trace_next = 0;
     }
     if (go) {   /* (the check's place is the mark, and Link is held there as at a go-to) */
         memcpy(mark, check.place, sizeof mark);

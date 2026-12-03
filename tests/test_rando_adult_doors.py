@@ -29,7 +29,8 @@ def main():
     S = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(S)
     host = (ROOT / "host" / "hos_main.c").read_text(encoding="utf-8")
-    for gone in ("oot_adult_door", "oot_door_inside", "oot_put_asked", "OOT_ADULT_DOOR", "HOS_OOT_ADULT_DOOR_OFF"):
+    # (oot_put_asked is back since 2026-12-03, for another door: an adult's way out of Jabu-Jabu's belly, tests/test_rando_jabu_adult.py)
+    for gone in ("oot_adult_door", "oot_door_inside", "OOT_ADULT_DOOR", "HOS_OOT_ADULT_DOOR_OFF"):
         check(gone not in host, "the game's side still sends an adult through a door or puts him out (%s)" % gone)
     check(S.FIXES_VERSION >= 121, "FIXES_VERSION not past 120: seeds written before the well's door was open are not written again")
     src = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
