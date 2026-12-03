@@ -7,6 +7,28 @@ code, and how OOTRR (which only targets Longshot) does the same thing with files
 Short names: **hm** `host/hos_main.c`, **or** `host/oot_rando.c`, **op** `nx2/oot_patches.py`; OOTRR paths are under
 `randomizer/core/src/`. "Not read" means the OOTRR file exists by name but its approach was not checked.
 
+## Why: the goal
+
+The owner's idea (2026-12-03, for later): make seeds the way OOTRR's website does (ootrando.github.io/ootrr), so a
+player picks settings in the browser, gives it their own copy of the game, downloads the seed as a mod zip, and plays it
+on **Longshot without Willow Woods' build**. Today the seed is made by the launcher's Play and needs our build's code.
+
+What we know about the website half (from OOTRR's README and `site/README.md`; the site itself was not reachable here):
+
+- It all runs in the player's browser: nothing is uploaded, so the rule that game files never leave the PC still holds.
+  OOTRR compiles its Rust randomizer to WebAssembly (`wasm32-wasip1`), mounts the game folder read-only in a virtual
+  file system, writes the mod in memory and zips it (`zz_OOTRR-<seed>`). Static page on GitHub Pages, no server.
+- Ours: `tools/rando/rando_seed.py` is plain Python (about 17,000 lines across the tools) whose only outside
+  dependency is `zstandard`, so **Pyodide** could run it nearly unchanged. First check: whether `zstandard` loads in
+  Pyodide, else a small stand-in over a WebAssembly zstd.
+- Input: the `romfs` folder of a built game (Chrome/Edge read only the files asked for; Firefox lists the whole folder
+  first, minutes for OOTRR's ~187,000 files). Reading a `.nup` directly would mean decrypting in the browser: avoid.
+- A settings form matching the launcher's Randomizer page, with the same seed ID format, and a check that the browser
+  makes the same files as `rando_seed.py` for the same ID.
+- Rough size: a prototype in a few days (Pyodide, read a romfs in Chrome, download the zip); the form and IDs about a
+  week. But the zip only plays on Longshot once the seed stops needing our code, which is what the rest of this audit
+  is about: **do the Longshot mode (section 5) first, the website after.**
+
 ## The answer
 
 Placement itself is files and travels. What breaks is the code that turns placed items into the right *result* and the

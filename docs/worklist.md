@@ -73,6 +73,15 @@ Agents may add and re-score rows; a person reviews the change like any other PR.
 | Offline bake fails clean source checks (Windows zstd, Clang 18 discovery) | [#1954](https://github.com/NotRexed/Hookshot/pull/1954) | Closes #1931 (Arkex-ai) |
 | Windows Builder has no relocatable portable home | [#2367](https://github.com/NotRexed/Hookshot/pull/2367) (opt-in `--portable`) | Fixes #2258 (Arkex-ai) |
 
+## Ideas for later
+
+Features the owner wants to come back to. They are not problems, so they have no score; pick one only when the owner
+asks.
+
+| Idea | Owner | Notes |
+|---|---|---|
+| Seeds that play on Longshot without Willow Woods' build, made on a website like OOTRR's (settings in the browser, the player's own game read locally, the seed downloaded as a mod zip). First a Longshot mode in `rando_seed.py` (settings that need our code off, the logic assuming vanilla for them; OOTRR's file-only ways for progressive items, magic, Door of Time, starting items, Heart Pieces, keys Anywhere, starter bags), then the web page (Pyodide) | | [share/longshot-audit-2026-12-03.md](../share/longshot-audit-2026-12-03.md): what works, what breaks, OOTRR's way for each, the order |
+
 ## Parked
 
 | Problem | Why parked | Links |
