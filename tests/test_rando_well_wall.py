@@ -59,6 +59,49 @@ def model(parts, count_extra=0, meshes=1):
     return bytes(out)
 
 
+def tri_model(name, tris, attr=b"_p0"):
+    """a made-up BFRES with one part named name drawing tris (each three (x, y, z)), each corner a vertex of its own: the
+    buffers' start at 0x170 of the header; the part's FVTX (its attribute `attr`, four half floats, stride 8) and mesh (u16
+    indices) as model_tris_hidden reads them"""
+    head = bytearray(b"FRES" + bytes(0x1fc))
+    shp = len(head)
+    body = bytearray(bytes(0x60))
+    def put(blob):
+        at = shp + len(body)
+        body.extend(blob + bytes(-len(blob) % 8))
+        return at
+    name_at = put(struct.pack("<H", len(name)) + name.encode() + b"\0")
+    attr_name = put(struct.pack("<H", len(attr)) + attr + b"\0")
+    attr_at = put(struct.pack("<Q", attr_name) + b"\x05\x15\x00\x00\x00\x00\x00\x00")
+    strides = put(struct.pack("<I", 8))
+    vtx = put(bytes(0x58))
+    mesh = put(bytes(0x38))
+    base = shp + len(body)
+    verts = b"".join(struct.pack("<4e", *p, 1) for t in tris for p in t)
+    idx = struct.pack("<%dH" % (3 * len(tris)), *range(3 * len(tris)))
+    out = head + body + verts + idx
+    struct.pack_into("<I", out, 0x170, base)
+    struct.pack_into("<4sI", out, shp, b"FSHP", 2)
+    struct.pack_into("<QQQ", out, shp + 8, name_at, vtx, mesh)
+    out[shp + 0x5b] = 1
+    struct.pack_into("<Q", out, vtx + 8, attr_at)
+    struct.pack_into("<Q", out, vtx + 0x38, strides)
+    struct.pack_into("<I", out, vtx + 0x48, 0)   # (the vertices at the buffers' start)
+    struct.pack_into("<I", out, vtx + 0x50, 3 * len(tris))   # (their count)
+    struct.pack_into("<III", out, mesh + 0x20, len(verts), 0, 1)
+    struct.pack_into("<II", out, mesh + 0x28, 1, 3 * len(tris))
+    return bytes(out)
+
+
+def tri_indices(data):
+    """a tri_model()'s triangles' indices"""
+    base = struct.unpack_from("<I", data, 0x170)[0]
+    shp = data.find(b"FSHP")
+    mesh = struct.unpack_from("<Q", data, shp + 0x18)[0]
+    off, count = struct.unpack_from("<I", data, mesh + 0x20)[0], struct.unpack_from("<I", data, mesh + 0x2c)[0]
+    return [struct.unpack_from("<3H", data, base + off + 6 * t) for t in range(count // 3)]
+
+
 def model_parts(data):
     """{a part's name: (its mesh's index count, [its submeshes' counts])} of a model() file"""
     out, at = {}, data.find(b"FSHP")
@@ -128,6 +171,20 @@ class Well(unittest.TestCase):
             with self.subTest(what):
                 self.assertRaises(ValueError, seed.well_door_hidden, data, "Door")
         self.assertRaises(ValueError, seed.well_door_hidden, b"not FRES" + bytes(256), "Door")
+
+    def test_only_the_triangles_in_the_boxes_are_hidden(self):
+        # (a plug face at z 1, a wall at z 0 and x 5 to 6, a floor's triangle at y -1: only the plug's two go)
+        tris = [((-1, -1, 1), (1, -1, 1), (-1, 1, 1)), ((1, -1, 1), (1, 1, 1), (-1, 1, 1)),
+                ((5, 0, 0), (6, 0, 0), (5, 1, 0)), ((-1, -1, 0), (1, -1, 0), (1, -1, 2))]
+        before = tri_model("Plug", tris)
+        box = (((-2, -2, 0.9), (2, 2, 1.1)),)
+        after = seed.model_tris_hidden(before, "Plug", box, 2)
+        self.assertEqual(len(before), len(after))
+        got = tri_indices(after)
+        self.assertEqual([(0, 0, 0), (3, 3, 3), (6, 7, 8), (9, 10, 11)], got)
+        self.assertRaises(ValueError, seed.model_tris_hidden, before, "Plug", box, 3)   # (the part not as known)
+        self.assertRaises(ValueError, seed.model_tris_hidden, before, "Other", box, 2)
+        self.assertRaises(ValueError, seed.model_tris_hidden, tri_model("Plug", tris, attr=b"_n0"), "Plug", box, 2)
 
     def test_the_known_door(self):
         self.assertEqual(2, len(seed.WELL_DOOR_WALLS))

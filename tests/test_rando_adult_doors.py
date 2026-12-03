@@ -34,7 +34,7 @@ def main():
     check(S.FIXES_VERSION >= 121, "FIXES_VERSION not past 120: seeds written before the well's door was open are not written again")
     src = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
     main_src = src[src.index("\ndef main():"):]
-    at = main_src.index("changed[rel] = well_door_hidden(")
+    at = main_src.index("changed[rel] = model_tris_hidden(well_door_hidden(")
     check(at < main_src.index("    # ---- the size table ----") and "well_wall_off(data, wall_piece, wall_kinds, [wall_place])" in main_src[at:at + 900]
           and "test_well_wall" not in src, "the well's door is not opened in every seed, before the size table")
     check(sorted(rel.split("_X3")[0].rsplit("/", 1)[1] for rel, _, _, _ in S.WELL_DOOR_WALLS) ==
