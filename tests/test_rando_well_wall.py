@@ -33,6 +33,45 @@ def cell(records, bodies, materials):
     return bytes(head) + acts + body + mats + filts + b"rest"
 
 
+def model(parts, count_extra=0, meshes=1):
+    """a made-up BFRES: parts (name, [(submesh offset, count)]); each part an FSHP (0x60 bytes) with its name, its mesh
+    (0x38 bytes: submeshes' place, the index count at +0x2c, their number at +0x34) and its submeshes (8 bytes each)"""
+    out = bytearray(b"FRES" + bytes(0xfc))
+    heads = []
+    for name, subs in parts:
+        heads.append(len(out))
+        out += bytes(0x60)
+    for (name, subs), head in zip(parts, heads):
+        name_at = len(out)
+        out += struct.pack("<H", len(name)) + name.encode() + b"\0" * (8 - (len(name) + 2) % 8)
+        mesh = len(out)
+        out += bytes(0x38)
+        sub_at = len(out)
+        for off, n in subs:
+            out += struct.pack("<II", off, n)
+        struct.pack_into("<4sI", out, head, b"FSHP", 2)
+        struct.pack_into("<Q", out, head + 8, name_at)
+        struct.pack_into("<Q", out, head + 0x18, mesh)
+        out[head + 0x5b] = meshes
+        struct.pack_into("<Q", out, mesh, sub_at)
+        struct.pack_into("<I", out, mesh + 0x2c, sum(n for _, n in subs) + count_extra)
+        struct.pack_into("<H", out, mesh + 0x34, len(subs))
+    return bytes(out)
+
+
+def model_parts(data):
+    """{a part's name: (its mesh's index count, [its submeshes' counts])} of a model() file"""
+    out, at = {}, data.find(b"FSHP")
+    while at >= 0:
+        name_at, mesh = struct.unpack_from("<Q", data, at + 8)[0], struct.unpack_from("<Q", data, at + 0x18)[0]
+        n = struct.unpack_from("<H", data, name_at)[0]
+        subs, nsub = struct.unpack_from("<Q", data, mesh)[0], struct.unpack_from("<H", data, mesh + 0x34)[0]
+        out[data[name_at + 2:name_at + 2 + n].decode()] = (struct.unpack_from("<I", data, mesh + 0x2c)[0],
+                                                           [struct.unpack_from("<I", data, subs + 8 * k + 4)[0] for k in range(nsub)])
+        at = data.find(b"FSHP", at + 4)
+    return out
+
+
 # (another actor's body 0 uses entry 0; the well's bodies 1-2: its first uses 1-3, its second 4)
 RECORDS = [(OTHER, 0, 0), (WELL, 1, 2)]
 BODIES = [(0, 1), (1, 3), (4, 1)]
@@ -71,8 +110,31 @@ class Well(unittest.TestCase):
     def test_the_test_file(self):
         self.assertEqual({"dry": [4, 0], "rainy": [1]}, seed.well_test_lines("dry 4  # the AirWall\n\nrainy 1\ndry 0\n# a note"))
         self.assertEqual({}, seed.well_test_lines("# nothing\n"))
+        self.assertEqual({"door": [], "drybottom": [1]}, seed.well_test_lines("door\ndrybottom 1\n"))
         for bad in ("wet 4", "dry", "dry four", "dry -1"):
             self.assertRaises(ValueError, seed.well_test_lines, bad)
+
+    def test_the_door_part_is_drawn_with_nothing(self):
+        before = model([("Other", [(0, 6)]), ("Door", [(0, 30), (30, 12)])])
+        after = seed.well_door_hidden(before, "Door")
+        self.assertEqual(len(before), len(after))
+        door = model_parts(after)["Door"]
+        self.assertEqual((0, [0, 0]), door)
+        self.assertEqual((6, [6]), model_parts(after)["Other"])   # (another part untouched)
+        changed = [k for k in range(len(before)) if before[k] != after[k]]
+        self.assertTrue(changed and all(k >= 0x100 for k in changed))   # (only the meshes' and submeshes' counts)
+
+    def test_the_door_left_alone_when_not_as_known(self):
+        wrong = {
+            "no such part": model([("Other", [(0, 6)])]),
+            "the part twice": model([("Door", [(0, 6)]), ("Door", [(0, 6)])]),
+            "submeshes not adding up": model([("Door", [(0, 6)])], count_extra=1),
+            "two meshes": model([("Door", [(0, 6)])], meshes=2),
+        }
+        for what, data in wrong.items():
+            with self.subTest(what):
+                self.assertRaises(ValueError, seed.well_door_hidden, data, "Door")
+        self.assertRaises(ValueError, seed.well_door_hidden, b"not FRES" + bytes(256), "Door")
 
     def test_the_known_pieces_and_the_hook(self):
         dry, rainy = seed.WELL_PIECES["dry"], seed.WELL_PIECES["rainy"]

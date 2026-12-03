@@ -5196,6 +5196,41 @@ WELL_PIECES = {
                     bytes.fromhex("3737a9c70ac67254"), ((7, 0), (10, 0), (7, 0), (7, 3), (7, 0), (7, 0))),
 }
 WELL_TEST_FILE = "test_well_wall.txt"
+# The door is also drawn: in drybottom's own model (both villages'), the part found by the owner in Switch Toolbox 2026-12-02,
+# a slab 12.2 m from the well's middle and 12.6 m down. A line "door" in the test file draws it with nothing (well_door_hidden).
+WELL_DOOR_MODEL = "Model/Land_Kakariko_Building_A.Land_Kakariko_BurnedParts_A_17.bfres.zs"
+WELL_DOOR_SHAPE = "Mesh_37__Mt_Stone_Kakariko_WellParts_A"
+
+
+def well_door_hidden(data, shape):
+    """a model (BFRES, unpacked) with the part (FSHP) named shape drawn with nothing: its one mesh's index count and its
+    submeshes' counts made 0. The new bytes, of the same size. ValueError: not a BFRES, the part not in it once, not one
+    mesh, or its submeshes not adding up to its count."""
+    if data[:4] != b"FRES":
+        raise ValueError("not a model file")
+    found = []
+    at = data.find(b"FSHP")
+    while at >= 0:
+        name_at = struct.unpack_from("<Q", data, at + 8)[0] if at + 0x60 <= len(data) else 0
+        if 0 < name_at < len(data) - 2:
+            n = struct.unpack_from("<H", data, name_at)[0]
+            if data[name_at + 2:name_at + 2 + n] == shape.encode("ascii"):
+                found.append(at)
+        at = data.find(b"FSHP", at + 4)
+    if len(found) != 1:
+        raise ValueError("the part %s is in the model %d times" % (shape, len(found)))
+    at = found[0]
+    mesh = struct.unpack_from("<Q", data, at + 0x18)[0]
+    if data[at + 0x5b] != 1 or not 0 < mesh <= len(data) - 0x38:
+        raise ValueError("the part %s has not one mesh" % shape)
+    subs, count, nsub = struct.unpack_from("<Q", data, mesh)[0], struct.unpack_from("<I", data, mesh + 0x2c)[0], struct.unpack_from("<H", data, mesh + 0x34)[0]
+    if not 0 < nsub < 256 or subs + 8 * nsub > len(data) or sum(struct.unpack_from("<I", data, subs + 8 * k + 4)[0] for k in range(nsub)) != count:
+        raise ValueError("the part %s's mesh is not as read here" % shape)
+    out = bytearray(data)
+    struct.pack_into("<I", out, mesh + 0x2c, 0)
+    for k in range(nsub):
+        struct.pack_into("<I", out, subs + 8 * k + 4, 0)
+    return bytes(out)
 
 
 def well_wall_off(data, piece, kinds, places):
@@ -5239,6 +5274,9 @@ def well_test_lines(text):
     for line in text.splitlines():
         parts = line.split("#")[0].split()
         if not parts:
+            continue
+        if parts == ["door"]:
+            out["door"] = []
             continue
         if parts[0] not in WELL_PIECES or len(parts) < 2 or not all(p.isdigit() for p in parts[1:]):
             raise ValueError("%s: a line not understood: %r (\"dry\" or \"rainy\", then entry numbers)" % (WELL_TEST_FILE, line))
@@ -13400,6 +13438,14 @@ def main():
         well_test = {}
     except (OSError, ValueError) as e:
         sys.exit("%s. Nothing written." % e)
+    if well_test.pop("door", None) is not None:
+        rel = WELL_DOOR_MODEL
+        try:
+            changed[rel] = well_door_hidden(unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts), WELL_DOOR_SHAPE)
+            # (the same size as the game's: its own size-table entry stands)
+        except (OSError, ValueError, struct.error) as e:
+            sys.exit("the well's test (%s): the door: %s. Nothing written." % (WELL_TEST_FILE, e))
+        print("TEST: the well's door is drawn with nothing (rando\\%s)" % WELL_TEST_FILE)
     for well_name, well_places in sorted(well_test.items()):
         rel, piece, kinds = WELL_PIECES[well_name]
         try:
