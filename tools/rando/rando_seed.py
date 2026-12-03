@@ -5930,8 +5930,11 @@ TRIFORCE_WORDS = {"_Name": "Triforce Piece", "_Caption": "A shard of the sacred 
 TRIFORCE_COUNTS = (0, 10, 20, 30, 40, 50)
 TRIFORCE_NEED_STEP = 5
 TRIFORCE_FILE = "triforce.txt"
-TRIFORCE_NOT_YET = ("shop", "scrub")
-TRIFORCE_DROPS = ("skulltula", "pot", "piece")   # (spots with a list of their own of what they may hold: the piece is on it)
+# (shelves and scrubs: the seed writes them (a shelf's actor from the piece's plain pack, shop_pack) but a piece on a shelf
+#  was never SEEN: the test saves are other seeds', their shelves sold. Off until one is seen, on a save of a Triforce Hunt
+#  seed; a test's RANDO_TEST_TRIFORCE_SHELVES=1 lets them hold one)
+TRIFORCE_NOT_YET = () if os.environ.get("RANDO_TEST_TRIFORCE_SHELVES") else ("shop", "scrub")
+TRIFORCE_DROPS = ("skulltula", "pot", "piece", "shop", "scrub")   # (spots with a list of their own of what they may hold: the piece is on it)
 
 
 def triforce_numbers(hunt, need):
@@ -13458,7 +13461,8 @@ def main():
                 if actor not in on_sale:   # (a family's taken out below)
                     continue
                 try:
-                    new, parts, names[actor] = shop_pack(item, unpack(open(os.path.join(romfs, "Pack", "Actor", item + ".pack.zs"), "rb").read(), zs, dicts),
+                    plain = lambda name: unpack(open(os.path.join(romfs, "Pack", "Actor", name + ".pack.zs"), "rb").read(), zs, dicts)   # (the game's own, no pick-up's)
+                    new, parts, names[actor] = shop_pack(item, custom_pack(item, TRIFORCE_PARENT, plain(TRIFORCE_PARENT))[0] if item == TRIFORCE_ITEM else plain(item),   # (Triforce Hunt's piece: an item of our own)
                                                          base, sample, price, pouch_changed, actor,
                                                          pack(SHELF_MODEL_AS[item]) if item in SHELF_MODEL_AS else None)
                 except (OSError, ValueError) as e:
