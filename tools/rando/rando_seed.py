@@ -5170,6 +5170,69 @@ def meadow_walls_bodies(data, hashes):
     return bytes(out)
 
 
+# ---- The adult at the bottom of the well (the owner's ask, 2026-12-02: the wall out, as the Deku Tree's mouth) ----
+# An adult is stopped at the bottom of Kakariko's well by a wall with the child's crawl hole in it, before the dungeon's door;
+# host/hos_main.c oot_adult_door sends him through meanwhile. No piece of its own stands there (actors.py, 30 m round): the wall
+# is part of the well itself, one Land_ piece over the whole shaft (WELL_PIECES, placed at the well's top), whose collision is
+# in the adult's cell X3_Z4 by its Hash, as every piece's (deku_mouth_bodies). Read 2026-12-02: the dry village's well has three
+# bodies, the first a mesh of seven material entries (WELL_PIECES' kinds: Stone, Wood x3, AirWall, Stone x2), the rainy
+# village's (Adult_Alternative, from the Nocturne scene) one body of four and no AirWall. A material is a triangle's, so an
+# entry made to collide with nothing takes every triangle of it, wall or floor: which entries are the wall's alone is NOT KNOWN.
+# Until it is, a test only: <game folder>\rando\test_well_wall.txt, lines of "<dry|rainy> <entry>..." (the entry's place in the
+# piece's first body, from 0), switches those off in every seed written while it is there (well_wall_off). Tried in the game
+# one at a time, as bug 119's vines were found. The child's maps and cells are not touched.
+WELL_PIECES = {
+    "dry": ("Phive/StaticCompoundBody/KakarikoVillage/KakarikoVillage_Adult_X3_Z4.Nin_Ounce_NVN2.bphsc.zs",
+            bytes.fromhex("1d1f1b05eef735cb"), ((7, 0), (14, 0), (14, 16), (14, 16), (27, 0), (7, 0), (7, 0))),
+    "rainy": ("Phive/StaticCompoundBody/KakarikoVillage/KakarikoVillage_Adult_Alternative_X3_Z4.Nin_Ounce_NVN2.bphsc.zs",
+              bytes.fromhex("f28359df5b3d55af"), ((7, 0), (7, 0), (14, 0), (14, 0))),
+}
+WELL_TEST_FILE = "test_well_wall.txt"
+
+
+def well_wall_off(data, piece, kinds, places):
+    """a static compound cell (unpacked) with the material entries at places (from 0) of the first body of the actor whose Hash
+    is piece colliding with nothing: their filters made 0. The new bytes, of the same size. ValueError: not a Phive file, the
+    actor not in it once with a body, its first body's entries not kinds, a place outside them, or an entry another body uses."""
+    if data[:6] != b"Phive" + bytes(1):
+        raise ValueError("not a Phive file")
+    acts, acts_end, bodies, mats, filts, filts_end = (struct.unpack_from("<I", data, at)[0] for at in (0x10, 0x14, 0x1c, 0x20, 0x24, 0x28))
+    if not (acts < acts_end <= bodies < mats < filts < filts_end <= len(data)) or (acts_end - acts) % 32 or filts - mats != filts_end - filts:
+        raise ValueError("its tables are not where they should be")
+    count = (mats - bodies) // 20
+    found = [(first, last) for first, last, h in (struct.unpack_from("<II8s", data, at) for at in range(acts, acts_end, 32)) if h == piece]
+    if len(found) != 1 or not found[0][0] <= found[0][1] < count:
+        raise ValueError("the well %s is not in it once, with its bodies: %s" % (piece.hex(), found))
+    first, n = struct.unpack_from("<II", data, bodies + 20 * found[0][0] + 12)
+    if first + n > (filts - mats) // 16 or [struct.unpack_from("<II", data, mats + 16 * m) for m in range(first, first + n)] != list(kinds):
+        raise ValueError("the well's first body's material entries are not the ones known")
+    if not places or any(not 0 <= p < n for p in places):
+        raise ValueError("places %s are not in the well's %d entries" % (sorted(places), n))
+    off = {first + p for p in places}
+    for b in range(count):
+        if b != found[0][0]:
+            f, k = struct.unpack_from("<II", data, bodies + 20 * b + 12)
+            if off & set(range(f, f + k)):
+                raise ValueError("body %d, not the well's first, uses its entries %s" % (b, sorted(off & set(range(f, f + k)))))
+    out = bytearray(data)
+    for m in off:
+        struct.pack_into("<QQ", out, filts + 16 * m, 0, 0)
+    return bytes(out)
+
+
+def well_test_lines(text):
+    """{"dry"|"rainy": [entry places]} from test_well_wall.txt's text ('#' starts a note). ValueError: a line not understood."""
+    out = {}
+    for line in text.splitlines():
+        parts = line.split("#")[0].split()
+        if not parts:
+            continue
+        if parts[0] not in WELL_PIECES or len(parts) < 2 or not all(p.isdigit() for p in parts[1:]):
+            raise ValueError("%s: a line not understood: %r (\"dry\" or \"rainy\", then entry numbers)" % (WELL_TEST_FILE, line))
+        out.setdefault(parts[0], []).extend(int(p) for p in parts[1:])
+    return out
+
+
 # With Skip cutscenes, the Fire Temple's jailed Gorons are gone (the other randomizer's change, OOTRR 97e343a, always on
 # there). Eight of the nine sit in front of a small key's chest that stays locked until Link talks to the Goron and
 # watches him leave (Dm_FireTemple_0020). Each Goron's room logic deletes him and the invisible wall before him by one
@@ -13317,6 +13380,21 @@ def main():
         except (OSError, ValueError, struct.error, IndexError, KeyError) as e:
             sys.exit("young Link's way into the Forest Temple: %s. Nothing written." % e)
         print("young Link can go in by the Forest Temple's door")
+    try:   # (a test, not a setting: the well's entries switched off, WELL_TEST_FILE; see WELL_PIECES)
+        with open(os.path.join(game, "rando", WELL_TEST_FILE), encoding="utf-8") as f:
+            well_test = well_test_lines(f.read())
+    except FileNotFoundError:
+        well_test = {}
+    except (OSError, ValueError) as e:
+        sys.exit("%s. Nothing written." % e)
+    for well_name, well_places in sorted(well_test.items()):
+        rel, piece, kinds = WELL_PIECES[well_name]
+        try:
+            changed[rel] = well_wall_off(unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts), piece, kinds, well_places)
+            sizes[rel[:-3]] = len(changed[rel])
+        except (OSError, ValueError, struct.error) as e:
+            sys.exit("the well's test (%s): %s. Nothing written." % (WELL_TEST_FILE, e))
+        print("TEST: the %s well's material entries %s collide with nothing (rando\\%s)" % (well_name, sorted(set(well_places)), WELL_TEST_FILE))
     try:   # (every seed: Goron City's sign-order grotto gives its right chest after a wrong try, sign_grotto_fix)
         rel = SIGN_GROTTO_LOGIC
         data = changed[rel] if rel in changed else open(os.path.join(romfs, *rel.split("/")), "rb").read()
