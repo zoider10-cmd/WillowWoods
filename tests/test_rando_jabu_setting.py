@@ -1,0 +1,109 @@
+"""Jabu-Jabu as an adult (rando_jabu_adult, the owner's ask 2026-12-03 in play; bug 200): a setting of its own. On: the
+adult's door on the fountain's ice, and inside the belly the Bow and the Hookshot do what the Boomerang does. Off:
+Jabu-Jabu is the game's own. The owner's rule: the Bow and the Hookshot change NOWHERE ELSE, so only the actors Jabu-Jabu's
+map alone places are changed by data: the three tentacles. Stage 1a: the rules are not changed (the checks still ask for
+a child's way and the Boomerang).
+
+Game-free: the seed's function on a made-up pack, and the seed tool's, the game's side's and the launcher's text read.
+- the tentacle's rates: Arrow and Hookshot made the Boomerang's 1.0 where they are, the file and the pack the same size,
+  every other byte and every other file of the pack as it was; done twice, nothing more;
+- a pack without the rates' file, with the rates in two maps or none, or with the Boomerang's not 1 stops the seed;
+- only the three tentacle packs are changed (not Barinade's, the jellyfish's or a switch's: other maps place those);
+- the setting: read from the options file, an argument, on the stamp's second line; the door and the packs only with it;
+  a file beside the seed tells the game's side, which sends an adult in only with it; seeds made before written again;
+- the launcher's row, in its Experimental section and among the settings not tried yet.
+
+    python -I -B tests/test_rando_jabu_setting.py
+"""
+import os
+import struct
+import sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, os.path.join(ROOT, "tools", "rando"))
+import rando_seed as S  # noqa: E402
+
+failed = []
+
+
+def check(ok, what):
+    if not ok:
+        failed.append(what)
+        print("FAIL: " + what)
+
+
+def rates(pairs):
+    """a made-up file with one map keyed by hashes (node 0x20): [(type's name, its rate)]"""
+    body = b"".join(struct.pack("<If", S.murmur3(n.encode()), v) for n, v in pairs)
+    types = bytes([0xD2] * len(pairs))
+    node = bytes([0x20]) + len(pairs).to_bytes(3, "little") + body + types + b"\0" * (-len(types) % 4)
+    return b"YB\x07\x00" + b"\x11" * 12 + node + b"\x22" * 8
+
+
+def pack(files):
+    return S.sarc_write(dict(files))
+
+
+def rate(data, name):
+    raw = S.sarc_read(data)[S.JABU_ADULT_RATES]
+    at = raw.index(struct.pack("<I", S.murmur3(name.encode())))
+    return struct.unpack_from("<f", raw, at + 4)[0]
+
+
+def main():
+    for name in ("jabu_adult_rates", "JABU_ADULT_PACKS", "JABU_ADULT_RATES", "JABU_ADULT_FLAG", "JABU_ADULT_TYPES"):
+        if not hasattr(S, name):
+            print("FAIL: the seed tool has no %s" % name)
+            return 1
+    game = [("Body", 1.0), ("Boomerang", 1.0), ("Arrow", 0.0), ("Hammer", 0.0), ("Hookshot", 0.0), ("Bomb", 1.0)]
+    other = ("AI/Enemy_Tentacle.action.BasicAttack.module.ainb", b"AIB " + b"\x33" * 60)
+    was = pack([(S.JABU_ADULT_RATES, rates(game)), other])
+    now = S.jabu_adult_rates(was)
+    check(len(now) == len(was), "the pack's size changed")
+    check(rate(now, "Arrow") == 1.0 and rate(now, "Hookshot") == 1.0, "the Bow's or the Hookshot's rate is not the Boomerang's")
+    check([rate(now, n) for n in ("Body", "Boomerang", "Hammer", "Bomb")] == [1.0, 1.0, 0.0, 1.0], "another rate was changed")
+    a, b = S.sarc_read(was), S.sarc_read(now)
+    check(a[other[0]] == b[other[0]] and set(a) == set(b), "another file of the pack was changed")
+    changed = [i for i in range(len(a[S.JABU_ADULT_RATES])) if a[S.JABU_ADULT_RATES][i] != b[S.JABU_ADULT_RATES][i]]
+    check(len(changed) == 4, "more than the two rates changed (%d bytes)" % len(changed))
+    check(S.jabu_adult_rates(now) == now, "done twice, it changes the pack again")
+    for bad, what in ((pack([other]), "a pack without the rates' file"),
+                      (pack([(S.JABU_ADULT_RATES, rates(game) + rates(game)[16:])]), "the rates in two maps"),
+                      (pack([(S.JABU_ADULT_RATES, rates([("Body", 1.0), ("Bomb", 1.0)]))]), "no map with the three types"),
+                      (pack([(S.JABU_ADULT_RATES, rates([("Boomerang", 0.5), ("Arrow", 0.0), ("Hookshot", 0.0)]))]), "the Boomerang's rate not 1")):
+        try:
+            S.jabu_adult_rates(bad)
+            check(False, "%s: the seed went on" % what)
+        except ValueError:
+            pass
+    check(tuple(S.JABU_ADULT_PACKS) == tuple("Pack/Actor/Enemy_Tentacle_%s.pack.zs" % c for c in ("Red", "Blue", "Green")) and
+          tuple(S.JABU_ADULT_TYPES) == ("Arrow", "Hookshot"),
+          "more than the three tentacles is changed by data, or other weapons than the Bow and the Hookshot (only Jabu-Jabu's map places the tentacles)")
+    seed = open(os.path.join(ROOT, "tools", "rando", "rando_seed.py"), encoding="utf-8").read()
+    check('"rando_jabu_adult": 0' in seed and 'a.jabu_adult = a.jabu_adult or ini["rando_jabu_adult"] != 0' in seed and '"--jabu-adult"' in seed,
+          "the setting is not read from the options file, or has no argument")
+    check('(a.jabu_adult, " jabu adult")' in seed, "the setting is not on the stamp's second line (it moves no item yet)")
+    door, packs = seed.find("changed[rel] = jabu_adult_door("), seed.find("pack_files[rel] = jabu_adult_rates(was)")
+    check(door > 0 and "if a.jabu_adult:" in seed[door - 400:door] and packs > 0 and "if a.jabu_adult:" in seed[packs - 400:packs],
+          "the door or the tentacles' rates are made without the setting")
+    check("jabu_flag = os.path.join(mod, JABU_ADULT_FLAG)" in seed and "elif os.path.exists(jabu_flag):" in seed,
+          "the seed does not tell the game's side (its file written with the setting, removed without)")
+    check(S.FIXES_VERSION >= 126, "seeds made before are not written again")
+    host = open(os.path.join(ROOT, "host", "hos_main.c"), encoding="utf-8").read()
+    fn = host[host.index("static void oot_jabu_adult(Ctx *c, uint64_t actor, const char *map) {"):]
+    fn = fn[:fn.index("\n}\n")]
+    check('"mods/rando-seed/%s"' % S.JABU_ADULT_FLAG in host and "if (!oot_jabu_setting()) return;" in fn and
+          fn.index("if (!oot_jabu_setting()) return;") < fn.index("oot_teleport(c, actor, OOT_OWN_DESTINATION)"),
+          "the game's side sends an adult into the belly without the seed's file")
+    launcher = open(os.path.join(ROOT, "launcher", "Launcher.cs"), encoding="utf-8-sig").read()
+    check('new object[] { "rando_jabu_adult", "Jabu-Jabu as an adult", new[] { "Off", "On" }, new[] { 0, 1 },' in launcher,
+          "the launcher has no row for it")
+    check('"rando_boss_shuffle", "rando_jabu_adult", "rando_no_logic" } },' in launcher, "the row is not in the Experimental section")
+    not_yet = launcher[launcher.index("NotYetKeys = {"):]
+    check('"rando_jabu_adult"' in not_yet[:not_yet.index("}")], "the row is not among the settings not tried yet")
+    print("FAIL" if failed else "PASS: Jabu-Jabu as an adult, a setting: the door and the tentacles' rates with it, nothing without")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

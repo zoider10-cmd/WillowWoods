@@ -11,7 +11,8 @@ one look, still sent him out (the owner again, 2026-12-03 19:36, with the fix in
 oot_jabu_adult is cut from the source and run with stand-ins, one look a call:
 - arrived at the wall (the first scene's end) and standing there: not sent out;
 - walked in, then back to the wall: sent out;
-- arrived at the start point (the later visits' plain arrival), walked to the wall: sent out, as before.
+- arrived at the start point (the later visits' plain arrival), walked to the wall: sent out, as before;
+- on the fountain's mark: sent in with the setting (Jabu-Jabu as an adult, oot_jabu_setting), not without it.
 
 python -I -B tests/test_rando_jabu_way_out.py
 """
@@ -45,7 +46,8 @@ static float oot_link_place[3];
 static int oot_link_child = 0, oot_put_asked;
 static int64_t oot_jabu_out_at;
 static float oot_put_place[3];
-static int sent_out;
+static int sent_out, sent_in, jabu_setting = 1;
+static int oot_jabu_setting(void) { return jabu_setting; }
 static int hos_rando_on(void) { return 1; }
 static int oot_event_playing(Ctx *c) { (void)c; return 0; }
 static int oot_gamedata_bool(Ctx *c, uint32_t hash, int *out) { (void)c; *out = hash == 0x543721f7u; return 1; }
@@ -54,7 +56,7 @@ static int64_t hos_now_ns(void) { return 1; }
 static void hos_log(const char *f, ...) { (void)f; }
 static int oot_teleport(Ctx *c, uint64_t actor, unsigned d) {
     (void)c, (void)actor, (void)d;
-    if (strcmp(oot_own_destination.adult_banc, "InsideJabuJabuBelly")) sent_out++;
+    if (strcmp(oot_own_destination.adult_banc, "InsideJabuJabuBelly")) sent_out++; else sent_in++;
     return 1;
 }
 %(JABU)s
@@ -82,7 +84,17 @@ int main(void) {
     at(-0.4f, 90.2f, -8.0f);
     look(2);
     if (sent_out != 1) { printf("FAIL: from the start point to the wall: sent out %%d times, not once\n", sent_out); return 1; }
-    printf("PASS: the belly's way out waits until Link has stood away from its wall\n");
+    /* (the way in is the setting's, Jabu-Jabu as an adult: off, an adult on the mark stays on the fountain) */
+    for (jabu_setting = 0; jabu_setting < 2; jabu_setting++) {
+        sent_in = 0;
+        oot_jabu_adult(&c, 1, "InsideJabuJabuBelly");   /* (another map first: not armed) */
+        at(20.0f, 103.25f, -24.5f);   /* (away from the mark: armed) */
+        oot_jabu_adult(&c, 1, "ZoraFountain_Adult");
+        at(14.0f, 103.25f, -24.5f);   /* (on the mark) */
+        oot_jabu_adult(&c, 1, "ZoraFountain_Adult");
+        if (sent_in != jabu_setting) { printf("FAIL: the setting %%s: an adult on the mark was sent in %%d times\n", jabu_setting ? "on" : "off", sent_in); return 1; }
+    }
+    printf("PASS: the belly's way out waits until Link has stood away from its wall; the way in is the setting's\n");
     return 0;
 }
 """

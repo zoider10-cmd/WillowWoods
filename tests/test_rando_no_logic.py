@@ -64,6 +64,6 @@ check('X(NO_LOGIC, "No logic", "rando_no_logic",' in header and header.index("X(
       and '")\n\nenum {' in header[header.index("X(NO_LOGIC,"):], "the menu's table: not there, or not after the bosses'")
 check('new object[] { "rando_no_logic", "No logic", new[] { "Off", "On" }, new[] { 0, 1 },' in launcher
       and launcher.index('new object[] { "rando_no_logic"') > launcher.index('new object[] { "rando_boss_shuffle"')
-      and '"rando_boss_shuffle", "rando_no_logic" } },' in launcher, "the launcher's table or section")
+      and '"rando_boss_shuffle", "rando_jabu_adult", "rando_no_logic" } },' in launcher, "the launcher's table or section")
 check(header.count("\n    X(") <= 66, "a seed ID has no room for the settings")
 print("ok: No logic")

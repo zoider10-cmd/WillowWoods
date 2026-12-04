@@ -4330,6 +4330,21 @@ static void oot_triforce_hunt(Ctx *c, int64_t now, uint64_t actor) {
             oot_event_request(c, actor, OOT_TRIFORCE_EVENT) ? "asked for" : "NOT SENT");
 }
 
+/* (Jabu-Jabu as an adult, rando_jabu_adult: the seed leaves mods/rando-seed/jabu_adult.txt when the setting is on,
+   rando_seed.py JABU_ADULT_FLAG; asked again when the seed is another) */
+static int oot_jabu_setting(void) {
+    static int want = -1;
+    static char seed_of[sizeof oot_checks_seed];
+    if (want < 0 || strcmp(seed_of, oot_checks_seed)) {
+        char path[MAX_PATH + 48];
+        snprintf(seed_of, sizeof seed_of, "%s", oot_checks_seed);
+        FILE *f = oot_game_file(path, sizeof path, "mods/rando-seed/jabu_adult.txt") ? fopen(path, "r") : NULL;
+        want = f != NULL;
+        if (f) fclose(f);
+    }
+    return want;
+}
+
 /* An adult into Jabu-Jabu's belly (the owner, 2026-12-03: share/design-jabu-adult.md, its way 3). Zora's Fountain has a
    map for each age and Jabu-Jabu, his mouth's door and the place to come out at are the child's alone, so no adult got
    into his dungeon, which is one map for both ages (an adult stands and walks in it: seen without a window). The door is
@@ -4340,7 +4355,7 @@ static void oot_triforce_hunt(Ctx *c, int64_t now, uint64_t actor) {
    arrival played: a black screen, seen without a window), and once there put by his door (oot_jabu_out, four metres from
    the mark), as Barinade's blue warp's way out is (oot_warp_out). Armed only once he has stood OOT_JABU_ARM away from the
    mark in this map. Looked at each second, with no event playing and no map loading. A child is never sent: his door is
-   Jabu-Jabu's mouth. */
+   Jabu-Jabu's mouth. The way in is the setting's (oot_jabu_setting); the way out is any adult's who is in the belly. */
 #define OOT_JABU_FOUNTAIN "ZoraFountain"
 #define OOT_JABU_BELLY "InsideJabuJabuBelly"
 #define OOT_JABU_START "InsideJabuJabuBelly_FromZoraFountain"
@@ -4375,6 +4390,7 @@ static void oot_jabu_adult(Ctx *c, uint64_t actor, const char *map) {
                     away = sqrtf(dx * dx + dy * dy + dz * dz);
         if (away > OOT_JABU_ARM) armed = 1;
         if (!armed || away > OOT_JABU_NEAR) return;
+        if (!oot_jabu_setting()) return;   /* (the door is the setting's, Jabu-Jabu as an adult: off, the fountain is the game's own) */
         int played = 1;   /* (the belly's first scene, the first time: HavePlayedEvent.Dm_InsideJabu_Jabu_0000) */
         const char *boot = oot_gamedata_bool(c, 0x543721f7u, &played) && !played ? "Get_StoneOfWater_ArriveJabuJabuBelly" : "Dm_SY_BancChangeArrive";
         oot_own_destination = (OotDestination){OOT_JABU_BELLY, OOT_JABU_START, boot, OOT_JABU_BELLY, OOT_JABU_START, boot};

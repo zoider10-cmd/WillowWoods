@@ -257,7 +257,7 @@ check('X(BOSS_SHUFFLE, "Boss shuffle", "rando_boss_shuffle",' in header and head
       and header.rstrip().count("X(BOSS_SHUFFLE,") == 1, "the menu's table: not there, or before the settings it came after")
 check('new object[] { "rando_boss_shuffle", "Boss shuffle", new[] { "Off", "On" }, new[] { 0, 1 },' in launcher
       and launcher.index('new object[] { "rando_boss_shuffle"') > launcher.index('new object[] { "rando_entrances_mix"')
-      and '"rando_entrances_mix", "rando_boss_shuffle", "rando_no_logic" } },' in launcher, "the launcher's table or section")
+      and '"rando_entrances_mix", "rando_boss_shuffle", "rando_jabu_adult", "rando_no_logic" } },' in launcher, "the launcher's table or section")
 
 # ---- the Tracker says the boss rooms, each only once Link has been through it (the owner's ask, 2026-11-27) ----
 # Seen in the game without a window: a dungeon's page says "not found yet" and "not entered yet" before, and names the
