@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.join(HERE, "rando"))
 import rando_seed as R  # noqa: E402
 
 REPORT = {"placements": 0}
+START_HELD = set()
 
 
 def sweep(spots, needs, gives, fixed_more):
@@ -34,7 +35,7 @@ def sweep(spots, needs, gives, fixed_more):
         item = gives.get(h, s[1])
         need = needs.get(h) if needs else None
         placed.append((h, R.NONE if need is None else need, item))
-    have = set()
+    have = set(START_HELD)   # (the starting items: Link has them from a new game's start)
     count = collections.Counter()
     got = [False] * len(placed)
     marks = lambda: R.counted_as(have | R.token_marks(count[R.TOKEN]))
@@ -107,6 +108,10 @@ def watched_place(original):
 def main():
     start = time.time()
     R.place = watched_place(R.place)
+    game = sys.argv[sys.argv.index("--game") + 1] if "--game" in sys.argv else None
+    if game:   # (the starting items of the options file: rando_start_items)
+        START_HELD.update(R.start_held(R.start_codes(R.start_option(game))))
+        REPORT["start_held"] = len(START_HELD)
     sys.argv = [os.path.join(HERE, "rando", "rando_seed.py")] + sys.argv[1:]
     code = 0
     try:
