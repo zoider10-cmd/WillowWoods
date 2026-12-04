@@ -120,7 +120,7 @@ def main():
           "the gifts' flows are not written with the held item")
     check("gift_items(was, {own[flow]: held_gift(flow, now_gives[own[flow]])}, kinds=(4,))" in script and
           "held_used |= {now_gives[own[flow]]} & set(OCARINA_HELD)" in script, "a lesson's own gift is not written with the held item")
-    check("new, parts = held_ocarina_pack(ocarina, read_pack(ocarina), read_pack(OCARINA_HELD_FROM))" in script and
+    check("new, parts = held_ocarina_pack(ocarina, read_pack(ocarina), read_pack(OCARINA_HELD_FROM), read_pack(PICKUP_BASE))" in script and
           'shop_packs["Pack/Actor/%s.pack" % OCARINA_HELD[ocarina]] = len(new)' in script and
           "table = held_ocarina_rows(table, kind, ocarina)" in script, "the held items' packs and rows are not made")
     check(S.FIXES_VERSION >= 107, "FIXES_VERSION not raised: a seed made before, an ocarina at a gift, would keep the crash")

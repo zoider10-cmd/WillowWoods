@@ -28,6 +28,8 @@ def main():
     main_src = src[src.index("\ndef main("):]
     ok = ok and "rewrite(data, chest_shown(gives))" in main_src and "chest_kinds(new if new is not None else data, gives)" in main_src
     ok = ok and "if MASTER in gives.values():" in main_src   # (its item is made whenever a spot gives the sword, not only a pot)
+    # (and every song the seed gives is made a pick-up, for the token's pose and turn: its harp hung still over Link's face)
+    ok = ok and "pickups = sorted(set(pickups) | {i for i in gives.values() if i in SONG_ITEMS})" in main_src
     print("PASS: a chest with the Master Sword is written with the sword's item" if ok else "FAIL: %r, or main does not write the chests with it" % (shown,))
     return 0 if ok else 1
 
