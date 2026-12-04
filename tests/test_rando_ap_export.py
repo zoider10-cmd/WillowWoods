@@ -6,7 +6,7 @@ key) is listed but not shuffled and its item not in the pool; the pool counts th
 may_hold and group; names readable and unique: the seed tool's words for a check, else its kind's, and checks
 that would share a name numbered by place (a hash's end for one with no place); the file is JSON that loads back.
 And that the seed tool's option is read only: it sets --dry-run, and its hook comes before the placing; and that it
-turns Dungeon entrances off (the owner's choice, 2026-12-04).
+turns Dungeon entrances and Boss shuffle off (the owner's choices, 2026-12-04).
 
     python -I -B tests/test_rando_ap_export.py
 """
@@ -108,6 +108,8 @@ def main():
     ini_part = srccut.between(src, "    a.entrances = ini[", "    a.keyrings = ", "rando_seed.py")
     check("if a.ap_export and a.entrances:" in ini_part and "a.entrances, a.entrance_mix = 0, False" in ini_part,
           "--ap-export does not turn Dungeon entrances off (the owner's choice: Archipelago games keep the dungeons' own doors)")
+    check("if a.ap_export and a.boss_shuffle:" in ini_part and "a.boss_shuffle = False" in ini_part,
+          "--ap-export does not turn Boss shuffle off (the owner's choice: Archipelago games keep the dungeons' own bosses)")
     hook, placing = src.index("    if a.ap_export:   # (Archipelago"), src.index("        gives, stays, spheres = place(rng,")
     check(hook < placing and "return\n" in src[hook:placing], "the export does not stop before the placing")
     print("ok: the Archipelago list")
