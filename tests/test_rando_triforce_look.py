@@ -45,9 +45,14 @@ def main():
     check(own in files and own in parts and S.ACTOR_FILE % S.TRIFORCE_ITEM in parts, "the piece's pack has no ModelInfo of its own listed as its own file: %r" % (parts,))
     if own in files:
         info = S.byml_parse(files[own])[0][1]
-        check((info["FmdbName"][1], info["ModelProjectName"][1]) == S.TRIFORCE_LOOK, "the piece's model is %s of %s" % (info["FmdbName"][1], info["ModelProjectName"][1]))
+        check((info["FmdbName"][1], info["ModelProjectName"][1]) == (S.TRIFORCE_GOLD_FMDB, S.TRIFORCE_LOOK[1]),
+              "the piece's model is %s of %s, not the relief's gold copy" % (info["FmdbName"][1], info["ModelProjectName"][1]))
         scale = [struct.unpack("<f", info["DebugModelScale"][1][a][1])[0] for a in "XYZ"]
-        check(all(abs(v - S.TRIFORCE_SCALE) < 1e-6 for v in scale) and 0 < S.TRIFORCE_SCALE, "the piece's size is %r, not TRIFORCE_SCALE" % (scale,))
+        want = [S.TRIFORCE_SCALE, S.TRIFORCE_SCALE, S.TRIFORCE_SCALE * S.TRIFORCE_DEPTH]   # (the owner, 2026-12-04: thicker)
+        check(all(abs(v - w) < 1e-6 for v, w in zip(scale, want)) and S.TRIFORCE_DEPTH > 1, "the piece's size is %r, not %r" % (scale, want))
+    check(len(S.TRIFORCE_GOLD_FMDB) == len(S.TRIFORCE_LOOK[0]) and len(S.TRIFORCE_TEX_TO) == len(S.TRIFORCE_TEX_FROM), "the gold copy's names are not as long as the relief's")
+    gold = S.triforce_gold((200, 200, 200))
+    check(gold[0] > gold[1] > gold[2] and abs(max(gold) - 200) < 1, "a grey is not turned gold of its brightness: %r" % (gold,))
     actor = S.byml_parse(files[S.ACTOR_FILE % S.TRIFORCE_ITEM])[0][1]
     check(actor["$parent"][1] == S.ACTOR_REF % S.TRIFORCE_PARENT and actor["Components"][1]["ModelInfoRef"][1] == "?" + own,
           "the piece's actor does not name its own ModelInfo over its parent's")
@@ -59,7 +64,7 @@ def main():
                             ("ModelProjectName", ("string", model)), ("__RowId", ("string", name))]))
     table = S.byml_build(("array", [row(S.TRIFORCE_PARENT, "Obj_Token_Gold", 5000), row(S.TRIFORCE_LOOK[0], "Relief", 9000)]), 7)
     fields = S.triforce_look_fields(table)
-    check(fields.get("FmdbName") == ("string", "Relief") and fields.get("ModelAabbMax") == ("string", "Relief max") and
+    check(fields.get("FmdbName") == ("string", S.TRIFORCE_GOLD_FMDB) and fields.get("ModelAabbMax") == ("string", "Relief max") and
           struct.unpack("<I", fields["InstanceHeapSize"][1])[0] == 9000, "the row's fields are not the relief's model, box and the larger heap: %r" % (fields,))
     try:
         S.triforce_look_fields(S.byml_build(("array", [row(S.TRIFORCE_PARENT, "Obj_Token_Gold", 5000)]), 7))

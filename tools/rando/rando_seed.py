@@ -5755,6 +5755,53 @@ def custom_rows(data, kind, name, parent, fields=None):
 # TRIFORCE_SCALE, by the ModelInfo's DebugModelScale as PICKUP_SCALES. tests/test_rando_triforce_look.py.
 TRIFORCE_LOOK = ("Obj_TimeTemple_TriforceRelief_A_01", "Obj_TimeTemple_TriforceRelief_A")   # (FmdbName, ModelProjectName)
 TRIFORCE_SCALE = 0.2
+# (the owner, 2026-12-04, in play: "add some more thickness to the piece, and make it more golden". The relief is a wall's
+#  ornament, about 25 times wider than deep (its box: Z 0.05 m, X 1.28 m): TRIFORCE_DEPTH times as deep as it is scaled
+#  across. And in the "You got" scene it showed white: its colour and glow textures turned gold, in a copy of the model of
+#  its own (TRIFORCE_GOLD_FMDB, the same length: the names are in the file's dictionaries, as POT_TO's), so the Temple of
+#  Time's relief keeps its look)
+TRIFORCE_DEPTH = 4.0
+TRIFORCE_GOLD_FMDB = "Obj_TimeTemple_TriforceRelief_A_P1"
+TRIFORCE_TEX_FROM, TRIFORCE_TEX_TO = b"toki_try_01_", b"toki_try_P1_"
+TRIFORCE_GOLD_HUE, TRIFORCE_GOLD_SATURATION, TRIFORCE_GOLD_GLOW = 44.0, 0.8, 0.55   # (the glow's brightness kept: a gold glow, not white)
+
+
+def triforce_gold(rgb, glow=False):
+    """(r, g, b) of 0..255 -> gold of the same brightness (the glow's dimmed, TRIFORCE_GOLD_GLOW)"""
+    import colorsys
+    h, s, v = colorsys.rgb_to_hsv(*(min(255.0, max(0.0, c)) / 255.0 for c in rgb))
+    return tuple(c * 255.0 for c in colorsys.hsv_to_rgb(TRIFORCE_GOLD_HUE / 360.0, max(s, TRIFORCE_GOLD_SATURATION),
+                                                        v * (TRIFORCE_GOLD_GLOW if glow else 1.0)))
+
+
+def triforce_design(read):
+    """the piece's gold model: ({a new file's path in romfs, without .zs: its bytes}, {that path: the game's path whose size
+    table entry it takes}). read(rel): a file of the game's. ValueError: the relief's model is not as it was"""
+    import re
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import rando_cosmetics as C
+    fmdb, project = TRIFORCE_LOOK
+    if len(TRIFORCE_GOLD_FMDB) != len(fmdb) or len(TRIFORCE_TEX_TO) != len(TRIFORCE_TEX_FROM):
+        raise ValueError("the gold copy's names are not as long as the relief's")
+    bfres = read("Model/%s.%s.bfres.zs" % (project, fmdb))
+    textures = sorted(set(re.findall(re.escape(TRIFORCE_TEX_FROM) + rb"(Alb|Emm)(?![0-9A-Za-z_])", bfres)))
+    if textures != [b"Alb", b"Emm"] or bfres.count(fmdb.encode()) != 2:
+        raise ValueError("the relief's model's names are not what they were (%s)" % textures)
+    new_model = bfres.replace(fmdb.encode(), TRIFORCE_GOLD_FMDB.encode())
+    files = {"Model/%s.%s.bfres" % (project, TRIFORCE_GOLD_FMDB): None}
+    size_as = {"Model/%s.%s.bfres" % (project, TRIFORCE_GOLD_FMDB): "Model/%s.%s.bfres" % (project, fmdb)}
+    for kind in ("Alb", "Emm"):
+        was, now = TRIFORCE_TEX_FROM + kind.encode(), TRIFORCE_TEX_TO + kind.encode()
+        bntx = read("Tex/%s.bntx.zs" % was.decode())
+        if bntx.count(was) != 1:
+            raise ValueError("%s: its name is not once in its file" % was.decode())
+        files["Tex/%s.bntx" % now.decode()] = C.turn(bntx, lambda rgb, glow=kind == "Emm": triforce_gold(rgb, glow), collections.Counter()).replace(was, now)
+        size_as["Tex/%s.bntx" % now.decode()] = "Tex/%s.bntx" % was.decode()
+        new_model = new_model.replace(was, now)
+    files["Model/%s.%s.bfres" % (project, TRIFORCE_GOLD_FMDB)] = new_model
+    return files, size_as
 
 
 def triforce_pack(parent_pack):
@@ -5769,8 +5816,9 @@ def triforce_pack(parent_pack):
         raise ValueError("%s: its pack has no ModelInfo" % TRIFORCE_PARENT)
     tree, version = byml_parse(files[ref_file(ref)])
     rows = collections.OrderedDict(tree[1])
-    rows["FmdbName"], rows["ModelProjectName"] = ("string", TRIFORCE_LOOK[0]), ("string", TRIFORCE_LOOK[1])
-    rows["DebugModelScale"] = ("dict", collections.OrderedDict((axis, (0xD2, struct.pack("<f", TRIFORCE_SCALE))) for axis in "XYZ"))
+    rows["FmdbName"], rows["ModelProjectName"] = ("string", TRIFORCE_GOLD_FMDB), ("string", TRIFORCE_LOOK[1])   # (its gold copy: triforce_design)
+    rows["DebugModelScale"] = ("dict", collections.OrderedDict((axis, (0xD2, struct.pack("<f", TRIFORCE_SCALE * (TRIFORCE_DEPTH if axis == "Z" else 1.0))))
+                                                               for axis in "XYZ"))
     files[own] = byml_build(("dict", collections.OrderedDict(sorted(rows.items()))), version)
     return sarc_write(files), parts + [own]
 
@@ -5783,6 +5831,8 @@ def triforce_look_fields(table):
         raise ValueError("the list of actors has no row of %s" % (TRIFORCE_LOOK[0] if TRIFORCE_LOOK[0] not in by else TRIFORCE_PARENT))
     look, own = by[TRIFORCE_LOOK[0]], by[TRIFORCE_PARENT]
     fields = {k: look[k] for k in ("FmdbName", "ModelProjectName", "ModelAabbMax", "ModelAabbMin") if k in look}
+    if "FmdbName" in fields:
+        fields["FmdbName"] = ("string", TRIFORCE_GOLD_FMDB)   # (its gold copy: triforce_design)
     for k in ("InstanceHeapSize", "PreActorRenderInfoHeapSize"):
         if k in own and k in look:
             fields[k] = (own[k][0], struct.pack("<I", max(struct.unpack("<I", own[k][1])[0], struct.unpack("<I", look[k][1])[0])))
@@ -13759,6 +13809,7 @@ def main():
 
     # ---- Shops: the shelves that take part sell what the shuffle put there, once ----
     shop_files, shop_packs, shop_new, shop_sizes, shop_parts = {}, {}, set(), {}, set()
+    triforce_size_as = {}   # (the piece's gold model's files: the game's files whose size table entries they take, triforce_design)
     if "Pack/Actor/%s.pack.zs" % MASTER_PICKUP in pack_files:   # (the sword's pick-up: its rows, master_rows)
         try:
             folder = os.path.join(romfs, "RSDB")
@@ -13803,7 +13854,14 @@ def main():
                 worded += 1
         except (OSError, ValueError, KeyError, StopIteration, struct.error) as e:
             sys.exit("Triforce Hunt's piece: %s. Nothing written." % e)
-        print("Triforce Hunt: %s made from %s (its words in %d languages)" % (TRIFORCE_ITEM, TRIFORCE_PARENT, worded))
+        try:   # (its gold model: triforce_design)
+            gold, gold_size_as = triforce_design(lambda rel: unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts))
+            for path, data in gold.items():
+                shop_files[path + ".zs"] = data
+            triforce_size_as.update(gold_size_as)
+        except (OSError, ValueError) as e:
+            sys.exit("Triforce Hunt's piece, its gold model: %s. Nothing written." % e)
+        print("Triforce Hunt: %s made from %s (its words in %d languages), gold, %.1f times as deep" % (TRIFORCE_ITEM, TRIFORCE_PARENT, worded, TRIFORCE_DEPTH))
 
     # (asked 2026-11-26: a Gold Skulltula's dungeon item a drop of its dungeon's own, as a pot's: its words and its count by
     #  its name, DUNGEON_PICKUP; the dropped items' death, POT_FALL_DEATH. Its rows the item's, ActorName its own)
@@ -14580,7 +14638,7 @@ def main():
             sys.exit("the Pieces of Heart's and Heart Containers' looks: %s. Nothing written." % e)
 
     # ---- the pots taking part: an actor of their own each, coloured, dropping its item to Link (FIXES 96, POT_ACTOR) ----
-    pot_size_as = {}   # (a new model's or texture's path: the game's file whose size table entry it takes)
+    pot_size_as = dict(triforce_size_as)   # (a new model's or texture's path: the game's file whose size table entry it takes; the Triforce Piece's too)
     pot_looks = []     # (POT_LOOKS' lines: the game's side answers a collected pot's actor with the game's pot)
     pot_falls, pot_fall_parts = {}, set(skull_dungeon_parts)   # (an item -> its falling pick-up, POT_FALL_AS; the files only those have, and the Skulltulas' dungeon drops')
     pot_rows_more = {}   # (an actor of the pots' own -> the item whose rows in the lists of actors it takes: the falls, DUNGEON_PICKUP's)
