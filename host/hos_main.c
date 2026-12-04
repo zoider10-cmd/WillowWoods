@@ -4352,10 +4352,10 @@ static const float oot_jabu_out[3] = {10.0f, 103.3f, -24.5f};
 static const float oot_jabu_door[3] = {14.0f, 103.25f, -24.5f};
 static void oot_jabu_adult(Ctx *c, uint64_t actor, const char *map) {
     static char was[80];
-    static int armed, leaving;
+    static int armed, leaving, inside;
     if (strcmp(was, map)) {   /* (another map: not armed until he has stood away from the mark; no way out counted) */
         snprintf(was, sizeof was, "%s", map);
-        armed = leaving = 0;
+        armed = leaving = inside = 0;
     }
     if (!map[0] || !hos_rando_on() || oot_link_child != 0) return;
     int loading = 0;
@@ -4389,10 +4389,16 @@ static void oot_jabu_adult(Ctx *c, uint64_t actor, const char *map) {
        at z -7.6: two looks in a row there) */
     const int at_wall = fabsf(oot_link_place[0] + 0.4f) < 3.0f && fabsf(oot_link_place[1] - 90.2f) < 3.0f && oot_link_place[2] < -7.0f &&
                         oot_link_place[2] > -12.0f;
-    /* (armed once he has stood in from the wall, z above -4: the belly's first scene, Get_StoneOfWater_ArriveJabuJabuBelly,
-       leaves him at the wall, and he was sent out a couple of seconds after it: the owner, 2026-12-03,
+    /* (armed once he has stood in from the wall, z above -4, three looks in a row: the belly's first scene,
+       Get_StoneOfWater_ArriveJabuJabuBelly, leaves him at the wall, and he was sent out a couple of seconds after it: the
+       owner, 2026-12-03. One look is not enough: his place is noted once a second, in the scene too, and the first look
+       after it saw where the scene had him, further in (the owner again, 19:36, with one look's fix in the game).
        tests/test_rando_jabu_way_out.py) */
-    if (oot_link_place[2] > -4.0f) armed = 1;
+    inside = oot_link_place[2] > -4.0f ? inside + 1 : 0;
+    if (inside >= 3 && !armed) {
+        armed = 1;
+        hos_log("rando: Jabu-Jabu's belly: the adult's way out is armed (Link at %.1f %.1f %.1f)", oot_link_place[0], oot_link_place[1], oot_link_place[2]);
+    }
     leaving = armed && at_wall ? leaving + 1 : 0;
     if (leaving < 2) return;
     /* (the plain arrival: with Dm_SY_BancChangeArrive_ZoraFountain_01, the child's way out's, no arrival played and the
@@ -4402,7 +4408,8 @@ static void oot_jabu_adult(Ctx *c, uint64_t actor, const char *map) {
     if (oot_teleport(c, actor, OOT_OWN_DESTINATION)) {
         leaving = 0;
         oot_jabu_out_at = hos_now_ns();
-        hos_log("rando: an adult at the entrance of Jabu-Jabu's belly: sent out to the adult's fountain (%s)", OOT_JABU_OUT);
+        hos_log("rando: an adult at the entrance of Jabu-Jabu's belly: sent out to the adult's fountain (%s; Link at %.1f %.1f %.1f)", OOT_JABU_OUT,
+                oot_link_place[0], oot_link_place[1], oot_link_place[2]);
     }
 }
 
