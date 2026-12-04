@@ -3464,19 +3464,43 @@ int tracker_logic(const TrackerCheck& k) {
     if (!tracker_logic_kept[i]) tracker_logic_kept[i] = (signed char)(tracker_in_logic(k) + 2);
     return tracker_logic_kept[i] - 2;
 }
+/// What the nearest ways of a check's rule still lack, in words (ways: each way's missing items, "A, B"). One way: its
+/// items. Several ways of one item each: "one of A, B or C". Several of more: each, apart by "; or ". The owner, 2026-12-04:
+/// a Gold Skulltula that any weapon kills said "Still asked for: Bomb Bag", its first way alone, as if the Bomb Bag were
+/// needed. tests/test_tracker_missing_words.py
+std::string tracker_missing_words(const std::vector<std::string>& ways) {
+    std::vector<std::string> each;
+    for (const std::string& way : ways)
+        if (std::find(each.begin(), each.end(), way) == each.end()) each.push_back(way);
+    if (each.empty()) return "";
+    if (each.size() == 1) return each[0];
+    bool single = true;
+    for (const std::string& way : each) single = single && way.find(',') == std::string::npos;
+    std::string words;
+    if (!single) {
+        for (size_t i = 0; i < each.size(); i++) words += (i ? "; or " : "") + each[i];
+        return words;
+    }
+    const size_t most = 6, shown = each.size() > most + 1 ? most : each.size();   // (a long list: its first six, and how many more)
+    for (size_t i = 0; i < shown; i++) words += (i == 0 ? "" : i + 1 == each.size() ? " or " : ", ") + each[i];
+    if (shown < each.size()) words += " or " + std::to_string(each.size() - shown) + " others";
+    return "one of " + words;
+}
 int tracker_in_logic(const TrackerCheck& k, std::string* missing) {
     if (k.needs[0] == '?' || item_counts[0].load(std::memory_order_relaxed) < 0) return -1;
-    // (a rule's ways, apart by "/": in logic when one of them is held; missing is said of the way with the fewest)
-    std::string best;
+    // (a rule's ways, apart by "/": in logic when one of them is held; missing is said of the ways that lack the fewest,
+    //  tracker_missing_words)
+    std::vector<std::string> nearest;
     int best_left = -1;
     for (const char* way = k.needs; *way; way += strcspn(way, "/"), way += *way == '/') {
         std::string left;
         const int held = tracker_way_held(way, strcspn(way, "/"), &left);
         if (held) return tracker_after(k).empty() ? 1 : 0;   // (all held, but the story holds it back: tracker_after)
         const int count = (int)std::count(left.begin(), left.end(), ',') + 1;
-        if (best_left < 0 || count < best_left) best_left = count, best = left;
+        if (best_left < 0 || count < best_left) best_left = count, nearest.clear();
+        if (count == best_left) nearest.push_back(left);
     }
-    if (missing) *missing = best;
+    if (missing) *missing = tracker_missing_words(nearest);
     return 0;
 }
 /// One way of a rule (its letters with commas, `len` of them; "-" nothing): 1 when Link carries all of it, else 0 and
