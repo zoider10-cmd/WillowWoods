@@ -4389,7 +4389,11 @@ static void oot_jabu_adult(Ctx *c, uint64_t actor, const char *map) {
        at z -7.6: two looks in a row there) */
     const int at_wall = fabsf(oot_link_place[0] + 0.4f) < 3.0f && fabsf(oot_link_place[1] - 90.2f) < 3.0f && oot_link_place[2] < -7.0f &&
                         oot_link_place[2] > -12.0f;
-    leaving = at_wall ? leaving + 1 : 0;
+    /* (armed once he has stood in from the wall, z above -4: the belly's first scene, Get_StoneOfWater_ArriveJabuJabuBelly,
+       leaves him at the wall, and he was sent out a couple of seconds after it: the owner, 2026-12-03,
+       tests/test_rando_jabu_way_out.py) */
+    if (oot_link_place[2] > -4.0f) armed = 1;
+    leaving = armed && at_wall ? leaving + 1 : 0;
     if (leaving < 2) return;
     /* (the plain arrival: with Dm_SY_BancChangeArrive_ZoraFountain_01, the child's way out's, no arrival played and the
        screen stayed black: seen without a window 2026-12-03) */
