@@ -4095,7 +4095,12 @@ static void oot_tracker_refresh(Ctx *c, int64_t now, uint64_t actor) {
            minimap (seen headless: the lake's came with the flag set). The location Link is in is marked visited here, once a
            second: his map's folder, the field's by where he stands (Lake Hylia's LocationArea, a sphere of 199; Lon Lon
            Ranch inside its walls, as the Minimap checks row has it); Ganon's Castle's grounds are Hyrule Castle's (MapMenuInfo). */
-        static const struct { const char *location; uint32_t hash; } visit[] = {{"KokiriForest", 0x2e315eb6u}, {"KakarikoVillage", 0x5c9e740fu}, {"LonLonRanch", 0x009c5b53u}, {"Market", 0xc88633f0u}, {"GoronCity", 0xecf401b9u}, {"ZoraDomain", 0xede02703u}, {"GerudoFortress", 0x3d07b702u}, {"LostWood", 0xbd536912u}, {"SacredForestMeadow", 0xeb724c83u}, {"HyruleField", 0xdda673cbu}, {"HyruleCastle", 0xb7c0f231u}, {"Graveyard", 0x671a6e1bu}, {"DeathMountainTrail", 0x3c72143au}, {"DeathMountainCrater", 0xd0e4b0dau}, {"ZoraRiver", 0x2e975eedu}, {"ZoraFountain", 0x5de8bbd8u}, {"LakeHylia", 0x36778630u}, {"GerudoValley", 0x5a6c8704u}, {"HountedWasteland", 0x6160c3ecu}, {"DesertColossus", 0x607d9fe6u}};
+        static const struct { const char *location; uint32_t hash; } visit[] = {{"KokiriForest", 0x2e315eb6u}, {"KakarikoVillage", 0x5c9e740fu}, {"LonLonRanch", 0x009c5b53u}, {"Market", 0xc88633f0u}, {"GoronCity", 0xecf401b9u}, {"ZoraDomain", 0xede02703u}, {"GerudoFortress", 0x3d07b702u}, {"LostWood", 0xbd536912u}, {"SacredForestMeadow", 0xeb724c83u}, {"HyruleField", 0xdda673cbu}, {"HyruleCastle", 0xb7c0f231u}, {"Graveyard", 0x671a6e1bu}, {"DeathMountainTrail", 0x3c72143au}, {"DeathMountainCrater", 0xd0e4b0dau}, {"ZoraRiver", 0x2e975eedu}, {"ZoraFountain", 0x5de8bbd8u}, {"LakeHylia", 0x36778630u}, {"GerudoValley", 0x5a6c8704u}, {"HountedWasteland", 0x6160c3ecu}, {"DesertColossus", 0x607d9fe6u},
+            /* (the dungeons too, the owner 2026-12-03: in Jabu-Jabu's belly by a debug teleport, its first scene not played, the
+               save had IsVisitLocation.InsideJabuJabuBelly false and no minimap. tests/test_rando_visit_dungeons.py) */
+            {"BottomOfTheWell", 0xb43c6db8u}, {"DodongoCavern", 0xf40f022cu}, {"FireTemple", 0x0dc6bad4u}, {"ForestTemple", 0x9678793bu},
+            {"GerudoTrainingGround", 0xd36129a6u}, {"IceCavern", 0xa9bbc0e4u}, {"InsideGanonCastle", 0x607a448cu}, {"InsideJabuJabuBelly", 0x9e5ca01cu},
+            {"InsideTheDekuTree", 0x94493c6fu}, {"ShadowTemple", 0x1f9a9780u}, {"SpiritTemple", 0x20e6e16du}, {"WaterTemple", 0x463a8f77u}};
         char banc[80] = "";
         oot_gamedata_string(c, 0x1d6189dau, banc, sizeof banc);   /* Sequence_CurrentBanc */
         char folder[48];
