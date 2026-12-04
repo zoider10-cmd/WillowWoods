@@ -53,6 +53,22 @@ def main():
     check(len(S.TRIFORCE_GOLD_FMDB) == len(S.TRIFORCE_LOOK[0]) and len(S.TRIFORCE_TEX_TO) == len(S.TRIFORCE_TEX_FROM), "the gold copy's names are not as long as the relief's")
     gold = S.triforce_gold((200, 200, 200))
     check(gold[0] > gold[1] > gold[2] and abs(max(gold) - 200) < 1, "a grey is not turned gold of its brightness: %r" % (gold,))
+    # (a made-up BC4 texture: a BNTX with one BRTI, its name and its three blocks)
+    bntx = bytearray(0x140)
+    bntx[0:4], bntx[0x20:0x24] = b"BNTX", b"BRTI"
+    struct.pack_into("<IIii", bntx, 0x20 + 0x1c, 0x1d01, 0, 4, 12)
+    struct.pack_into("<I", bntx, 0x20 + 0x50, 24)
+    struct.pack_into("<Q", bntx, 0x20 + 0x60, 0x100)
+    struct.pack_into("<Q", bntx, 0x20 + 0x70, 0x110)
+    struct.pack_into("<H5s", bntx, 0x100, 5, b"t_Rgh")
+    struct.pack_into("<Q", bntx, 0x110, 0x120)
+    bntx[0x120:0x138] = bytes([200, 40] + [0x5a] * 6 + [40, 200] + [0xa5] * 6 + [254, 253] + [1] * 6)
+    rough = S.triforce_rough(bytes(bntx))
+    blocks = [rough[0x120 + 8 * k:0x128 + 8 * k] for k in range(3)]
+    check(all(b[0] >= a and b[1] >= c for b, a, c in zip(blocks, (200, 40, 254), (40, 200, 253))) and blocks[0][1] > 40 and
+          (blocks[0][0] > blocks[0][1]) and (blocks[1][0] <= blocks[1][1]) and blocks[2][0] > blocks[2][1] and
+          all(b[2:] == bntx[0x122 + 8 * k:0x128 + 8 * k] for k, b in enumerate(blocks)) and rough[:0x120] == bytes(bntx[:0x120]),
+          "the roughness is not raised with each block's kind and picks kept: %r" % (blocks,))
     actor = S.byml_parse(files[S.ACTOR_FILE % S.TRIFORCE_ITEM])[0][1]
     check(actor["$parent"][1] == S.ACTOR_REF % S.TRIFORCE_PARENT and actor["Components"][1]["ModelInfoRef"][1] == "?" + own,
           "the piece's actor does not name its own ModelInfo over its parent's")

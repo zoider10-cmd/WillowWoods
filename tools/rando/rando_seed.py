@@ -5763,15 +5763,39 @@ TRIFORCE_SCALE = 0.2
 TRIFORCE_DEPTH = 4.0
 TRIFORCE_GOLD_FMDB = "Obj_TimeTemple_TriforceRelief_A_P1"
 TRIFORCE_TEX_FROM, TRIFORCE_TEX_TO = b"toki_try_01_", b"toki_try_P1_"
-TRIFORCE_GOLD_HUE, TRIFORCE_GOLD_SATURATION, TRIFORCE_GOLD_GLOW = 44.0, 0.8, 0.55   # (the glow's brightness kept: a gold glow, not white)
+TRIFORCE_GOLD_HUE, TRIFORCE_GOLD_SATURATION = 44.0, 0.9
+# (seen without a window 2026-12-04: still white with the colour turned gold. Its colour texture is gold-beige already; the
+#  white is its glow, a mask nearly full (toki_try_01_Emm, one channel) of a white glow: the mask is turned down to this)
+TRIFORCE_GOLD_GLOW = 0.15
+# (seen again: its faces a dull gold, its edges a pale blue, the sky mirrored off a smooth face. Its roughness texture
+#  (toki_try_01_Rgh, one channel, BC4) is raised this part of the way to fully rough, so it shines less and shows its gold)
+TRIFORCE_ROUGH = 0.85
+
+
+def triforce_rough(bntx):
+    """a BC4 roughness texture's bytes with every block's two stored values raised TRIFORCE_ROUGH of the way to 255, the
+    blocks' kind (the first value larger: six mixes; else four, and 0 and 255) kept"""
+    import rando_cosmetics as C
+    out = bytearray(bntx)
+    for name, fmt, _, _, first, size in C.images(bntx):
+        if fmt >> 8 != 0x1d:
+            raise ValueError("%s is not a BC4 texture (format %#x)" % (name, fmt))
+        for at in range(first, first + size - 7, 8):
+            e0, e1 = bntx[at], bntx[at + 1]
+            n0, n1 = (int(e + (255 - e) * TRIFORCE_ROUGH + 0.5) for e in (e0, e1))
+            if e0 > e1 and n0 <= n1:   # (rounded equal: a step apart, as the kind needs)
+                n0, n1 = (n1 + 1, n1) if n1 < 255 else (255, 254)
+            out[at], out[at + 1] = n0, n1
+    return bytes(out)
 
 
 def triforce_gold(rgb, glow=False):
-    """(r, g, b) of 0..255 -> gold of the same brightness (the glow's dimmed, TRIFORCE_GOLD_GLOW)"""
+    """(r, g, b) of 0..255 -> gold of the same brightness; glow: the glow's mask (one channel, in r) turned down, TRIFORCE_GOLD_GLOW"""
+    if glow:
+        return (rgb[0] * TRIFORCE_GOLD_GLOW, rgb[1] * TRIFORCE_GOLD_GLOW, rgb[2] * TRIFORCE_GOLD_GLOW)
     import colorsys
     h, s, v = colorsys.rgb_to_hsv(*(min(255.0, max(0.0, c)) / 255.0 for c in rgb))
-    return tuple(c * 255.0 for c in colorsys.hsv_to_rgb(TRIFORCE_GOLD_HUE / 360.0, max(s, TRIFORCE_GOLD_SATURATION),
-                                                        v * (TRIFORCE_GOLD_GLOW if glow else 1.0)))
+    return tuple(c * 255.0 for c in colorsys.hsv_to_rgb(TRIFORCE_GOLD_HUE / 360.0, max(s, TRIFORCE_GOLD_SATURATION), v))
 
 
 def triforce_design(read):
@@ -5786,18 +5810,19 @@ def triforce_design(read):
     if len(TRIFORCE_GOLD_FMDB) != len(fmdb) or len(TRIFORCE_TEX_TO) != len(TRIFORCE_TEX_FROM):
         raise ValueError("the gold copy's names are not as long as the relief's")
     bfres = read("Model/%s.%s.bfres.zs" % (project, fmdb))
-    textures = sorted(set(re.findall(re.escape(TRIFORCE_TEX_FROM) + rb"(Alb|Emm)(?![0-9A-Za-z_])", bfres)))
-    if textures != [b"Alb", b"Emm"] or bfres.count(fmdb.encode()) != 2:
+    textures = sorted(set(re.findall(re.escape(TRIFORCE_TEX_FROM) + rb"(Alb|Emm|Rgh)(?![0-9A-Za-z_])", bfres)))
+    if textures != [b"Alb", b"Emm", b"Rgh"] or bfres.count(fmdb.encode()) != 2:
         raise ValueError("the relief's model's names are not what they were (%s)" % textures)
     new_model = bfres.replace(fmdb.encode(), TRIFORCE_GOLD_FMDB.encode())
     files = {"Model/%s.%s.bfres" % (project, TRIFORCE_GOLD_FMDB): None}
     size_as = {"Model/%s.%s.bfres" % (project, TRIFORCE_GOLD_FMDB): "Model/%s.%s.bfres" % (project, fmdb)}
-    for kind in ("Alb", "Emm"):
+    for kind in ("Alb", "Emm", "Rgh"):
         was, now = TRIFORCE_TEX_FROM + kind.encode(), TRIFORCE_TEX_TO + kind.encode()
         bntx = read("Tex/%s.bntx.zs" % was.decode())
         if bntx.count(was) != 1:
             raise ValueError("%s: its name is not once in its file" % was.decode())
-        files["Tex/%s.bntx" % now.decode()] = C.turn(bntx, lambda rgb, glow=kind == "Emm": triforce_gold(rgb, glow), collections.Counter()).replace(was, now)
+        made = triforce_rough(bntx) if kind == "Rgh" else C.turn(bntx, lambda rgb, glow=kind == "Emm": triforce_gold(rgb, glow), collections.Counter())
+        files["Tex/%s.bntx" % now.decode()] = made.replace(was, now)
         size_as["Tex/%s.bntx" % now.decode()] = "Tex/%s.bntx" % was.decode()
         new_model = new_model.replace(was, now)
     files["Model/%s.%s.bfres" % (project, TRIFORCE_GOLD_FMDB)] = new_model
