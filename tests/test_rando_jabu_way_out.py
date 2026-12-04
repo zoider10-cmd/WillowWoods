@@ -4,7 +4,9 @@ The owner, 2026-12-03, in play: the first time adult Link went in by the fountai
 seconds, and could not go in again until he left the area; the second time it worked. The first time the belly's first
 scene plays (Get_StoneOfWater_ArriveJabuJabuBelly), and it leaves Link at the wall behind the entrance: the way out (two
 looks in a row at that wall) took him as walking out. The way out is now armed only once he has stood away from that wall
-in the belly, as the fountain's mark is.
+in the belly for some looks in a row, as the fountain's mark is. One look is not enough: his place is noted once a
+second, during the scene too, so the first look after the scene can be an old place further in; the first fix, armed by
+one look, still sent him out (the owner again, 2026-12-03 19:36, with the fix in the game).
 
 oot_jabu_adult is cut from the source and run with stand-ins, one look a call:
 - arrived at the wall (the first scene's end) and standing there: not sent out;
@@ -62,18 +64,21 @@ static void look(int n) { Ctx c; for (int i = 0; i < n; i++) oot_jabu_adult(&c, 
 int main(void) {
     Ctx c;
     oot_jabu_adult(&c, 1, "ZoraFountain_Adult");   /* (from the fountain: another map) */
+    at(-0.2f, 91.7f, -0.8f);   /* (Link's place is noted once a second, in the scene too: the first look after it can
+                                   still see where the scene had him, further in: the owner's second report, 19:36) */
+    look(1);
     at(-0.4f, 90.2f, -8.0f);   /* (the first scene's end: at the wall) */
     look(6);
     if (sent_out) { printf("FAIL: arrived at the wall by the first scene: sent out\n"); return 1; }
-    at(-0.2f, 91.7f, 4.0f);    /* (walked in) */
-    look(1);
+    at(-0.2f, 91.7f, 4.0f);    /* (walked in, and stayed some seconds) */
+    look(4);
     at(-0.4f, 90.2f, -8.0f);   /* (and back to the wall) */
     look(2);
     if (sent_out != 1) { printf("FAIL: walked in and back to the wall: sent out %%d times, not once\n", sent_out); return 1; }
     sent_out = 0;
     oot_jabu_adult(&c, 1, "ZoraFountain_Adult");
-    at(-0.2f, 91.7f, -0.8f);   /* (the plain arrival: the start point) */
-    look(1);
+    at(-0.2f, 91.7f, -0.8f);   /* (the plain arrival: the start point, some seconds there) */
+    look(4);
     at(-0.4f, 90.2f, -8.0f);
     look(2);
     if (sent_out != 1) { printf("FAIL: from the start point to the wall: sent out %%d times, not once\n", sent_out); return 1; }
