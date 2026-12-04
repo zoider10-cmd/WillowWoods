@@ -11720,6 +11720,15 @@ def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart
     return gives, stays, spheres
 
 
+def boss_hearts_stop(missing, heart_pieces):
+    """Boss shuffle's stop when a boss room has no Heart Container of the seed to find its way by: with Heart Pieces off,
+    the setting named (the stress test, 2026-12-03: a quarter of the random settings; tests/test_rando_boss_hearts_stop.py)"""
+    if not heart_pieces:
+        return ("Boss shuffle needs Heart Pieces on: the way to each boss's room is found by the bosses' Heart Containers, "
+                "which take part with Heart Pieces. Nothing written. Turn Heart Pieces on, or Boss shuffle off.")
+    return "Boss shuffle: no Heart Container's rule for %s. Nothing written." % ", ".join(missing)
+
+
 def stop_advice(which, major, logic):
     """what a stopped seed's message asks the player to change, in the launcher's words, and only what is not so already
     (the stress test, 2026-12-03: every stop asked for Chests: All and the command line's --no-logic, Chests All or not;
@@ -12844,7 +12853,7 @@ def main():
         heart_of = {folder: h for h, folder in bosses.items()}
         missing = [room for room in boss_room.values() if room not in heart_of]
         if missing:
-            sys.exit("Boss shuffle: no Heart Container's rule for %s (Heart Containers and Pieces of Heart take part?). Nothing written." % ", ".join(missing))
+            sys.exit(boss_hearts_stop(missing, a.heart_pieces))
         room_access = {room: heart_asks(heart_of[room]) for room in set(boss_room.values())}   # (as the rules have it, the doors of Dungeon entrances in)
         boss_waits = story_waits()
         for h, g in gifts.items():
