@@ -5760,7 +5760,7 @@ TRIFORCE_SCALE = 0.2
 #  across. And in the "You got" scene it showed white: its colour and glow textures turned gold, in a copy of the model of
 #  its own (TRIFORCE_GOLD_FMDB, the same length: the names are in the file's dictionaries, as POT_TO's), so the Temple of
 #  Time's relief keeps its look)
-TRIFORCE_DEPTH = 4.0
+TRIFORCE_DEPTH = 8.0   # (seen 2026-12-04: the game scales the depth too; at 4 it was still a sliver edge-on, at 20 a long prism)
 TRIFORCE_GOLD_FMDB = "Obj_TimeTemple_TriforceRelief_A_P1"
 TRIFORCE_TEX_FROM, TRIFORCE_TEX_TO = b"toki_try_01_", b"toki_try_P1_"
 TRIFORCE_GOLD_HUE, TRIFORCE_GOLD_SATURATION = 44.0, 0.9
