@@ -70,6 +70,7 @@ static int setting = 1;
 static int hos_oot_current_map(char *out, size_t cap) { snprintf(out, cap, "%s", map_now); return 1; }
 static int oot_banc_in_folder(const char *banc, const char *folder) { return strncmp(banc, folder, strlen(folder)) == 0; }
 static int oot_jabu_setting(void) { return setting; }
+static int env_on(const char *name) { const char *e = getenv(name); return e && *e == '1'; }
 #define OOT_JABU_BELLY "InsideJabuJabuBelly"
 @FN@
 static void p64(uint64_t a, uint64_t v) { memcpy(at(a, 8), &v, 8); }

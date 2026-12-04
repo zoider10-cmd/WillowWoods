@@ -5894,6 +5894,19 @@ void hos_oot_jabu_boomerang(Ctx *c, int which) {
         const uint64_t node = c->x[0], owner = node ? recomp_load64(c, node + 8) : 0, actor = owner ? recomp_load64(c, owner + 8) : 0;
         const uint64_t holder = actor ? recomp_load64(c, actor + 0x1f0) : 0, parts = holder ? recomp_load64(c, holder + 0x270) : 0;
         const uint64_t dc = parts ? recomp_load64(c, parts + 0x2b8) : 0, asked = node ? recomp_load64(c, node + 0x20) & ~3ULL : 0;
+        {   /* (a test's HOS_OOT_JABU_BOOMERANG_LOG=1: what this query is asked, and of what mask, each kind once; 2026-12-03,
+               Barinade's first form took the Bow and the Hookshot and this place never spoke) */
+            static int log_on = -1, kinds;
+            static uint64_t seen[24];
+            if (log_on < 0) log_on = env_on("HOS_OOT_JABU_BOOMERANG_LOG");
+            if (log_on) {
+                const uint32_t t = asked ? recomp_load32(c, asked) : 0xffffffffu, m = dc ? recomp_load32(c, dc + 0x1320) : 0xffffffffu;
+                const uint64_t key = ((uint64_t)t << 32) | m;
+                int known = 0;
+                for (int i = 0; i < kinds && i < 24; i++) known |= seen[i] == key;
+                if (!known && kinds < 24) { seen[kinds++] = key; hos_log("rando: Jabu-Jabu as an adult: the query of the last damage's type asks %u of the mask %#x (dc %s)", t, m, dc ? "there" : "none"); }
+            }
+        }
         if (!dc || !asked || recomp_load32(c, asked) != OOT_JABU_AS) return;
         const uint32_t last = recomp_load32(c, dc + 0x1320);
         if (!(last & OOT_JABU_HITS) || (last & (1u << OOT_JABU_AS))) return;
