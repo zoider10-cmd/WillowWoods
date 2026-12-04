@@ -10,8 +10,8 @@ body:
     id: version
     attributes:
       label: Builder version
-      description: The version you downloaded (such as `v0.1.12`, on the Releases page and in the builder).
-      placeholder: v0.1.12
+      description: The version you downloaded (such as `v0.1.13`, on the Releases page and in the builder).
+      placeholder: v0.1.13
     validations:
       required: true
   - type: dropdown
