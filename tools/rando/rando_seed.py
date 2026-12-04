@@ -13028,7 +13028,8 @@ def main():
                          and gives[m] not in PROGRESSION and gives[m] not in loose and (h not in holds or gives[m] in holds[h]) and isinstance(needs.get(m), frozenset)
                          and all(needs[m] <= way for way in ways)), None)   # (a place no harder than any of the shelf's ways)
             if mate is None:
-                sys.exit("Magic and the fairies' gifts: magic on a shelf, and no place to trade it with. Nothing written.")
+                sys.exit("Magic and the fairies' gifts: magic on a shelf, and no place to trade it with. Nothing written. %s" % (
+                    stop_advice(which, a.event_chests, logic)))   # (the stress test: 2 seeds in 5000, both Chests: Dungeons, said nothing to do)
             gives[h], gives[mate] = gives[mate], gives[h]
 
     # (a map or compass pinned, or an item many spots hold: there now, traded with a spot that may hold what the pin's had)
