@@ -93,6 +93,10 @@ def run_one(job, romfs, out, base_lines, timeout):
             NAMES.append(LOCAL.name)
     worker = LOCAL.name
     folder = os.path.join(out, "games", worker)
+    # (a folder of its own, with nothing of the seed before: a seed left there (its check rules' file) is read by the next
+    #  seed's first go, which then placed otherwise than in a new folder. Found 2026-12-04; the real tool's two goes come out
+    #  the same either way)
+    shutil.rmtree(os.path.join(folder, "mods"), ignore_errors=True)
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "hookshot_options.ini"), "w", encoding="utf-8", newline="\n") as f:
         f.write(options_text(base_lines, job["settings"]))

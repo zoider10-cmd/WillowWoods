@@ -5739,6 +5739,48 @@ def custom_rows(data, kind, name, parent, fields=None):
     return byml_build((tree[0], rows), version)
 
 
+# ---- Triforce Hunt's piece: its look (asked by the owner, 2026-12-04) ----
+# The piece is made from the Gold Skulltula's token (TRIFORCE_PARENT) and had its model. The game has a Triforce of its
+# own: the gold relief over the Door of Time, an actor with a model file to itself (the Triforce marks on the ground have
+# none: they are part of the ground). The piece's pack gets a ModelInfo of its own naming that model, which its actor
+# names over its parent's; the token's is left as it is. The relief is a wall's ornament, far larger than an item:
+# TRIFORCE_SCALE, by the ModelInfo's DebugModelScale as PICKUP_SCALES. tests/test_rando_triforce_look.py.
+TRIFORCE_LOOK = ("Obj_TimeTemple_TriforceRelief_A_01", "Obj_TimeTemple_TriforceRelief_A")   # (FmdbName, ModelProjectName)
+TRIFORCE_SCALE = 0.2
+
+
+def triforce_pack(parent_pack):
+    """custom_pack for Triforce Hunt's piece, with its own look (TRIFORCE_LOOK): (its bytes, the files no other pack has).
+    ValueError: its parent's pack has no ModelInfo to make it from."""
+    own = MODEL_INFO_FILE % TRIFORCE_ITEM
+    data, parts = custom_pack(TRIFORCE_ITEM, TRIFORCE_PARENT, parent_pack, {"ModelInfoRef": "?" + own})
+    files = collections.OrderedDict(sarc_read(data))
+    ref = next((t[1]["Components"][1]["ModelInfoRef"][1] for _, t, _ in actor_chain(TRIFORCE_PARENT, files)
+                if t[1].get("Components", ("dict", {}))[1].get("ModelInfoRef", ("", ""))[1]), "")
+    if ref_file(ref) not in files:
+        raise ValueError("%s: its pack has no ModelInfo" % TRIFORCE_PARENT)
+    tree, version = byml_parse(files[ref_file(ref)])
+    rows = collections.OrderedDict(tree[1])
+    rows["FmdbName"], rows["ModelProjectName"] = ("string", TRIFORCE_LOOK[0]), ("string", TRIFORCE_LOOK[1])
+    rows["DebugModelScale"] = ("dict", collections.OrderedDict((axis, (0xD2, struct.pack("<f", TRIFORCE_SCALE))) for axis in "XYZ"))
+    files[own] = byml_build(("dict", collections.OrderedDict(sorted(rows.items()))), version)
+    return sarc_write(files), parts + [own]
+
+
+def triforce_look_fields(table):
+    """what the piece's row of the list of actors (ActorInfo: its bytes) takes from its look's row: the model, its box,
+    and the larger of each heap. ValueError: the list has no row of the look"""
+    by = {r[1]["__RowId"][1]: r[1] for r in byml_parse(table)[0][1]}
+    if TRIFORCE_LOOK[0] not in by or TRIFORCE_PARENT not in by:
+        raise ValueError("the list of actors has no row of %s" % (TRIFORCE_LOOK[0] if TRIFORCE_LOOK[0] not in by else TRIFORCE_PARENT))
+    look, own = by[TRIFORCE_LOOK[0]], by[TRIFORCE_PARENT]
+    fields = {k: look[k] for k in ("FmdbName", "ModelProjectName", "ModelAabbMax", "ModelAabbMin") if k in look}
+    for k in ("InstanceHeapSize", "PreActorRenderInfoHeapSize"):
+        if k in own and k in look:
+            fields[k] = (own[k][0], struct.pack("<I", max(struct.unpack("<I", own[k][1])[0], struct.unpack("<I", look[k][1])[0])))
+    return fields
+
+
 CUSTOM_WORDS = ("_Name", "_Caption", "_GetMessage", "_GetCaption")
 CUSTOM_TEXT = SHOP_TEXT   # (in each language's archive, Mals/*.sarc.zs: SHOP_TEXT)
 MAGIC_ITEM = "Item_MagicMeter"   # (the first magic meter: the doubled magic's gift as its parent, 24 magic)
@@ -13317,7 +13359,7 @@ def main():
             if name == MASTER_PICKUP:   # (no pack of the game's: made from the Biggoron's item, master_item_pack)
                 return master_item_pack(pack(MASTER_PICKUP_FROM))
             if name == TRIFORCE_ITEM:   # (an item of our own: its parent's pack with its actor, custom_pack)
-                return custom_pack(TRIFORCE_ITEM, TRIFORCE_PARENT, pack(TRIFORCE_PARENT))[0]
+                return triforce_pack(pack(TRIFORCE_PARENT))[0]
             return unpack(open(os.path.join(romfs, "Pack", "Actor", name + ".pack.zs"), "rb").read(), zs, dicts)
         pickups = sorted({POT_AS.get(i, i) for i in pickups})
         try:
@@ -13695,7 +13737,7 @@ def main():
         try:
             if "Pack/Actor/%s.pack.zs" % TRIFORCE_ITEM not in pack_files:   # (not made a pick-up: its plain pack; else the pick-ups' own, above)
                 rel = "Pack/Actor/%s.pack.zs" % TRIFORCE_PARENT
-                new, parts = custom_pack(TRIFORCE_ITEM, TRIFORCE_PARENT, unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts))
+                new, parts = triforce_pack(unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts))
                 shop_files["Pack/Actor/%s.pack.zs" % TRIFORCE_ITEM] = new
                 shop_packs["Pack/Actor/%s.pack" % TRIFORCE_ITEM] = len(new)
                 shop_new.update(parts)
@@ -13704,7 +13746,7 @@ def main():
                 n = next(n for n in sorted(os.listdir(folder)) if n.startswith(kind + ".") and ".byml" in n.lower())
                 table = shop_files.get("RSDB/" + n) or unpack(open(os.path.join(folder, n), "rb").read(), zs, dicts)
                 fields = ({"PouchSpecialDeal": ("string", "None")} if kind == "PouchActorInfo" else   # (no Gold Skulltula count)
-                          {"ActorName": ("string", TRIFORCE_ITEM)} if kind == "ActorInfo" else None)
+                          dict(triforce_look_fields(table), ActorName=("string", TRIFORCE_ITEM)) if kind == "ActorInfo" else None)   # (its look's model: triforce_look_fields)
                 shop_files["RSDB/" + n] = table = custom_rows(table, kind, TRIFORCE_ITEM, TRIFORCE_PARENT, fields)
                 shop_sizes["RSDB/" + (n[:-3] if n.lower().endswith(".zs") else n)] = len(table)
             worded = 0
@@ -13770,7 +13812,7 @@ def main():
                     continue
                 try:
                     plain = lambda name: unpack(open(os.path.join(romfs, "Pack", "Actor", name + ".pack.zs"), "rb").read(), zs, dicts)   # (the game's own, no pick-up's)
-                    new, parts, names[actor] = shop_pack(item, custom_pack(item, TRIFORCE_PARENT, plain(TRIFORCE_PARENT))[0] if item == TRIFORCE_ITEM else plain(item),   # (Triforce Hunt's piece: an item of our own)
+                    new, parts, names[actor] = shop_pack(item, triforce_pack(plain(TRIFORCE_PARENT))[0] if item == TRIFORCE_ITEM else plain(item),   # (Triforce Hunt's piece: an item of our own)
                                                          base, sample, price, pouch_changed, actor,
                                                          pack(SHELF_MODEL_AS[item]) if item in SHELF_MODEL_AS else None)
                 except (OSError, ValueError) as e:
