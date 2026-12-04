@@ -17,7 +17,15 @@ Triforce Piece is not on those yet. Each is listed in `mods/rando-seed/archipela
 the item, its player, what the check holds here) for the client to come. The spoiler says the items were placed by Archipelago, whose own spoiler has the play order.
 Dungeon entrances and Boss shuffle are off, as for the list.
 
-Not for a game being played yet: the launcher's Play does not know the seed came from Archipelago, nothing sends
+**Playing it in a game folder:** `rando_seed.py <romfs> --game <game folder> --ap-use <the .apww.json>` copies it to
+`<game folder>/rando/archipelago.apww.json`. From then on every run of the seed tool, the launcher's Play too, builds
+from it, and the seed's stamp carries the game's mark (`archipelago <seed>-<the file's hash>`), so Play keeps it and
+never shuffles a plain seed over it, and a save on it is told apart from a plain seed of the same settings. Settings
+changed in the launcher since the list was made: Play's seed step stops and says so, writing nothing.
+`--ap-leave` sets the file aside (`.left`) and the next run shuffles as the settings say. The launcher has no button
+for either yet.
+
+Not for a game being played yet: nothing sends
 another player's item. Seen without a window on a test copy (2026-12-04): a chest's "You found another player's item!"
 and "Archipelago sends it to its player." (the camera hid the mask there); a pot at Zora's Fountain dropped the
 Princess Mask, which lay on the ground and, touched, was held up turning over Link with those words; no crash. Tried only into a scratch folder (2026-12-04): a game of the owner's settings and

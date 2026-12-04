@@ -11737,6 +11737,13 @@ def holds_match(kinds, items):
 # in the file: they stay as they are.
 AP_FORMAT = "willow-woods-archipelago"
 AP_FILE = "archipelago.txt"
+# A game folder plays an Archipelago game while rando\AP_GAME_FILE is there (a copy of the player's <name>.apww.json,
+# put there by --ap-use; --ap-leave sets it aside): every run of this tool, the launcher's Play too, builds from it as
+# --ap-placements does. Its seed's stamp carries the game's mark on its first line (" archipelago <seed>-<the file's
+# sha256, 10>", ap_mark), as an item-moving setting does: so the launcher, the saves' own seeds and the Tracker's records
+# tell it from the plain seed of the same settings, and Play keeps it (--if-changed) and never shuffles a plain seed over
+# it. Settings changed since its list was made: the run stops, saying so (ap_gives), and nothing is written.
+AP_GAME_FILE = "archipelago.apww.json"
 AP_STAND_INS = ("TBox_Rupee_Green", "Item_DekuStickBundle_Small", "TBox_DekuNutBundle", "Item_ScrubBusinessSeed", "Item_BombBundle_Small",
                 "TBox_ArrowBundle_Medium", "TBox_Rupee_Blue", "TBox_Rupee_Red")
 
@@ -11820,7 +11827,8 @@ def ap_gives(path, spots, needs, which, keys_mode, loose, holds, only, settings)
         sys.exit("Archipelago: %s is not an Archipelago game's file for Willow Woods (<name>.apww.json). Nothing written." % path)
     if data.get("settings") != settings:
         sys.exit("Archipelago: %s was made with other settings than these.\n  its:   %s\n  these: %s\nUse the settings its list was "
-                 "made with (rando_seed.py --ap-export). Nothing written." % (os.path.basename(path), data.get("settings"), settings))
+                 "made with (rando_seed.py --ap-export), or leave Archipelago (rando_seed.py --ap-leave: the game folder's "
+                 "rando\\%s is set aside). Nothing written." % (os.path.basename(path), data.get("settings"), settings, AP_GAME_FILE))
     export = ap_export.build(spots, needs, which, keys_mode, DUNGEON_ITEMS, loose, holds or {}, [], only or {}, [], frozenset(), {}, settings, {},
                              lambda item: item)
     placements = data.get("placements") or {}
@@ -11854,6 +11862,42 @@ def ap_gives(path, spots, needs, which, keys_mode, loose, holds, only, settings)
         sys.exit("Archipelago: %d checks of %s do not take part with these settings (%s...). Nothing written." % (
             len(strangers), os.path.basename(path), strangers[0]))
     return gives, stays, foreign
+
+
+def ap_mark(path):
+    """the stamp's word of an Archipelago game's file: "<its seed>-<the first 10 of its sha256>"; ValueError: not one"""
+    import hashlib
+    with open(path, "rb") as f:
+        raw = f.read()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except ValueError as e:
+        raise ValueError("%s cannot be read (%s)" % (os.path.basename(path), e))
+    if not isinstance(data, dict) or data.get("format") != AP_FORMAT:
+        raise ValueError("%s is not an Archipelago game's file for Willow Woods (<name>.apww.json)" % os.path.basename(path))
+    seed = re.sub(r"[^0-9A-Za-z]", "", str(data.get("seed") or "")) or "0"
+    return "%s-%s" % (seed, hashlib.sha256(raw).hexdigest()[:10])
+
+
+def ap_use(game, path):
+    """--ap-use: the game folder plays this Archipelago game from now on (a copy at rando/AP_GAME_FILE). Its mark"""
+    mark = ap_mark(path)
+    os.makedirs(os.path.join(game, "rando"), exist_ok=True)
+    there = os.path.join(game, "rando", AP_GAME_FILE)
+    if os.path.abspath(path) != os.path.abspath(there):
+        shutil.copyfile(path, there + ".new")
+        os.replace(there + ".new", there)
+    return mark
+
+
+def ap_leave(game):
+    """--ap-leave: the game folder plays no Archipelago game: rando/AP_GAME_FILE set aside (as <it>.left, the last one
+    left kept so). Whether one was there"""
+    there = os.path.join(game, "rando", AP_GAME_FILE)
+    if not os.path.isfile(there):
+        return False
+    os.replace(there, there + ".left")
+    return True
 
 
 def ap_lines(foreign):
@@ -12270,6 +12314,10 @@ def main():
     p.add_argument("--ap-placements", metavar="FILE", help="build the seed from an Archipelago game's <name>.apww.json (archipelago/willow_woods): its items in "
               "their checks in place of the shuffle, another player's item a junk item of the check's (the list: <mod>/%s). The settings must be "
               "the ones the player's --ap-export list was made with" % "archipelago.txt")
+    p.add_argument("--ap-use", metavar="FILE", help="this game folder plays the Archipelago game of FILE (<name>.apww.json) from now on: "
+                   "it is copied to <game>\\rando\\%s and every run, Play's too, builds from it as --ap-placements does" % AP_GAME_FILE)
+    p.add_argument("--ap-leave", action="store_true", help="this game folder plays no Archipelago game any more: rando\\%s is set aside "
+                   "(as %s.left) and the seed is shuffled as the settings say" % (AP_GAME_FILE, AP_GAME_FILE))
     p.add_argument("--wait", action="store_true", help="only wait until no other run of this tool is writing this game's seed, then end: "
                    "nothing read or written (the launchers, before they copy the seed there is)")
     a = p.parse_args()
@@ -12286,6 +12334,19 @@ def main():
     romfs = os.path.abspath(a.romfs)
     game = os.path.abspath(a.game) if a.game else os.path.dirname(romfs)
     mod = os.path.join(game, "mods", MOD)
+    if a.ap_leave and not a.dry_run:
+        print("Archipelago: %s" % ("left: rando\\%s set aside (%s.left)" % (AP_GAME_FILE, AP_GAME_FILE) if ap_leave(game) else "no Archipelago game was played here"))
+    if a.ap_use:
+        try:
+            mark = ap_mark(a.ap_use) if a.dry_run else ap_use(game, a.ap_use)
+        except (OSError, ValueError) as e:
+            sys.exit("Archipelago: %s. Nothing written." % e)
+        print("Archipelago: this game folder plays %s from now on (%s, rando\\%s)" % (os.path.basename(a.ap_use), mark, AP_GAME_FILE))
+        a.ap_placements = a.ap_placements or (a.ap_use if a.dry_run else os.path.join(game, "rando", AP_GAME_FILE))
+    ap_game = os.path.join(game, "rando", AP_GAME_FILE)
+    if not a.ap_placements and not a.ap_export and os.path.isfile(ap_game):   # (the game folder plays one: AP_GAME_FILE)
+        a.ap_placements = ap_game
+        print("Archipelago: this game folder plays the Archipelago game in rando\\%s (--ap-leave to leave it)" % AP_GAME_FILE)
     ini = settings(game)
     on = ini["rando_on"] != 0 or a.seed is not None
     seed = a.seed if a.seed is not None else ini["rando_seed"]
@@ -12566,6 +12627,13 @@ def main():
         stamp = stamp[:-1] + " ageless %d\n" % a.ageless
     if read_pins():   # (test pins: another file, another seed)
         stamp = stamp[:-1] + " pins %r\n" % (read_pins(),)
+    ap_settings_line = stamp.split("\n")[0]   # (the settings an Archipelago list is made with and compared to: without its mark)
+    if a.ap_placements:   # (its mark on the first line, as an item-moving setting's: AP_GAME_FILE)
+        try:
+            first, others = stamp.split("\n", 1)
+            stamp = first + " archipelago " + ap_mark(a.ap_placements) + "\n" + others
+        except (OSError, ValueError) as e:
+            sys.exit("Archipelago: %s. Nothing written." % e)
     try:
         if pins_gone(open(was_path, encoding="utf-8").read(), read_pins()):
             print("NOTE: the seed in the game folder was made with test pins (rando\\%s) that are not the file's now: its items are "
@@ -13472,7 +13540,7 @@ def main():
             return here("Chest", MAGIC_JUNK if h == magic_chest else triforce_was.get(h, s[1]).split("@")[0])   # (a key's tag: the key, key_tags)
         never = {h: [MAGIC_DOUBLE] for h in shelves} if a.magic else {}   # (no magic on a shelf: see the swap after place())
         export = ap_export.build(spots, needs if logic else {}, which, keys_mode, DUNGEON_ITEMS, loose, holds, groups, lesson_only,
-                                 kept_tokens, PROGRESSION, {k: v for k, v in COUNTS_AS.items() if k in PROGRESSION}, stamp.split("\n")[0], AREA_NAMES,
+                                 kept_tokens, PROGRESSION, {k: v for k, v in COUNTS_AS.items() if k in PROGRESSION}, ap_settings_line, AREA_NAMES,
                                  lambda item: ITEM_WORDS.get(item) or spaced(item) if item else "", ap_words, ap_title,
                                  {"kind": "triforce", "pieces": a.triforce_need} if a.triforce else {"kind": "ganon"}, a.keyrings, never)
         ap_export.write(a.ap_export, export)
@@ -13482,7 +13550,7 @@ def main():
     ap_foreign, ap_made = {}, None   # (Archipelago: a check holding another player's item -> (its name, their name, its stand-in))
     if a.ap_placements:
         ap_gave, ap_stays, ap_foreign = ap_gives(a.ap_placements, spots, needs if logic else {}, which, keys_mode, loose, holds, lesson_only,
-                                                 stamp.split("\n")[0])
+                                                 ap_settings_line)
         ap_made = (ap_gave, ap_stays, None)
         shown = sum(1 for f in ap_foreign.values() if f[2] == AP_ITEM)
         print("Archipelago: %d checks given their items from %s, %d of them another player's (%d shown as one, %d with a junk stand-in: a shelf's or a scrub's)" % (
