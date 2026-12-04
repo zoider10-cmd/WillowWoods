@@ -2283,6 +2283,25 @@ def patch_file(s, name, protect_hearts=False):
 
 
 def report(paths, counts, protect_hearts=False):
+    """report_counts, and (the randomizer's fork, 2026-12-03) a stop when a mod's ExeFS patches are in this lift and any of these
+    changes then missed its place: a code mod that rewrote a function the randomizer changes would otherwise give a game whose
+    randomizer half works, with only a warning in the build's log. Without such patches a warning stays a warning"""
+    import contextlib
+    import io
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        report_counts(paths, counts, protect_hearts)
+    text = said.getvalue()
+    sys.stdout.write(text)
+    patched = os.environ.get("OOT_EXEFS_PATCHES")   # (nx2/exefs_patches.py ENV: set only when code or data patches go in)
+    missed = [line for line in text.splitlines() if "WARNING" in line]
+    if patched and missed:
+        raise SystemExit("oot_patches: a mod's ExeFS (code) patch changed the game's code where the randomizer changes it, so %d of "
+                         "its changes could not be made:\n  %s\nSwitch that mod off (or remove its exefs folder) and build again; "
+                         "its patch files are listed in %s" % (len(missed), "\n  ".join(missed), patched))
+
+
+def report_counts(paths, counts, protect_hearts=False):
     """The warnings from the files' counts (each file's patch_file counts, in the order of paths), and the step divides' rule:
     both or neither, so a file of paths that has the hook is put back"""
     done = {"dynamic resolution branch": 0, "text speed block": 0, "fixed path's scale": 0, "movie's frame count": 0,
