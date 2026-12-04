@@ -3,7 +3,7 @@
    <mods> is the "mods" folder beside the executable, or HOS_MODS=<dir>. A mod may sit deeper, as emulators keep them
    (<mods>/contents/<title id>/<name>/romfs): any folder holding a romfs or exefs folder is a mod. Folders whose names
    start with '-' or '_' are left out (off). When two mods have the same file, the one whose path sorts last wins (name
-   them 01-..., 02-... to order them). The resource size table that wins gets the button prompts' entries merged into it
+   them 01-..., 02-... to order them; the randomizer's own folders load after them all, own_rank). The resource size table that wins gets the button prompts' entries merged into it
    (prompts.c), so the prompts' larger files still fit.
    Every mod file is indexed once at the start (no disk lookups per open); nn_fs.c asks hos_mods_romfs for each rom:
    path and lists a folder's mod-only entries with the game's own (hos_mods_dir_extras). HOS_FS_OVERLAY (nn_fs.c) is
@@ -146,7 +146,20 @@ static void find_mods(const char *dir, const char *name, int depth) {
     } while (FindNextFileA(f, &fd));
     FindClose(f);
 }
-static int mod_cmp(const void *a, const void *b) { return _stricmp(((const Mod *)a)->name, ((const Mod *)b)->name); }
+/* (the randomizer's fork) our own mod folders (tools/rando writes them: the cosmetics, the seed, the characters' looks) load after
+   every player's mod, whatever its name: a mod that sorted after "rando-seed" ("zz-...", "Saria") replaced the seed's texts,
+   maps and size table (seen 2026-12-03, tests/test_mods_own_last.py). Among themselves, the order they had by name */
+static int own_rank(const char *name) {
+    static const char *const own[] = {"cosmetics", "rando-seed", "zz-cosmetics-models"};
+    for (int i = 0; i < 3; i++)
+        if (!_stricmp(name, own[i])) return i + 1;
+    return 0;   /* (a player's mod, at any depth) */
+}
+static int mod_cmp(const void *a, const void *b) {
+    const char *x = ((const Mod *)a)->name, *y = ((const Mod *)b)->name;
+    const int rx = own_rank(x), ry = own_rank(y);
+    return rx != ry ? rx - ry : _stricmp(x, y);
+}
 
 /* hos_main.c, once the image is loaded (image_path: kept for exefs patches, which are not applied here) */
 void hos_mods_init(const char *image_path) {

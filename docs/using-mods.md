@@ -46,6 +46,9 @@ The one that sorts last wins, by its whole path inside `mods`, ignoring case. Nu
 (`01-...`, `02-...`) to choose the order: here `02-new-music` wins over `01-hd-textures` for any file they both have.
 Files that only one mod has are used either way.
 
+Willow Woods' own folders (`cosmetics`, `rando-seed`, `zz-cosmetics-models`, written by the launcher) always load after your
+mods, whatever your mods are called, so a mod can't undo the randomizer's seed or your cosmetics.
+
 ## Mods that make files bigger
 
 The game sets aside a fixed amount of memory for each of its files, in a resource size table
