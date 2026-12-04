@@ -13304,6 +13304,9 @@ def main():
     if holds and pinned_spots:   # (a test pin: its item wherever it is, a dungeon item on a Gold Skulltula or in a pot too)
         holds = {h: v for h, v in holds.items() if h not in pinned_spots}
     if a.ap_export:   # (Archipelago: the list its world needs, from the spots and rules a seed would be placed with: ap_export.py)
+        here = os.path.dirname(os.path.abspath(__file__))   # (run with -I: the folder beside it)
+        if here not in sys.path:
+            sys.path.insert(0, here)
         import ap_export
         groups = ([("songs", frozenset(SONG_ITEMS), frozenset(lessons))] if a.songs == 1 else []) + (
             [("rewards", frozenset(REWARD_ITEMS), frozenset(endings))] if a.dungeon_rewards else [])
