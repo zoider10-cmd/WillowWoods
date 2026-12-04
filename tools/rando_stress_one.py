@@ -72,6 +72,8 @@ def watched_place(original):
     def place(rng, spots, which, keys_mode, needs=None, *args, **kwargs):
         gives, stays, spheres = original(rng, spots, which, keys_mode, needs, *args, **kwargs)
         REPORT["placements"] += 1
+        import hashlib   # (the placement's fingerprint: every spot's item, for the settings that promise to move none)
+        REPORT["placement"] = hashlib.sha1(repr(sorted((str(h), str(gives.get(h, s[1]))) for h, s in spots.items())).encode()).hexdigest()[:16]
         try:
             fixed_more = kwargs.get("fixed_more") or (args[6] if len(args) > 6 else ())
             if needs is None:
