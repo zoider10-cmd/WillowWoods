@@ -63,6 +63,30 @@ TRIED = [("Kokiri Sword", 1), ("Master Sword", 1), ("Slingshot", 1), ("Boomerang
          ("Song of Storms", 1), ("Minuet of Forest", 1), ("Bolero of Fire", 1), ("Serenade of Water", 1),
          ("Requiem of Spirit", 1), ("Nocturne of Shadow", 1), ("Prelude of Light", 1)]
 NEVER = ("Small Key", "Boss Key", "Silver Rupee", "Triforce", "Heart Container", "Piece of Heart")
+# (2026-12-04, the owner's yes) Bombchus: the engine's has_bombchus is the Bomb Bag and a way to have bombchus (Buy Bombchu,
+# a Bombchu Drop: free_bombchu_drops off). Those were "always held" as untried items, so every rule of bombchus came out the
+# Bomb Bag alone (the watchtower Gold Skulltula, in logic with bombs that don't reach it). Now they are held only with the
+# tried "Bombchus": a rule that needs bombchus asks for the Bomb Bag and Bombchus (the seed tool's BC, a bombchu found).
+CHU_SOURCES = ("Buy Bombchu", "Bombchu Drop", "Bombchus (")
+
+
+def chu_held(counts, held):
+    """counts (the items held, by name) with the engine's ways to have bombchus (CHU_SOURCES) held only when held has the
+    tried "Bombchus"; the same dict, changed"""
+    has = held.get("Bombchus", 0) > 0
+    for item in [i for i in counts if i.startswith(CHU_SOURCES)]:
+        counts[item] = 9 if has else 0
+    if has:
+        counts.setdefault("Buy Bombchu (10)", 9)
+    return counts
+
+
+def chu_fixed(fixed, held):
+    """the sweep's fixed places (fixed: {location: item}) without those that give a way to have bombchus (CHU_SOURCES: the
+    Market's Bombchu Bowling gives a "Bombchu Drop") unless held has the tried "Bombchus" (as chu_held)"""
+    if held.get("Bombchus", 0) > 0:
+        return fixed
+    return {loc: item for loc, item in fixed.items() if not (item or "").startswith(CHU_SOURCES)}
 SETTINGS = {"open_forest": "open", "open_door_of_time": True, "open_kakariko": "open"}
 WAYS_MOST = 10
 # The dungeons that both ages enter by one door, worked out for each age alone and for both (AGE_MODES): the Spirit
@@ -254,12 +278,13 @@ class Calc:
         ages = self.ages_now or ages
         counts = dict(self.always)
         counts.update({k: v for k, v in held.items() if v})
+        chu_held(counts, held)
         state = self.logic.new_state(counts)
         for age in ("child", "adult"):
             state.reached[age].add("Root")
         for age in ages:
             state.reached[age].add(AGE_LOBBY.get((dungeon, age), lobby))
-        state, _, _ = self.logic.sweep(self.fixed, state)
+        state, _, _ = self.logic.sweep(chu_fixed(self.fixed, held), state)
         return {loc for loc in self.locations.get(dungeon, ()) if self.logic.accessible(state, loc)}
 
     def ways(self, dungeon, loc, full):

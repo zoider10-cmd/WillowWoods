@@ -2719,7 +2719,7 @@ INSTALLED_NOTE = ".hookshot_installed.json"   # (in the game folder: what the fi
 # come with the tools (USER_RULES_FILES), and evfl, the library it edits flows with, and its licence (Gossip Stone hints,
 # Epona by Epona's Song, the quests' order; left out before, those settings stopped the seed). Every one is needed
 RANDO_FILES = ("rando_seed.py", "rando_cosmetics.py", "atlas_ways.json", "ATLAS_NOTICE.txt",
-               "dungeon_rules.json", "dungeon_rules_25.json", "overworld_rules.json", "dungeon_keyless.json", "check_rules.txt",
+               "dungeon_rules.json", "dungeon_rules_25.json", "dungeon_rules_61.json", "overworld_rules.json", "overworld_rules_61.json", "dungeon_keyless.json", "check_rules.txt",
                ) + tuple("evfl/" + name for name in (
                    "LICENSE", "PROVENANCE.md", "__init__.py", "_version.py", "actor.py", "common.py", "container.py", "dic.py",
                    "entry_point.py", "enums.py", "event.py", "evfl.py", "flowchart.py", "repr_util.py", "timeline.py", "util.py"))

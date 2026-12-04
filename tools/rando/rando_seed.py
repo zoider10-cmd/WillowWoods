@@ -65,7 +65,7 @@ ZSTD = b"\x28\xb5\x2f\xfd"
 MOD = "rando-seed"
 # (raised whenever the same settings would place something else than before: the launcher's run at Play, --if-changed,
 # then makes the seed again. A seed being played changes under its save when that happens, so not lightly)
-PLACEMENT = 60  # 60: Kakariko's watchtower Gold Skulltula asks for the Slingshot or the Boomerang, not the Bomb Bag (OVERWORLD_LESS_FROM; the owner in play). 59: a gating item the lessons and the Great Fairies may hold that finds none of them open is made up for by a song sent there (ONLY_MISS_FROM; the stress test's stops with the forest shut and the Kokiri Sword shuffled). 58: with Shops off, the wallets are gating items when a Great Fairy's price asks for one (FAIRY_WALLETS_FROM; the stress test's seed 471230405). 57: the Gold Skulltula under the ruined archway outside Ganon's Castle asks for the Hookshot (HOOK_SKULLS_FROM). 56: with Boss shuffle, a check waiting for a temple whose boss was moved asks for the keys of the room it is fought from, not the temple's own too (KEYS_MOVED_FROM). 55: a Gold Skulltula or a pot may drop a song (SONG_DROPS_FROM); 54: the Water Temple's Boss Key chest asks for the Longshot (WATER_LONG_FROM); Death Mountain Trail's Piece of Heart by the cavern for an adult with a planted bean (overworld_own.json, bug 178); a lying Piece of Heart may give a song or Zelda's Letter (PIECES_MORE_FROM); a Gold Skulltula or a pot may drop the Gerudo's Card, Zelda's Letter, the scales, the wallets and the bottles too (DROPS_MORE_FROM). 53: with Quest rewards, Talon's bottle of Lon Lon Milk is a gift and counts as a bottle (TALON_FROM), and Ruto's Letter is an item of the shuffle, its place at the lake's bottom a check (RUTO_FROM). 52: checks with another place's rule ask for what they take, as seen in play: pots of Hyrule Castle, Hyrule Field and Goron City, and the fire chest by Lake Hylia; the Fire Arrows are a gating item, and a way that takes fire asks for them or for Din's Fire (PLAY_RULES_FROM, bugs 175, 176 and 182). 51: an either age's dungeon behind the Spirit Temple's door asks for the desert or the Requiem, as an adult too (SPIRIT_EITHER_FROM); songs, temples waited for and wallets ask for what they take (FINISH_FROM). 50: Boss shuffle with Twinrova, and the child's and adult's bosses mixed with Either age's items (BOSS_MIX_FROM). 49: 49: the Spirit Temple among the child's dungeons' doors, behind one both ages get through (SPIRIT_FROM). 48: 48: the child's dungeons move with the Door of Time shut, being an adult asking for the moved stones' dungeons (STONES_FROM). 47: 47: Dodongo's Cavern behind an adult's temple's door asks for adult Link's own ways (ADULT_DODONGO_FROM). 46: 46: an adult's temple behind Jabu-Jabu's door only if young Link finishes it, asking for his own ways (CHILD_TEMPLES_FROM). 45: 45: a moved dungeon's checks ask for its new door's own way in, not its chests', and not for its old door's (DOORS_FROM). 44: 44: partial clears: the Deku Tree's and the well's checks by age, an adult's ways too (PARTIAL_FROM). 43: 43: an adult gets through the Deku Tree's and the well's doors: Dodongo's Cavern moves without Either age's items (not behind Jabu-Jabu's door), an adult's dungeon behind those two doors mixed is an adult's to do (ADULT_DOORS_FROM). 42: 42: Jabu-Jabu's belly is one of the child's dungeons that change places (JABU_DOOR_FROM). 41: with Open forest exit a dungeon check keeps the Slingshot or the sword its own way asks for (OWN_KEPT_FROM, bug 163). 40: Dodongo's Cavern's way in is the Bomb Bag or the Goron's Bracelet, not both (FLOWER_ENTRY_FROM, bug 158). 39: the checks a child's map has where a child never comes are no checks (Zora's Fountain's hidden cave's pots, Gerudo Valley's far side's, the Haunted Wasteland's), and the cave's adult pots ask what its Gold Skulltula asks (AGE_NEVER_FROM); 38: an overworld pot the tables don't rule takes its area's easiest ruled check's rule for its age, an adult-only pot an adult-only check's, not the nearest actor's (POT_AREA_FROM, bugs 151 and 154); 37: with Small keys: Anywhere, a pot that borrows the rule of an actor of its own dungeon room reached with no small key asks for none either (POT_KEYLESS_FROM); 36: with Dungeon keys, Boss Keys or Maps and compasses: Anywhere, a Gold Skulltula and a pot may hold them too, a drop of the dungeon's own (DUNGEON_DROPS_FROM); 35: an overworld Gold Skulltula in bean soil asks for a bottle by its table's rule too (SOIL_OVER_FROM, bug 140); 34: a Gold Skulltula may drop the Master Sword, its own pick-up (MASTER_SKULLS_FROM); 33: the Master Sword in pots and lying pieces again, a pot's its own pick-up (MASTER_PICKUP, MASTER_POTS_FROM); 32: the Master Sword in no pot and no lying piece (its pack is no pick-up's); with Small keys: Anywhere, the checks held back until temples are done ask for their keys too, and the keys go anywhere the logic reaches (KEYS_ENDING_FROM); 31: a pot with no ruled actor in its own map file borrows the nearest one's in its folder's other files for its age, not its area's rule (POTS_FOLDER_FROM); 30: with Pots, every pot of the game's maps takes part, one the tables don't rule by the nearest ruled actor's rule, each holding junk of its own (POTS_ALL_FROM, RULE_AS); 29: Lake Hylia's chest there once the Water Temple is done asks for that temple's ending (AFTER_WATER_FROM); 28: Lake Hylia's Fire Arrows (the sun's shot) a check, their Fire Arrows in the pool (SUN_FROM); 27: the rainy Kakariko's own check (the windmill chest #1, there only from the Nocturne scene until the Shadow Temple is done) holds junk only (RAINY_FROM, bug 131), Lake Hylia's lab diving game is a gift of the shuffle (GIFTS_FROM, lab_dive), and the frogs' two prizes are two gifts (FROGS_SPLIT_FROM, bug 132); 26: the remake's own overworld checks by rules of their own (OWN_FROM, bug 118), adult checks ask for the Master Sword only where a fight needs it with the sword shuffled (SWORD_FROM), the Bottom of the Well a young Link's by the Song of Storms (WELL_FROM, bug 121), the Forest Stage by the Happy Mask Shop's masks (MASKS_FROM, bug 120), the two Business Scrubs' hearts where the game has them (SCRUB_SWAP_FROM, bug 126); 25: each dungeon check by the other randomizer's newer dungeons (ootrr a253c9a: the Spirit Temple and Gerudo Training Ground rewritten, Ganon's trials, three of Dodongo's Cavern's), DUNGEON_RULES2_FROM; 24: Kakariko's watchtower Gold Skulltula by the Boomerang too (OVERWORLD_MORE); 23: each overworld check asks for its own ways from a new game's start, from the same logic (OVERWORLD_FROM), Bombchu Bowling a child's alone (BOWLING_FREE), and Kakariko's gate Open is on the stamp; 22: the Spirit Temple's checks by age, each age's ways with its own way in (DUNGEON_AGES_FROM); 21: each dungeon check asks for its own ways, from the other randomizers' logic of the remake (DUNGEON_RULES_FROM); 20: with the Deku Tree and the forest's way out open, Deku Sticks from Goron City's pots do for the Kokiri Sword (STICKS_FROM); 19: with Open Door of Time, an adult's place asks for the Song of Time only where its area has Song of Time blocks (TIME_BLOCK_AREAS); 18: Malon's lesson asks for its own rule again with Songs: Anywhere, not for everything (MALON_FREE_FROM); 17: the tunics by the game's own hot rooms and deep water: the Zora Tunic wherever the Iron Boots sink Link, Zora's Fountain's checks above its water asking for neither (TUNIC_WATER_FROM); 16: the Great Fairies' offerings are rolled as the shops' prices are, and a fairy whose price needs a bigger wallet asks for it (FAIRY_PRICES); 15: the Deku Tree's third floor (room 3: a chest and a Gold Skulltula) asks for the Slingshot (DEKU_THIRD_FLOOR); 14: the Great Fairies of the three spells are gifts of the shuffle with Quest rewards, each holding what a lesson asked about by name may (FAIRY_GIFTS); 13: a bottle is a gating item where the bottles are shuffled (Quest rewards), and a Gold Skulltula in bean soil asks for one, its bugs (BOTTLE, soil_need: bug 84); 12: the Goron and Zora Tunics are gifts of the shuffle, and the rules ask for them (TUNICS); the chests with a substitute take part (SUBSTITUTE_CHESTS); the Gold Skulltulas and the Pieces of Heart lying in the world take part as chests do (SHUFFLED_FROM), and the Skulltula house's rewards, with the 40 tokens' one, ask for their tokens, counted (HOUSE_TOKENS); 2: the chests of LOCKED_ROOMS kept their items; 3: they take part again, their rooms opened by FIXES;
+PLACEMENT = 61  # 61: the rules made again: Bombchus a bundle found, the Door of Time by the Song of Time its own table, the Great Fairies their own rules (RULES61_FROM). 60: Kakariko's watchtower Gold Skulltula asks for the Slingshot or the Boomerang, not the Bomb Bag (OVERWORLD_LESS_FROM; the owner in play). 59: a gating item the lessons and the Great Fairies may hold that finds none of them open is made up for by a song sent there (ONLY_MISS_FROM; the stress test's stops with the forest shut and the Kokiri Sword shuffled). 58: with Shops off, the wallets are gating items when a Great Fairy's price asks for one (FAIRY_WALLETS_FROM; the stress test's seed 471230405). 57: the Gold Skulltula under the ruined archway outside Ganon's Castle asks for the Hookshot (HOOK_SKULLS_FROM). 56: with Boss shuffle, a check waiting for a temple whose boss was moved asks for the keys of the room it is fought from, not the temple's own too (KEYS_MOVED_FROM). 55: a Gold Skulltula or a pot may drop a song (SONG_DROPS_FROM); 54: the Water Temple's Boss Key chest asks for the Longshot (WATER_LONG_FROM); Death Mountain Trail's Piece of Heart by the cavern for an adult with a planted bean (overworld_own.json, bug 178); a lying Piece of Heart may give a song or Zelda's Letter (PIECES_MORE_FROM); a Gold Skulltula or a pot may drop the Gerudo's Card, Zelda's Letter, the scales, the wallets and the bottles too (DROPS_MORE_FROM). 53: with Quest rewards, Talon's bottle of Lon Lon Milk is a gift and counts as a bottle (TALON_FROM), and Ruto's Letter is an item of the shuffle, its place at the lake's bottom a check (RUTO_FROM). 52: checks with another place's rule ask for what they take, as seen in play: pots of Hyrule Castle, Hyrule Field and Goron City, and the fire chest by Lake Hylia; the Fire Arrows are a gating item, and a way that takes fire asks for them or for Din's Fire (PLAY_RULES_FROM, bugs 175, 176 and 182). 51: an either age's dungeon behind the Spirit Temple's door asks for the desert or the Requiem, as an adult too (SPIRIT_EITHER_FROM); songs, temples waited for and wallets ask for what they take (FINISH_FROM). 50: Boss shuffle with Twinrova, and the child's and adult's bosses mixed with Either age's items (BOSS_MIX_FROM). 49: 49: the Spirit Temple among the child's dungeons' doors, behind one both ages get through (SPIRIT_FROM). 48: 48: the child's dungeons move with the Door of Time shut, being an adult asking for the moved stones' dungeons (STONES_FROM). 47: 47: Dodongo's Cavern behind an adult's temple's door asks for adult Link's own ways (ADULT_DODONGO_FROM). 46: 46: an adult's temple behind Jabu-Jabu's door only if young Link finishes it, asking for his own ways (CHILD_TEMPLES_FROM). 45: 45: a moved dungeon's checks ask for its new door's own way in, not its chests', and not for its old door's (DOORS_FROM). 44: 44: partial clears: the Deku Tree's and the well's checks by age, an adult's ways too (PARTIAL_FROM). 43: 43: an adult gets through the Deku Tree's and the well's doors: Dodongo's Cavern moves without Either age's items (not behind Jabu-Jabu's door), an adult's dungeon behind those two doors mixed is an adult's to do (ADULT_DOORS_FROM). 42: 42: Jabu-Jabu's belly is one of the child's dungeons that change places (JABU_DOOR_FROM). 41: with Open forest exit a dungeon check keeps the Slingshot or the sword its own way asks for (OWN_KEPT_FROM, bug 163). 40: Dodongo's Cavern's way in is the Bomb Bag or the Goron's Bracelet, not both (FLOWER_ENTRY_FROM, bug 158). 39: the checks a child's map has where a child never comes are no checks (Zora's Fountain's hidden cave's pots, Gerudo Valley's far side's, the Haunted Wasteland's), and the cave's adult pots ask what its Gold Skulltula asks (AGE_NEVER_FROM); 38: an overworld pot the tables don't rule takes its area's easiest ruled check's rule for its age, an adult-only pot an adult-only check's, not the nearest actor's (POT_AREA_FROM, bugs 151 and 154); 37: with Small keys: Anywhere, a pot that borrows the rule of an actor of its own dungeon room reached with no small key asks for none either (POT_KEYLESS_FROM); 36: with Dungeon keys, Boss Keys or Maps and compasses: Anywhere, a Gold Skulltula and a pot may hold them too, a drop of the dungeon's own (DUNGEON_DROPS_FROM); 35: an overworld Gold Skulltula in bean soil asks for a bottle by its table's rule too (SOIL_OVER_FROM, bug 140); 34: a Gold Skulltula may drop the Master Sword, its own pick-up (MASTER_SKULLS_FROM); 33: the Master Sword in pots and lying pieces again, a pot's its own pick-up (MASTER_PICKUP, MASTER_POTS_FROM); 32: the Master Sword in no pot and no lying piece (its pack is no pick-up's); with Small keys: Anywhere, the checks held back until temples are done ask for their keys too, and the keys go anywhere the logic reaches (KEYS_ENDING_FROM); 31: a pot with no ruled actor in its own map file borrows the nearest one's in its folder's other files for its age, not its area's rule (POTS_FOLDER_FROM); 30: with Pots, every pot of the game's maps takes part, one the tables don't rule by the nearest ruled actor's rule, each holding junk of its own (POTS_ALL_FROM, RULE_AS); 29: Lake Hylia's chest there once the Water Temple is done asks for that temple's ending (AFTER_WATER_FROM); 28: Lake Hylia's Fire Arrows (the sun's shot) a check, their Fire Arrows in the pool (SUN_FROM); 27: the rainy Kakariko's own check (the windmill chest #1, there only from the Nocturne scene until the Shadow Temple is done) holds junk only (RAINY_FROM, bug 131), Lake Hylia's lab diving game is a gift of the shuffle (GIFTS_FROM, lab_dive), and the frogs' two prizes are two gifts (FROGS_SPLIT_FROM, bug 132); 26: the remake's own overworld checks by rules of their own (OWN_FROM, bug 118), adult checks ask for the Master Sword only where a fight needs it with the sword shuffled (SWORD_FROM), the Bottom of the Well a young Link's by the Song of Storms (WELL_FROM, bug 121), the Forest Stage by the Happy Mask Shop's masks (MASKS_FROM, bug 120), the two Business Scrubs' hearts where the game has them (SCRUB_SWAP_FROM, bug 126); 25: each dungeon check by the other randomizer's newer dungeons (ootrr a253c9a: the Spirit Temple and Gerudo Training Ground rewritten, Ganon's trials, three of Dodongo's Cavern's), DUNGEON_RULES2_FROM; 24: Kakariko's watchtower Gold Skulltula by the Boomerang too (OVERWORLD_MORE); 23: each overworld check asks for its own ways from a new game's start, from the same logic (OVERWORLD_FROM), Bombchu Bowling a child's alone (BOWLING_FREE), and Kakariko's gate Open is on the stamp; 22: the Spirit Temple's checks by age, each age's ways with its own way in (DUNGEON_AGES_FROM); 21: each dungeon check asks for its own ways, from the other randomizers' logic of the remake (DUNGEON_RULES_FROM); 20: with the Deku Tree and the forest's way out open, Deku Sticks from Goron City's pots do for the Kokiri Sword (STICKS_FROM); 19: with Open Door of Time, an adult's place asks for the Song of Time only where its area has Song of Time blocks (TIME_BLOCK_AREAS); 18: Malon's lesson asks for its own rule again with Songs: Anywhere, not for everything (MALON_FREE_FROM); 17: the tunics by the game's own hot rooms and deep water: the Zora Tunic wherever the Iron Boots sink Link, Zora's Fountain's checks above its water asking for neither (TUNIC_WATER_FROM); 16: the Great Fairies' offerings are rolled as the shops' prices are, and a fairy whose price needs a bigger wallet asks for it (FAIRY_PRICES); 15: the Deku Tree's third floor (room 3: a chest and a Gold Skulltula) asks for the Slingshot (DEKU_THIRD_FLOOR); 14: the Great Fairies of the three spells are gifts of the shuffle with Quest rewards, each holding what a lesson asked about by name may (FAIRY_GIFTS); 13: a bottle is a gating item where the bottles are shuffled (Quest rewards), and a Gold Skulltula in bean soil asks for one, its bugs (BOTTLE, soil_need: bug 84); 12: the Goron and Zora Tunics are gifts of the shuffle, and the rules ask for them (TUNICS); the chests with a substitute take part (SUBSTITUTE_CHESTS); the Gold Skulltulas and the Pieces of Heart lying in the world take part as chests do (SHUFFLED_FROM), and the Skulltula house's rewards, with the 40 tokens' one, ask for their tokens, counted (HOUSE_TOKENS); 2: the chests of LOCKED_ROOMS kept their items; 3: they take part again, their rooms opened by FIXES;
                 # 4: the Market's shops ask for nothing with Open forest exit, the Bombchu Shop not for Dodongo's Cavern (shop_need);
                 # 5: rules with alternatives (Either): Zora's Domain by the river or by the lake, and Open forest exit not
                 #    asking for the forest's way out (forest_open)
@@ -797,7 +797,7 @@ USER_ITEMS = {   # (the Tracker's names, gpu/vk/vk_menu.cpp kLogicItems, and a f
     "minuet of forest": ("Minuet of Forest", 1), "serenade of water": ("Serenade of Water", 1), "prelude of light": ("Prelude of Light", 1),
     "goron tunic": ("Goron Tunic", 1), "zora tunic": ("Zora Tunic", 1), "bottle": ("Bottle", 1), "a bottle": ("Bottle", 1), "an ocarina": ("Ocarina", 1), "zelda's letter": ("Zeldas Letter", 1), "ruto's letter": ("Rutos Letter", 1),
     "ocarina": ("Ocarina", 1), "fairy ocarina": ("Ocarina", 1), "magic": ("Magic Meter", 1), "master sword": ("Master Sword", 1),
-    "din's fire": ("Dins Fire", 1), "fire arrows": ("Fire Arrows", 1)}
+    "din's fire": ("Dins Fire", 1), "fire arrows": ("Fire Arrows", 1), "bombchus": ("Bombchus", 1), "bombchu": ("Bombchus", 1)}
 UserRule = collections.namedtuple("UserRule", "area name only ways ages line")   # (ways: [({a table's item: its level}, an adult's way)])
 
 
@@ -8965,7 +8965,7 @@ CHECK_CODES = collections.OrderedDict((
     ("Item_Melody_SunSong", "SU"), ("Item_Melody_ForestMinuet", "MI"), ("Item_Melody_FireBolero", "BF"),
     ("Obj_Armor_Goron", "GT"), ("Obj_Armor_Zora", "ZT"), (BOTTLE, "BO"), ("Item_ZeldaLetter", "LE"), ("Item_Ocarina_Fairy", "FO"),
     ("Item_FairyBless_MPDouble", "MG"), ("Weapon_Sword_Master", "MW"), (HOOK, "HS"), ("Item_DinFire", "DF"), ("Item_Scale_Gold", "GS"),
-    ("Item_Arrow_Fire", "FA"), ("Item_Bottle_Letter", "RL")))   # (FA: the Fire Arrows, placement 52. the tunics, placement 12: TUNICS; MW: Shuffle the Master Sword, MASTER; HS: Shuffle Dampe's Hookshot, HOOK)
+    ("Item_Arrow_Fire", "FA"), ("Item_Bottle_Letter", "RL"), ("Item_BombchuBundle_Small", "BC")))   # (FA: the Fire Arrows, placement 52. the tunics, placement 12: TUNICS; MW: Shuffle the Master Sword, MASTER; HS: Shuffle Dampe's Hookshot, HOOK)
 
 
 def token_codes(way):
@@ -10664,7 +10664,7 @@ def water_long(entry):
 def dungeon_table_for(placement, master=False):
     """the dungeon rules' file for a seed of this placement (DUNGEON_RULES2_FILE from DUNGEON_RULES2_FROM), the table read
     again if it was another; master: the sword shuffled, its own table from SWORD_FROM"""
-    want = DUNGEON_RULES2_FILE if placement >= DUNGEON_RULES2_FROM else DUNGEON_RULES_FILE
+    want = DUNGEON_RULES3_FILE if placement >= RULES61_FROM else DUNGEON_RULES2_FILE if placement >= DUNGEON_RULES2_FROM else DUNGEON_RULES_FILE
     sword = bool(master) and placement >= SWORD_FROM
     long = placement >= WATER_LONG_FROM
     if _DUNGEON_FILE[0] != want or _DUNGEON_SWORD[0] != sword or _DUNGEON_LONG[0] != long:
@@ -10677,7 +10677,7 @@ def dungeon_table_for(placement, master=False):
 DIN = "Item_DinFire"
 DUNGEON_GATES = frozenset((DIN,))
 DUNGEON_AP_ITEMS = {("Kokiri Sword", 1): S, ("Master Sword", 1): "Weapon_Sword_Master", ("Slingshot", 1): SL, ("Boomerang", 1): BM,
-                 ("Bomb Bag", 1): BB, ("Bombchus", 1): BB, ("Lens of Truth", 1): LENS, ("Bow", 1): BOW, ("Megaton Hammer", 1): HAM,
+                 ("Bomb Bag", 1): BB, ("Bombchus", 1): "Item_BombchuBundle_Small", ("Lens of Truth", 1): LENS, ("Bow", 1): BOW, ("Megaton Hammer", 1): HAM,
                  ("Iron Boots", 1): IRON, ("Hover Boots", 1): HOVER, ("Progressive Hookshot", 1): "Item_Hookshot",
                  ("Progressive Hookshot", 2): LONG, ("Progressive Strength Upgrade", 1): "Item_Gauntlet_Goron",
                  ("Progressive Strength Upgrade", 2): SG, ("Progressive Strength Upgrade", 3): GG,
@@ -10949,6 +10949,25 @@ OVERWORLD_LESS_FROM = 60
 OVERWORLD_LESS = {0xd1cef51cf294fb86: [frozenset((BB,))]}
 
 
+# (placement 61, 2026-12-04, from the owner's play) The rules made again (tools/rando/dungeon_logic.py, overworld_logic.py) into
+# files of their own, so a seed made before keeps its rules and its items:
+#  - Bombchus: the engine's has_bombchus is the Bomb Bag and a way to have bombchus, which were held always, so every rule of
+#    bombchus came out the Bomb Bag alone. Now a rule that needs them asks for the Bomb Bag and CHU, a bombchu bundle found,
+#    a gating item of the seed when it has one (bug 209: the watchtower Gold Skulltula, in logic with bombs);
+#  - the Door of Time by the Song of Time (DOOR_SONG): a table of its own ("s"), the door asking the song on any ocarina, not
+#    the stones (bug 210: an adult's place asked for the Spiritual Stones, Ruto's Letter among them);
+#  - the Great Fairies by their own rules (FAIRY_NAMED: the fountain, then Zelda's Lullaby), their offering's wallet too,
+#    the game's own prices' included; they had their area's hardest rule (the owner: "this asks for too much"). The
+#    Colossus fairy's place on the Tracker is its fountain's way in, for either age (GIFT_PLACES_61).
+RULES61_FROM = 61
+CHU = "Item_BombchuBundle_Small"
+DUNGEON_RULES3_FILE = "dungeon_rules_61.json"
+OVERWORLD_RULES2_FILE = "overworld_rules_61.json"
+FAIRY_NAMED = {"fairy_din": "DMT Great Fairy Reward", "fairy_farore": "ZF Great Fairy Reward", "fairy_nayru": "Colossus Great Fairy Reward",
+               "fairy_power": "HC Great Fairy Reward", "fairy_wisdom": "DMC Great Fairy Reward", "fairy_courage": "OGC Great Fairy Reward"}
+GIFT_PLACES_61 = {"fairy_nayru": ("CA", (-49.1, 100.9, -31.0))}   # (the rocks over the fountain's way in; the owner, 2026-12-04)
+
+
 def overworld_found(h, made, placement):
     """an overworld check's table rule with the ways found in play: OVERWORLD_MORE's added, OVERWORLD_LESS's taken out"""
     if h in OVERWORLD_MORE and placement >= OVERWORLD_MORE_FROM:
@@ -10960,11 +10979,13 @@ def overworld_found(h, made, placement):
     return made
 
 
-def overworld_variant(open_deku, open_forest, gate_open, open_door, master=False):
+def overworld_variant(open_deku, open_forest, gate_open, open_door, master=False, door_song=False, placement=0):
     """the table's key for the seed's settings (overworld_logic.py variant_key): the forest (both ways open, the way out
-    only, closed), Kakariko's gate (open from the start, or the letter's), the Door of Time"""
+    only, closed), Kakariko's gate (open from the start, or the letter's), the Door of Time ("s": by the Song of Time, from
+    RULES61_FROM). From RULES61_FROM it begins "61:", OVERWORLD_RULES2_FILE's table"""
     forest = "open" if open_deku and open_forest else "closed_deku" if open_forest else "closed"
-    return "%s,%s,%d%s" % (forest, "open" if gate_open else "zelda", 1 if open_door else 0, ",ms" if master and open_door else "")
+    door = "s" if door_song and not open_door and placement >= RULES61_FROM else "1" if open_door else "0"
+    return "%s%s,%s,%s%s" % ("61:" if placement >= RULES61_FROM else "", forest, "open" if gate_open else "zelda", door, ",ms" if master and open_door else "")
 
 
 # (the checks taken by name, not by a map's actor: a character's gift by its key, a shop's shelves by its key (each
@@ -10989,8 +11010,9 @@ def overworld_table(variant):
     OWN_FROM) of OVERWORLD_RULES_FILE's variant; ({}, {}, {}) without it"""
     if variant not in _OVERWORLD_TABLE:
         try:
-            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), OVERWORLD_RULES_FILE), encoding="utf-8") as f:
-                table = json.load(f)["variants"][variant]
+            name, key = (OVERWORLD_RULES2_FILE, variant[3:]) if variant.startswith("61:") else (OVERWORLD_RULES_FILE, variant)
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), encoding="utf-8") as f:
+                table = json.load(f)["variants"][key]
             _OVERWORLD_TABLE[variant] = ({int(h): e["ways"] for h, e in table["by_actor"].items()}, table.get("named", {}),
                                          {int(h): ways for h, ways in table.get("own", {}).items()})
             _OVERWORLD_LATER[variant] = table.get("own_from", {})
@@ -12107,9 +12129,12 @@ def main():
     p.add_argument("--start-rupees", action="store_true", help="as rando_start_rupees=1: a new game starts with %d rupees" % START_RUPEES)
     p.add_argument("--if-changed", action="store_true", help="do nothing when the mod is already this seed's (the launcher, at Play)")
     p.add_argument("--dry-run", action="store_true", help="say what would change, write nothing")
+    p.add_argument("--ap-export", metavar="FILE", help="write the checks, their rules and the item pool of these settings for Archipelago (ap_export.py) to FILE, and stop before placing: as --dry-run, nothing of the game is written")
     p.add_argument("--wait", action="store_true", help="only wait until no other run of this tool is writing this game's seed, then end: "
                    "nothing read or written (the launchers, before they copy the seed there is)")
     a = p.parse_args()
+    if a.ap_export:   # (only reads: the export stops before placing, and nothing before it may write)
+        a.dry_run = True
     stop_if_cut_short(os.path.abspath(a.game) if a.game else os.path.dirname(os.path.abspath(a.romfs)))
     if a.wait:   # (a launcher closed by force leaves its tool running: the next Play waits for it before it copies the seed)
         one_at_a_time(os.path.abspath(a.game) if a.game else os.path.dirname(os.path.abspath(a.romfs)),
@@ -12129,12 +12154,9 @@ def main():
     which = which if 0 <= which <= 3 else 0
     keys_mode = keys_mode if 0 <= keys_mode <= 2 else 0
     stamp_path = os.path.join(mod, "rando_stamp.txt")
-    p.add_argument("--ap-export", metavar="FILE", help="write the checks, their rules and the item pool of these settings for Archipelago (ap_export.py) to FILE, and stop before placing: as --dry-run, nothing of the game is written")
     was_path = os.path.join(mod, FIRST_STAMP) if SECOND_GO else stamp_path
     # A seed made before the Major items setting, with --event-chests (its spoiler lists the gating items; it has no
     # stamp): the setting is turned on for it, so that the same seed is made again and not another under its save.
-    if a.ap_export:   # (only reads: the export stops before placing, and nothing before it may write)
-        a.dry_run = True
     try:
         old = "" if os.path.isfile(was_path) else open(os.path.join(mod, "spoiler.txt"), encoding="utf-8").read()
     except OSError:
@@ -12595,6 +12617,8 @@ def main():
         """a gift's (ages, place) for the Tracker and the door's step: GIFT_PLACES, the two scrubs' swapped from SCRUB_SWAP_FROM"""
         if placement >= SCRUB_SWAP_FROM and key in SCRUB_PLACES_SWAPPED:
             return SCRUB_PLACES_SWAPPED[key]
+        if placement >= RULES61_FROM and key in GIFT_PLACES_61:   # (RULES61_FROM: the Colossus fairy's way in)
+            return GIFT_PLACES_61[key]
         return GIFT_PLACES[key] if default is None else GIFT_PLACES.get(key, default)
     if a.ocarina:   # (the Fairy Ocarina: with Songs' Anywhere, ocarina_need)
         PROGRESSION = PROGRESSION | {OCARINA}
@@ -12684,6 +12708,8 @@ def main():
     wallets_more = fairy_wallet_gates([by_gift[g.key] for g in gifts.values() if g.key in by_gift], a.shops, placement)
     if wallets_more:   # (a fairy's price asks for a wallet, Shops off: the wallets are gating items, FAIRY_WALLETS_FROM)
         PROGRESSION = PROGRESSION | wallets_more
+    if placement >= RULES61_FROM and (any(s[1] == CHU for s in spots.values()) or any(g.item == CHU for g in gifts.values())):
+        PROGRESSION = PROGRESSION | {CHU}   # (a bombchu found: the rules' Bombchus, RULES61_FROM)
     if placement >= BOTTLE_FROM and any(g.item in (BOTTLE, MILK) for g in gifts.values()):   # (a bottle shuffled: a gating item, bug 84)
         PROGRESSION = PROGRESSION | {BOTTLE} | ({MILK} if any(g.item == MILK for g in gifts.values()) else frozenset())   # (COUNTS_AS)
     # (a string seed: the same on every Python 3. The seeds made before --event-chests keep their shuffle without it)
@@ -12840,7 +12866,8 @@ def main():
         needs = {h: ocarina_need(n, True) if h in lessons else n for h, n in needs.items()}
     door_needs = {door: needs.pop(key) for door, key in door_keys.items()}   # (the doors' stand-ins out of the checks)
     # (each overworld check by its own rule, placement 23: its table ways, through the items' own steps alone)
-    over_variant = overworld_variant(a.open_deku, a.open_forest, a.gate_open, a.open_door, a.master_sword and placement >= SWORD_FROM)
+    over_variant = overworld_variant(a.open_deku, a.open_forest, a.gate_open, a.open_door, a.master_sword and placement >= SWORD_FROM,
+                                     a.door_song, placement)
     over, over_named, _ = overworld_table(over_variant) if placement >= OVERWORLD_FROM else ({}, {}, {})
     over_own = overworld_own(over_variant, placement) if placement >= OVERWORLD_FROM else {}
     letter_actors, letter_named = letter_checks(over_variant)
@@ -12896,6 +12923,11 @@ def main():
                 made = step(made)
         elif h in gifts:
             made = over_rule(h, s[0], name=OVERWORLD_GIFTS.get(gifts[h].key)) if over and gifts[h].key in OVERWORLD_GIFTS else None
+            if made is None and over and placement >= RULES61_FROM and gifts[h].key in FAIRY_NAMED:   # (a Great Fairy's own rule, and its offering's wallet)
+                made = over_rule(h, s[0], name=FAIRY_NAMED[gifts[h].key])
+                if made is not None:
+                    price = by_gift.get(gifts[h].key, next(p for _, p, k in FAIRY_PRICES.values() if k == gifts[h].key))
+                    made = each(lambda w: w | wallet_need(price), made)
             if made is None and placement >= OWN_FROM and h in over_own:   # (a gift with a rule of our own: the secret scrubs' hearts)
                 made = over_rule(h, s[0])
             if gifts[h].key == CARD_GIFT.key and over and card_rescue_ways(over.get(CARD_CELL)):   # (the cells' rule, the card's own ways left out)
@@ -13271,6 +13303,17 @@ def main():
         holds = triforce_holds(spots, holds)
     if holds and pinned_spots:   # (a test pin: its item wherever it is, a dungeon item on a Gold Skulltula or in a pot too)
         holds = {h: v for h, v in holds.items() if h not in pinned_spots}
+    if a.ap_export:   # (Archipelago: the list its world needs, from the spots and rules a seed would be placed with: ap_export.py)
+        import ap_export
+        groups = ([("songs", frozenset(SONG_ITEMS), frozenset(lessons))] if a.songs == 1 else []) + (
+            [("rewards", frozenset(REWARD_ITEMS), frozenset(endings))] if a.dungeon_rewards else [])
+        export = ap_export.build(spots, needs if logic else {}, which, keys_mode, DUNGEON_ITEMS, loose, holds, groups, lesson_only,
+                                 kept_tokens, PROGRESSION, {k: v for k, v in COUNTS_AS.items() if k in PROGRESSION}, stamp.split("\n")[0], AREA_NAMES,
+                                 lambda item: ITEM_WORDS.get(item) or spaced(item) if item else "")
+        ap_export.write(a.ap_export, export)
+        print("Archipelago: %d checks (%d shuffled), %d items in the pool, written to %s. Nothing of the game written." % (
+            len(export["locations"]), sum(1 for x in export["locations"] if x["shuffled"]), sum(export["pool"].values()), a.ap_export))
+        return
     try:
         gives, stays, spheres = place(rng, collections.OrderedDict((h, tuple(s[:4])) for h, s in spots.items()), which, keys_mode,
                                       needs if logic else None,
@@ -13303,17 +13346,6 @@ def main():
     pin_swaps(spots, gives, read_pins(), lambda o, item: o not in shelves and o not in lesson_only and (not holds or o not in holds or item in holds[o]))
     # (Maps and compasses: Anywhere: the dungeon each now belongs to, DUNGEON_ITEMS_FILE)
     owners = dungeon_owners(random.Random("dungeon items:%d" % draw), spots, gives, loose & MAPS_LOOSE) if loose & MAPS_LOOSE else {}
-    if a.ap_export:   # (Archipelago: the list its world needs, from the spots and rules a seed would be placed with: ap_export.py)
-        import ap_export
-        groups = ([("songs", frozenset(SONG_ITEMS), frozenset(lessons))] if a.songs == 1 else []) + (
-            [("rewards", frozenset(REWARD_ITEMS), frozenset(endings))] if a.dungeon_rewards else [])
-        export = ap_export.build(spots, needs if logic else {}, which, keys_mode, DUNGEON_ITEMS, loose, holds, groups, lesson_only,
-                                 kept_tokens, PROGRESSION, {k: v for k, v in COUNTS_AS.items() if k in PROGRESSION}, stamp.split("\n")[0], AREA_NAMES,
-                                 lambda item: ITEM_WORDS.get(item) or spaced(item) if item else "")
-        ap_export.write(a.ap_export, export)
-        print("Archipelago: %d checks (%d shuffled), %d items in the pool, written to %s. Nothing of the game written." % (
-            len(export["locations"]), sum(1 for x in export["locations"] if x["shuffled"]), sum(export["pool"].values()), a.ap_export))
-        return
     for h, folder in pin_owners(spots, read_pins()).items():   # (a pinned map's or compass's dungeon: traded with the one that had it)
         other = next((o for o in sorted(owners) if owners[o] == folder and gives.get(o) == gives.get(h) and o != h), None)
         if h not in owners:

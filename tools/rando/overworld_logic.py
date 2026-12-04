@@ -27,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import dungeon_logic as D  # noqa: E402
 from oot_rando.logic.rules import Logic  # noqa: E402
+import oot_rando.logic.rules as R  # noqa: E402
 
 EXTRA_TRIED = [("Buy Deku Stick (1)", 1), ("Zeldas Letter", 1)]
 TRIED = D.TRIED + EXTRA_TRIED
@@ -38,7 +39,7 @@ EVENT_TYPES = ("Event", "Boss", "Drop")
 NAMED = ("GC Darunias Joy", "LW Target in Woods", "Deku Theater Skull Mask", "Deku Theater Mask of Truth", "ZD Diving Minigame",
          "LH Child Fishing", "LH Adult Fishing", "Market Shooting Gallery Reward", "Kak Shooting Gallery Reward",
          "Kak Anju as Child", "GF HBA 1000 Points", "GF HBA 1500 Points", "GC Rolling Goron as Adult", "ZD King Zora Thawed",
-         "GC Rolling Goron as Child", "Kak Man on Roof", "LW Skull Kid", "LW Ocarina Memory Game", "Market Lost Dog", "LH Lab Dive",
+         "GC Rolling Goron as Child", "Kak Man on Roof", "LW Skull Kid", "LW Ocarina Memory Game", "Market Lost Dog", "LH Lab Dive", "DMT Great Fairy Reward", "DMC Great Fairy Reward", "ZF Great Fairy Reward", "Colossus Great Fairy Reward", "HC Great Fairy Reward", "OGC Great Fairy Reward",
          "KF Shop Item 1", "Market Bazaar Item 1", "Market Potion Shop Item 1", "Market Bombchu Shop Item 1", "GC Shop Item 1",
          "ZD Shop Item 1", "Kak Bazaar Item 1", "Kak Potion Shop Item 1")
 # (bug 118, 2026-11-23) The remake's checks the other logic doesn't have (pinned to no location, or only to a pool of
@@ -60,13 +61,17 @@ def own_rules():
 
 FORESTS = ("open", "closed_deku", "closed")
 GATES = ("open", "zelda")
-DOORS = (True, False)
+DOORS = (True, False, "song")
+# (2026-12-04, bug 210) "song": the seed's Open Door of Time "With the Song of Time" (rando_seed.py DOOR_SONG): the door shut,
+# opened by the Song of Time on any ocarina. The engine's shut door asks can_play(Song_of_Time) with the Ocarina of Time,
+# which comes after the three stones: a young Link's door then asked for the stones. So its exit asks for SONG_DOOR alone.
+SONG_DOOR = "Song_of_Time and Ocarina"
 
 
 def variant_key(forest, gate, door, master=False):
     """the table's key; master: Shuffle the Master Sword (the engine's shuffle_master_sword), only with the Door of Time
     open, as the seed tool has it: ",ms" after the key"""
-    return "%s,%s,%d%s" % (forest, gate, 1 if door else 0, ",ms" if master else "")
+    return "%s,%s,%s%s" % (forest, gate, "s" if door == "song" else 1 if door else 0, ",ms" if master else "")
 
 
 class Over(D.Calc):
@@ -78,8 +83,21 @@ class Over(D.Calc):
                 raise ValueError("%s: no region %s" % (h, e["region"]))
             regions[e["region"]].setdefault("locations", {})[OWN_PREFIX + h] = e["rule"]
             self.data.location_table[OWN_PREFIX + h] = {"type": "Item", "scene": None, "vanilla": None, "categories": [e.get("area", "")]}
-        settings = dict(settings, open_forest=forest, open_kakariko=gate, open_door_of_time=door, shuffle_master_sword=bool(master))
-        self.logic = Logic(self.data, settings)
+        if door == "song":   # (bug 210: the door by the Song of Time, on any ocarina)
+            temple = next(r for r in self.data.regions if r["region_name"] == "Temple of Time")
+            if "Beyond Door of Time" not in temple.get("exits", {}):
+                raise ValueError("the Temple of Time has no exit to Beyond Door of Time")
+            temple["exits"]["Beyond Door of Time"] = SONG_DOOR
+        settings = dict(settings, open_forest=forest, open_kakariko=gate, open_door_of_time=door is True, shuffle_master_sword=bool(master))
+        pedestal = R.REMAKE_LOCATION_RULES.get("Master Sword Pedestal")
+        if pedestal is None:
+            raise ValueError("the remake has no rule of the Master Sword Pedestal")
+        if door == "song":   # (and the remake's pedestal rule, remake.json: the door open from the start or the stones and Zelda
+            R.REMAKE_LOCATION_RULES["Master Sword Pedestal"] = "True"   # met, which held time travel back to the stones all
+        try:                                                              # the same: past the door it is free. The engine reads
+            self.logic = Logic(self.data, settings)                       # the module's table, so it is put back after)
+        finally:
+            R.REMAKE_LOCATION_RULES["Master Sword Pedestal"] = pedestal
         self.ages_now = None
         tried = {name for name, _ in TRIED}
         self.fixed = {}
@@ -102,8 +120,9 @@ class Over(D.Calc):
     def reached(self, dungeon, held):
         counts = dict(self.always)
         counts.update({k: v for k, v in held.items() if v})
+        D.chu_held(counts, held)
         state = self.logic.new_state(counts)
-        state, _, _ = self.logic.sweep(self.fixed, state)
+        state, _, _ = self.logic.sweep(D.chu_fixed(self.fixed, held), state)
         return {loc for loc in self.locations["overworld"] if self.logic.accessible(state, loc)}
 
     def ways(self, dungeon, loc, full):
@@ -147,10 +166,15 @@ def own_ways(rules, since):
             if k.startswith(OWN_PREFIX) and own[k[len(OWN_PREFIX):]].get("from") == since}
 
 
+def door_of(word):
+    """a variant key's door word: True (open), False (shut, the stones' way), "song" (by the Song of Time, bug 210)"""
+    return "song" if word == "s" else word == "1"
+
+
 def add_from(since, key):
     """one variant's ways of the rules first used from placement since, worked out alone"""
     forest, gate, door = key.split(",")[:3]
-    calc = Over(forest, gate, door == "1", key.endswith(",ms"))
+    calc = Over(forest, gate, door_of(door), key.endswith(",ms"))
     calc.locations["overworld"] = {OWN_PREFIX + h for h, e in own_rules().items() if e.get("from") == since}
     return own_ways(calc.rules(), since)
 
@@ -162,7 +186,7 @@ def letter_checks(key):
     """one variant's checks that can't be reached without Ruto's Letter, which the rest counts as held: {"actors": [an actor's
     hash in decimal (one of a pool: when any of its places is), our own rules' too], "named": [...]}"""
     forest, gate, door = key.split(",")[:3]
-    calc = Over(forest, gate, door == "1", key.endswith(",ms"))
+    calc = Over(forest, gate, door_of(door), key.endswith(",ms"))
     full = {name: top for name, top in TRIED}
     have = calc.reached("overworld", full)
     del calc.always[LETTER]
@@ -194,7 +218,7 @@ def main():
     out = {}
     for key in wanted:
         forest, gate, door = key.split(",")[:3]
-        calc = Over(forest, gate, door == "1", key.endswith(",ms"))
+        calc = Over(forest, gate, door_of(door), key.endswith(",ms"))
         rules = calc.rules()
         out[key] = {"by_actor": D.by_actor({"overworld": {k: v for k, v in rules.items() if not k.startswith(OWN_PREFIX)}}, calc.pins),
                     "named": {n: rules[n] for n in NAMED if n in rules},
