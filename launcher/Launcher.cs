@@ -6063,20 +6063,23 @@ class LauncherForm : Form {
     readonly HashSet<string> pendingSwatches = new HashSet<string>();
     readonly List<Selector> modelRows = new List<Selector>();
     float cosmeticsBase;   // (the list's height without the characters' rows)
+    // (the owner, 2026-12-03: the characters' looks hidden until they work; true shows them again)
+    const bool ShowModelSwaps = false;
     void BuildCosmeticPage(float x0, float colW) {
         float y = 112;
         y = CosmeticSection(x0, colW, y, "COLOURS", "tunics, hearts, magic, shields and swords", Theme.Cyan, CosmeticRows);
         y = CosmeticSection(x0, colW, y, "SHIELDS", "one shield shown as another", Theme.Cyan, ShieldRows);
+        float beforeModels = y;
         widgets.Add(new Heading { Text = "EXPERIMENTAL", Sub = "the characters' looks: most of them do not work yet", Accent = RandoLayout.Experimental,
-                                  Page = CosmeticPage, Scrolls = true, R = new RectangleF(x0, y, colW * 2 + 14, 28), HomeY = y });
+                                  Page = ShowModelSwaps ? CosmeticPage : NoPage, Scrolls = true, R = new RectangleF(x0, y, colW * 2 + 14, 28), HomeY = y });
         y += 34;
         modelsSwitch = new Selector { Key = "models_experimental", Label = "Character model swaps", Items = new[] { "Off", "On" }, Values = new[] { 0, 1 },
                                       HelpText = "Shows Link, Zelda, Malon and the others as other characters. Experimental: most swaps do not work yet and can look broken. Off puts every character back to its own look.",
-                                      Page = CosmeticPage, Scrolls = true, HomeY = y, R = new RectangleF(x0, y, colW, 45) };
+                                      Page = ShowModelSwaps ? CosmeticPage : NoPage, Scrolls = true, HomeY = y, R = new RectangleF(x0, y, colW, 45) };
         modelsSwitch.Changed = s => { ShowModels(); if (!loading && s.Index == 0) { foreach (var m in modelRows) m.Set(0, false); SaveCosmetics(); } };
         widgets.Add(modelsSwitch);
         y += 47;
-        cosmeticsBase = y - 2;
+        cosmeticsBase = ShowModelSwaps ? y - 2 : beforeModels - 2;   // (hidden: the page ends after Shields)
         AddSelectors(CharacterRows, CosmeticPage, x0, colW, cosmetics, 47, 45, true);
         for (int i = 0; i < CharacterRows.Length; i++) {
             var s = cosmetics[(string)CharacterRows[i][0]];
@@ -6101,7 +6104,7 @@ class LauncherForm : Form {
         return y + (rows.Length + 1) / 2 * 47 + 12;
     }
     void ShowModels() {
-        bool on = modelsSwitch.Index == 1;
+        bool on = ShowModelSwaps && modelsSwitch.Index == 1;
         foreach (var s in modelRows) s.Page = on ? CosmeticPage : NoPage;
         // (from the Cosmetics view's own top: made at the start, RandoView was the Randomizer page's, 46 lower, and the list
         //  stopped 46 short, the Experimental heading's switch out of reach, the owner, 2026-11-23)
@@ -6632,6 +6635,8 @@ class LauncherForm : Form {
         string lang = ReadLanguage();
         for (int i = 0; i < Languages.Length; i++) if (string.Equals(Languages[i][0], lang, StringComparison.OrdinalIgnoreCase)) langSel.Index = i;
         if (modelsSwitch != null) { modelsSwitch.Index = modelRows.Exists(m => m.Index > 0) ? 1 : 0; ShowModels(); }
+        // (hidden: a swap left on from before goes back to its own look, so nothing hidden stays active)
+        if (!ShowModelSwaps && modelRows.Exists(m => m.Index > 0)) { foreach (var m in modelRows) m.Set(0, false); SaveCosmetics(); }
         loading = false;
     }
 
