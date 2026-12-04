@@ -5,9 +5,12 @@ map alone places are changed by data: the three tentacles. Stage 1a: the rules a
 a child's way and the Boomerang).
 
 Game-free: the seed's function on a made-up pack, and the seed tool's, the game's side's and the launcher's text read.
-- the tentacle's rates: Arrow and Hookshot made the Boomerang's 1.0 where they are, the file and the pack the same size,
-  every other byte and every other file of the pack as it was; done twice, nothing more;
-- a pack without the rates' file, with the rates in two maps or none, or with the Boomerang's not 1 stops the seed;
+- the tentacle's file: the plain damage calculator for its own (which goes by no rates: the owner's test, 2026-12-03, with
+  the rates alone changed and the packs loaded), the Boomerang's, the Bow's and the Hookshot's rates 1.0 and every other
+  0.0, changed where they are, the file and the pack the same size, every other file of the pack as it was; done twice,
+  nothing more;
+- a pack without the rates' file, with the rates in two maps or none, with the Boomerang's not 1, or with the calculator
+  not named twice stops the seed;
 - only the three tentacle packs are changed (not Barinade's, the jellyfish's or a switch's: other maps place those);
 - the setting: read from the options file, an argument, on the stamp's second line; the door and the packs only with it;
   a file beside the seed tells the game's side, which sends an adult in only with it; seeds made before written again;
@@ -32,12 +35,14 @@ def check(ok, what):
         print("FAIL: " + what)
 
 
-def rates(pairs):
-    """a made-up file with one map keyed by hashes (node 0x20): [(type's name, its rate)]"""
+def rates(pairs, calcs=(S.JABU_ADULT_OWN_CALC, S.JABU_ADULT_OWN_CALC)):
+    """a made-up file with one map keyed by hashes (node 0x20): [(type's name, its rate)], and the calculators' kinds as a
+    dictionary's entries (key, type 0xD3, value)"""
     body = b"".join(struct.pack("<If", S.murmur3(n.encode()), v) for n, v in pairs)
     types = bytes([0xD2] * len(pairs))
     node = bytes([0x20]) + len(pairs).to_bytes(3, "little") + body + types + b"\0" * (-len(types) % 4)
-    return b"YB\x07\x00" + b"\x11" * 12 + node + b"\x22" * 8
+    calc = b"".join(b"\x01\x00\x00\xd3" + struct.pack("<I", kind) for kind in calcs)
+    return b"YB\x07\x00" + b"\x11" * 12 + calc + node + b"\x22" * 8
 
 
 def pack(files):
@@ -61,16 +66,22 @@ def main():
     now = S.jabu_adult_rates(was)
     check(len(now) == len(was), "the pack's size changed")
     check(rate(now, "Arrow") == 1.0 and rate(now, "Hookshot") == 1.0, "the Bow's or the Hookshot's rate is not the Boomerang's")
-    check([rate(now, n) for n in ("Body", "Boomerang", "Hammer", "Bomb")] == [1.0, 1.0, 0.0, 1.0], "another rate was changed")
+    check([rate(now, n) for n in ("Body", "Boomerang", "Hammer", "Bomb")] == [0.0, 1.0, 0.0, 0.0],
+          "a rate other than the Boomerang's, the Bow's and the Hookshot's is not 0 (their own calculator let a sword's 1.0 do nothing)")
+    plain = bytes((0xD3,)) + struct.pack("<I", S.murmur3(S.JABU_ADULT_PLAIN_CALC.encode()))
+    own = bytes((0xD3,)) + struct.pack("<I", S.JABU_ADULT_OWN_CALC)
+    made = S.sarc_read(now)[S.JABU_ADULT_RATES]
+    check(made.count(plain) == 2 and made.count(own) == 0, "the tentacle keeps a damage calculator of its own (it goes by no rates: the owner's test)")
     a, b = S.sarc_read(was), S.sarc_read(now)
     check(a[other[0]] == b[other[0]] and set(a) == set(b), "another file of the pack was changed")
     changed = [i for i in range(len(a[S.JABU_ADULT_RATES])) if a[S.JABU_ADULT_RATES][i] != b[S.JABU_ADULT_RATES][i]]
-    check(len(changed) == 4, "more than the two rates changed (%d bytes)" % len(changed))
+    check(0 < len(changed) <= 6 * 4, "more than the rates and the two calculators changed (%d bytes)" % len(changed))
     check(S.jabu_adult_rates(now) == now, "done twice, it changes the pack again")
     for bad, what in ((pack([other]), "a pack without the rates' file"),
                       (pack([(S.JABU_ADULT_RATES, rates(game) + rates(game)[16:])]), "the rates in two maps"),
                       (pack([(S.JABU_ADULT_RATES, rates([("Body", 1.0), ("Bomb", 1.0)]))]), "no map with the three types"),
-                      (pack([(S.JABU_ADULT_RATES, rates([("Boomerang", 0.5), ("Arrow", 0.0), ("Hookshot", 0.0)]))]), "the Boomerang's rate not 1")):
+                      (pack([(S.JABU_ADULT_RATES, rates([("Boomerang", 0.5), ("Arrow", 0.0), ("Hookshot", 0.0)]))]), "the Boomerang's rate not 1"),
+                      (pack([(S.JABU_ADULT_RATES, rates(game, calcs=(S.JABU_ADULT_OWN_CALC,)))]), "the calculator's kind named once, not twice")):
         try:
             S.jabu_adult_rates(bad)
             check(False, "%s: the seed went on" % what)
@@ -88,7 +99,7 @@ def main():
           "the door or the tentacles' rates are made without the setting")
     check("jabu_flag = os.path.join(mod, JABU_ADULT_FLAG)" in seed and "elif os.path.exists(jabu_flag):" in seed,
           "the seed does not tell the game's side (its file written with the setting, removed without)")
-    check(S.FIXES_VERSION >= 126, "seeds made before are not written again")
+    check(S.FIXES_VERSION >= 127, "seeds made before are not written again")
     host = open(os.path.join(ROOT, "host", "hos_main.c"), encoding="utf-8").read()
     fn = host[host.index("static void oot_jabu_adult(Ctx *c, uint64_t actor, const char *map) {"):]
     fn = fn[:fn.index("\n}\n")]
