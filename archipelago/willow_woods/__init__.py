@@ -18,7 +18,18 @@ from Fill import fill_restrictive
 from Options import FreeText, PerGameCommonOptions
 from worlds.AutoWorld import World
 
+from worlds.LauncherComponents import Component, Type, components, launch as launch_component
+
 from . import logic
+
+
+def launch_client(*args: str):
+    """Archipelago's Launcher's "Willow Woods Client": client.py"""
+    from .client import launch
+    launch_component(launch, name="WillowWoodsClient", args=args)
+
+
+components.append(Component("Willow Woods Client", func=launch_client, component_type=Type.CLIENT))
 
 
 def read_catalog():
@@ -148,10 +159,11 @@ class WillowWoodsWorld(World):
             own, foreign = self.list.may_hold(loc.check)
             never = self.list.never(loc.check)
             group = loc.check["group"]
+            passing = loc.check.get("passing")   # (there only for a while: nothing anyone needs, ap_export)
 
-            def fits(item, own=own, foreign=foreign, group=group, never=never):
+            def fits(item, own=own, foreign=foreign, group=group, never=never, passing=passing):
                 if item.player != player:
-                    return foreign and group is None
+                    return foreign and group is None and not (passing and (item.advancement or item.useful))
                 if group_items.get(item.name) != group:
                     return False
                 return item.name not in never and (own is None or item.name in own)
@@ -182,7 +194,7 @@ class WillowWoodsWorld(World):
         out = {"format": "willow-woods-archipelago", "version": 1, "seed": self.multiworld.seed_name, "slot": self.player_name,
                "settings": self.list.data["settings"], "placements": placements,
                "receive": {name: next((i for i in sorted(self.list.data["items"]) if self.list.name(i) == name), None)
-                           for name in sorted({it.name for it in self.multiworld.itempool if it.player == self.player})}}
+                           for name in sorted({self.list.name(i) for i in self.list.data["items"] if i})}}   # (every item it may be sent: starting items too)
         path = os.path.join(output_directory, "%s.apww.json" % self.multiworld.get_out_file_name_base(self.player))
         with open(path, "w", encoding="utf-8") as f:
             json.dump(out, f, indent=1, ensure_ascii=False)

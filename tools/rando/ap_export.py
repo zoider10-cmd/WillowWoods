@@ -20,7 +20,9 @@ The file is JSON:
                anything, else the items it may be given), only (true: a spot of place()'s `only`, a lesson that
                holds one of its few items and no junk: filled first), never (items it may not hold, whatever
                may_hold says: the doubled magic on a shelf), group (null, or the name of a group of items it shares
-               only with the group's other spots: songs, rewards)
+               only with the group's other spots: songs, rewards), passing (true: a check there only for a while,
+               the rainy Kakariko's: another player's item there is filler only, as ours is junk only, so that
+               nothing anyone needs is lost with it)
   pool         {item: how many}, the items of the shuffled checks
   fixed        [{rule, item}]: places that are not checks and keep an item the rules count (a Gold Skulltula that
                keeps its token)
@@ -39,7 +41,7 @@ same.
 import collections
 import json
 
-AP_EXPORT_VERSION = 4   # (2: items, goal, keyrings; 3: only; 4: never)
+AP_EXPORT_VERSION = 5   # (2: items, goal, keyrings; 3: only; 4: never; 5: away, passing)
 
 
 def rule_ways(need):
@@ -75,13 +77,16 @@ def spot_kind(s):
 
 
 def build(spots, needs, which, keys_mode, dungeon_items, loose, holds, groups, only, fixed_more, progression,
-          counts_as, settings, area_names, item_words, namer=None, item_title=None, goal=None, keyrings=False, never=None):
+          counts_as, settings, area_names, item_words, namer=None, item_title=None, goal=None, keyrings=False, never=None,
+          away=None, passing=frozenset()):
     """The export as a dict. spots: {hash: [area, item, dungeon, why it stays, kind or actor file, position or name,
     event]} (rando_seed.main), needs: {hash: rule}, which and keys_mode as place() takes them, holds {hash: items},
     groups [(name, items, hashes)], only {hash: (items, more items)}, fixed_more [(rule, item)]. namer: None, or
     (hash, spot) -> what the check is in words, or None for the plain words (a gift's own name, "Chest (<item>)").
     item_title: item -> its name in words for the items table (default item_words); goal: the goal's dict (default
-    Ganon); keyrings: Key rings is on."""
+    Ganon); keyrings: Key rings is on. away: {hash: why}, spots of the shuffle that are no checks in the game (the
+    child's copy of a chest a child never reaches, rando_seed.AGE_NEVER): they keep their item there, as nothing can
+    be found at them. passing: the hashes of checks there only for a while (rando_seed.RAINY_ONLY)."""
     locations, pool = [], collections.Counter()
     group_of = {h: name for name, _, hashes in groups for h in hashes}
     for h, s in spots.items():
@@ -91,6 +96,8 @@ def build(spots, needs, which, keys_mode, dungeon_items, loose, holds, groups, o
             why = "not this Chests setting's"
         if not why and keys_mode == 0 and item in dungeon_items and item not in loose:
             why = "a dungeon's key, map or compass (Dungeon keys: Off)"
+        if not why and h in (away or {}):
+            why = away[h]
         kind = spot_kind(s)
         words = namer(h, s) if namer else None
         if not words:
@@ -105,6 +112,7 @@ def build(spots, needs, which, keys_mode, dungeon_items, loose, holds, groups, o
             "id": "%016x" % h, "name": name, "area": area, "area_name": area_name, "kind": kind, "vanilla": item,
             "position": place_of(s), "dungeon": dungeon, "shuffled": not why, "why": why or None, "rule": rule_ways(needs.get(h)),
             "may_hold": sorted(may) if may is not None else None, "never": sorted((never or {}).get(h, ())), "only": h in only, "group": group_of.get(h),
+            "passing": h in passing,
         })
         if not why:
             pool[item] += 1

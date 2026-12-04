@@ -9902,7 +9902,7 @@ SKULL_GO = {0x0d53e429a1ef383d: (56.5, 104.0, -18.2), 0x845ba51dc18c855e: (82.7,
             0xa6a4e87da18fa678: (-147.9, 124.0, 324.9)}
 
 
-def check_lines(chests, skulls, gifts=(), holes=None):
+def check_lines(chests, skulls, gifts=(), holes=None, ids=None):
     """The checks file's lines. chests, skulls and gifts: [(area (the Banc folder), position, ages, what its rule asks
     for, its name, its actor's hash)]; a chest or a Gold Skulltula without a name is "Chest" or "Gold Skulltula". The
     name is the line's kind; those of an area that are the same are numbered, by place. By the area's name, the
@@ -9911,7 +9911,9 @@ def check_lines(chests, skulls, gifts=(), holes=None):
     the item it gives (a seventh of a tuple): the game's side marks a check collected when its item is given near it.
     A line with neither ends after what the rules ask for. An eighth of a tuple is where Link is put to go to the
     check, when that is not the check's own place (a chest's front): a field more, "x y z". holes: {a folder:
-    grottos()}: a check in a grotto has one field more after that, the hole in the field (way_in), "x y z"."""
+    grottos()}: a check in a grotto has one field more after that, the hole in the field (way_in), "x y z". ids: None, or a
+    list that is given, line by line in the file's order, each line's own spot hash (a ninth of a tuple, else its actor's
+    hash): Archipelago's id of the check (AP_CHECKS)."""
     rows = []
     for order, plain, those in ((0, "Chest", chests), (1, "Gold Skulltula", skulls), (2, "", gifts)):
         for area, pos, ages, need, *more in those:
@@ -9926,7 +9928,8 @@ def check_lines(chests, skulls, gifts=(), holes=None):
             rows.append([AREA_NAMES.get(area, area).replace("|", "/")[:47], (name[:1].upper() + name[1:]).replace("|", "/"), area, ages, pos,
                          "/".join(rule_text(way) for way in (need if isinstance(need, Either) else (need,))),
                          order, more[1] if len(more) > 1 else None,
-                         more[2] if len(more) > 2 else "", (more[3] if len(more) > 3 else None) or (tuple(pos) if hole else None), hole])
+                         more[2] if len(more) > 2 else "", (more[3] if len(more) > 3 else None) or (tuple(pos) if hole else None), hole,
+                         more[4] if len(more) > 4 else more[1] if len(more) > 1 else None])
     too_long = [r for r in rows if len(r[5]) > CHECK_NEED]
     if too_long:   # (the menu's and the game's side read a rule of CHECK_NEED letters, commas and slashes at most)
         raise ValueError("a rule of %s is %d letters long, more than the %d the tracker reads" % (too_long[0][1], len(too_long[0][5]), CHECK_NEED))
@@ -9941,12 +9944,14 @@ def check_lines(chests, skulls, gifts=(), holes=None):
             count[(r[0], r[1])] += 1
             r[1] = r[1][:CHECK_NAME - 4] + " #%d" % count[(r[0], r[1])]
         r[1] = r[1][:CHECK_NAME]
+    if ids is not None:
+        ids.extend(r[11] for r in rows[:CHECK_ROWS])
     return ["# The checks of this seed, one by one, for the Tracker tab: <area>|<kind>|<folder>|<ages>|<x> <y> <z>|<the rules ask for>[|<the actor's hash>[|<the item it gives>[|<where Link is put>[|<its grotto's hole>]]]]"] + [
         "%s|%s|%s|%s|%.1f %.1f %.1f|%s%s%s%s%s" % (name, kind, area, ages, pos[0], pos[1], pos[2], need,
                                                  "" if key is None and not given and not stand else "|-" if key is None else "|%016x" % key,
                                                  "|" + given if given else "|-" if stand else "", "|%.1f %.1f %.1f" % tuple(stand) if stand else "",
                                                  "|%.1f %.1f %.1f" % tuple(hole) if hole else "")
-        for name, kind, area, ages, pos, need, _, key, given, stand, hole in rows[:CHECK_ROWS]]
+        for name, kind, area, ages, pos, need, _, key, given, stand, hole, _own in rows[:CHECK_ROWS]]
 
 
 # ---- Hints from the Gossip Stones (rando_hints, asked for 2026-11-18) ----
@@ -11737,6 +11742,10 @@ def holds_match(kinds, items):
 # in the file: they stay as they are.
 AP_FORMAT = "willow-woods-archipelago"
 AP_FILE = "archipelago.txt"
+# Beside it, AP_CHECKS: each line of the checks file (the Tracker's, CHECKS: the game counts its lines from 0, the "#"
+# line left out, and rando/collected.txt names a check collected by that number) with its check's id in Archipelago
+# (the spot's hash, as the placements name it). The client reads it to send what the player found.
+AP_CHECKS = "archipelago_checks.txt"
 # A game folder plays an Archipelago game while rando\AP_GAME_FILE is there (a copy of the player's <name>.apww.json,
 # put there by --ap-use; --ap-leave sets it aside): every run of this tool, the launcher's Play too, builds from it as
 # --ap-placements does. Its seed's stamp carries the game's mark on its first line (" archipelago <seed>-<the file's
@@ -11810,7 +11819,15 @@ def ap_shows(kind):
     return os.environ.get("RANDO_TEST_AP_LOOK") != "0" and kind not in TRIFORCE_NOT_YET
 
 
-def ap_gives(path, spots, needs, which, keys_mode, loose, holds, only, settings):
+def ap_away(spots, placement):
+    """(away, passing) for the list (ap_export.build): the spots of the shuffle no one can open in the game (AGE_NEVER: off
+    the Tracker, check_listed), by why, and the checks there only for a while (RAINY_ONLY, from RAINY_FROM)"""
+    away = {h: "never reached in the game (AGE_NEVER)" for h in spots if not check_listed(h, placement)}
+    passing = frozenset(h for h in RAINY_ONLY if h in spots) if placement >= RAINY_FROM else frozenset()
+    return away, passing
+
+
+def ap_gives(path, spots, needs, which, keys_mode, loose, holds, only, settings, placement=PLACEMENT):
     """(gives, stays, foreign) from an Archipelago game's file, as place() returns its first two: {hash: item} of the
     checks taking part, how many stay for each reason; foreign {hash: (the item's name, its player's, its stand-in,
     whether it is progression, the check's area)}. Stops when the file is not this seed's settings' or misses a check."""
@@ -11830,7 +11847,7 @@ def ap_gives(path, spots, needs, which, keys_mode, loose, holds, only, settings)
                  "made with (rando_seed.py --ap-export), or leave Archipelago (rando_seed.py --ap-leave: the game folder's "
                  "rando\\%s is set aside). Nothing written." % (os.path.basename(path), data.get("settings"), settings, AP_GAME_FILE))
     export = ap_export.build(spots, needs, which, keys_mode, DUNGEON_ITEMS, loose, holds or {}, [], only or {}, [], frozenset(), {}, settings, {},
-                             lambda item: item)
+                             lambda item: item, away=ap_away(spots, placement)[0])
     placements = data.get("placements") or {}
     gives, stays, foreign = {}, collections.Counter(), {}
     taking_part = set()
@@ -11898,6 +11915,12 @@ def ap_leave(game):
         return False
     os.replace(there, there + ".left")
     return True
+
+
+def ap_check_lines(ids):
+    """AP_CHECKS' lines: <the Tracker line's number>|<its check's hash>, "-" for a line without one"""
+    return ["# The Tracker's checks (checks.txt, its lines counted from 0 without this one) by their Archipelago id: <line>|<the check's hash>"] + [
+        "%d|%s" % (i, "-" if h is None else "%016x" % h) for i, h in enumerate(ids)]
 
 
 def ap_lines(foreign):
@@ -13539,10 +13562,12 @@ def main():
                 return None
             return here("Chest", MAGIC_JUNK if h == magic_chest else triforce_was.get(h, s[1]).split("@")[0])   # (a key's tag: the key, key_tags)
         never = {h: [MAGIC_DOUBLE] for h in shelves} if a.magic else {}   # (no magic on a shelf: see the swap after place())
+        away, passing = ap_away(spots, placement)
         export = ap_export.build(spots, needs if logic else {}, which, keys_mode, DUNGEON_ITEMS, loose, holds, groups, lesson_only,
                                  kept_tokens, PROGRESSION, {k: v for k, v in COUNTS_AS.items() if k in PROGRESSION}, ap_settings_line, AREA_NAMES,
                                  lambda item: ITEM_WORDS.get(item) or spaced(item) if item else "", ap_words, ap_title,
-                                 {"kind": "triforce", "pieces": a.triforce_need} if a.triforce else {"kind": "ganon"}, a.keyrings, never)
+                                 {"kind": "triforce", "pieces": a.triforce_need} if a.triforce else {"kind": "ganon"}, a.keyrings, never,
+                                 away, passing)
         ap_export.write(a.ap_export, export)
         print("Archipelago: %d checks (%d shuffled), %d items in the pool, written to %s. Nothing of the game written." % (
             len(export["locations"]), sum(1 for x in export["locations"] if x["shuffled"]), sum(export["pool"].values()), a.ap_export))
@@ -13550,7 +13575,7 @@ def main():
     ap_foreign, ap_made = {}, None   # (Archipelago: a check holding another player's item -> (its name, their name, its stand-in))
     if a.ap_placements:
         ap_gave, ap_stays, ap_foreign = ap_gives(a.ap_placements, spots, needs if logic else {}, which, keys_mode, loose, holds, lesson_only,
-                                                 ap_settings_line)
+                                                 ap_settings_line, placement)
         ap_made = (ap_gave, ap_stays, None)
         shown = sum(1 for f in ap_foreign.values() if f[2] == AP_ITEM)
         print("Archipelago: %d checks given their items from %s, %d of them another player's (%d shown as one, %d with a junk stand-in: a shelf's or a scrub's)" % (
@@ -15482,6 +15507,7 @@ def main():
             f.write("\n".join(ap_lines(ap_foreign)) + "\n")
     with open(os.path.join(mod, CHECKS), "w", encoding="utf-8", newline="\n") as f:   # (for the Tracker tab's Go there)
         skull_need = skull_asks
+        line_ids = []
         gift_key = gift_keys([h for h, g in gifts.items() if h in gives and g.key in GIFT_PLACES], list(spots))
         named = lambda kind, h, area, pos, item="": check_name(kind, item, about.get(h, {}), pos, exits[area], sub_areas[area])
         f.write("\n".join(check_lines([(spots[h][0], spots[h][5], user_ages(CHEST_AGES.get(h) or check_ages(maps[h]), user_found.get(h)), tneeds[h], named("Chest", h, spots[h][0], spots[h][5], MAGIC_JUNK if h == magic_chest else triforce_was.get(h, spots[h][1])), h, gives[h],
@@ -15495,11 +15521,14 @@ def main():
                                       [(pieces[h][0], pieces[h][1], user_ages(check_ages(maps[h]), user_found.get(h)), tracked(h, needs.get(h) or heart_asks(h), bosses.get(h)),
                                         "Heart Container, " + BOSS_HEARTS[bosses[h]][1] if h in bosses else SUN_NAME if h in suns else RUTO_NAME if h in rutos else named("Piece of Heart", h, pieces[h][0], pieces[h][1]), h,
                                         heart_drops.get(h, piece_own(h))) for h in pieces],
-                                      [(g.area, gift_place(g.key)[1], gift_place(g.key)[0], tneeds[h], g.name, gift_key[h], gives[h], GIFT_STAND.get(g.key))
+                                      [(g.area, gift_place(g.key)[1], gift_place(g.key)[0], tneeds[h], g.name, gift_key[h], gives[h], GIFT_STAND.get(g.key), h)
                                        for h, g in gifts.items() if h in gives and g.key in GIFT_PLACES] +
-                                      [(shop.areas[0], shop.place, shop.ages, needs[h], gifts[h].name, None, gives[h])
+                                      [(shop.areas[0], shop.place, shop.ages, needs[h], gifts[h].name, None, gives[h], None, h)
                                        for h, (shop, _, _) in shelves.items() if h in gives],
-                                      holes={folder: grottos(marks_) for folder, marks_ in hole_marks.items()})) + "\n")
+                                      holes={folder: grottos(marks_) for folder, marks_ in hole_marks.items()}, ids=line_ids)) + "\n")
+    if a.ap_placements:   # (Archipelago: each Tracker line's check by its id, for the client: AP_CHECKS)
+        with open(os.path.join(mod, AP_CHECKS), "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(ap_check_lines(line_ids)) + "\n")
     ways = check_ways(os.path.join(mod, CHECKS))   # (the Tracker tab's directions to a check: CHECK_WAYS)
     with open(os.path.join(mod, CHECK_WAYS), "w", encoding="utf-8", newline="\n") as f:
         f.write("".join("%s|%s\n" % w for w in ways))

@@ -144,7 +144,7 @@ def main():
     check("never = {h: [MAGIC_DOUBLE] for h in shelves} if a.magic else {}" in src, "the list does not keep the doubled magic off the shelves")
     check("if not a.ap_placements and not a.ap_export and os.path.isfile(ap_game):" in src, "a game folder's Archipelago game is not built from at each run")
     check('stamp = first + " archipelago " + ap_mark(a.ap_placements)' in src, "an Archipelago seed's stamp has not its mark: Play would take it for the plain seed")
-    check(src.count("ap_settings_line)") >= 1 and "kept_tokens, PROGRESSION, {k: v for k, v in COUNTS_AS.items() if k in PROGRESSION}, ap_settings_line," in src,
+    check(src.count("ap_settings_line, placement)") >= 1 and "kept_tokens, PROGRESSION, {k: v for k, v in COUNTS_AS.items() if k in PROGRESSION}, ap_settings_line," in src,
           "the list or the placements are compared with a stamp that has the mark")
     print("ok: a seed from Archipelago's placements")
 

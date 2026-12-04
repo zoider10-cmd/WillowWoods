@@ -2,7 +2,8 @@
 
 `willow_woods/` is an [Archipelago](https://github.com/ArchipelagoMW/Archipelago) world for the randomizer. It
 decides where every player's items go in a multiworld. **The game cannot play its result yet**: the seed tool builds
-a seed from it (below), but nothing sends checks or receives items yet. The plan, and what the other two randomizers of this remake do: `share/design-archipelago-research.md`
+a seed from it (below), and the client (below) sends the checks found and puts the items received in a mailbox, but
+the game does not yet give what is in the mailbox. The plan, and what the other two randomizers of this remake do: `share/design-archipelago-research.md`
 (on the PC; not in the repository).
 
 ## Building a seed from a generated game
@@ -33,6 +34,31 @@ and "Archipelago sends it to its player." (the camera hid the mask there); a pot
 Princess Mask, which lay on the ground and, touched, was held up turning over Link with those words; no crash. Tried only into a scratch folder (2026-12-04): a game of the owner's settings and
 ChecksFinder; 931 checks given their items, 25 of them ChecksFinder's; every one of our items the Tracker's list
 shows (783) was where Archipelago put it.
+
+## The client and the mailbox (started 2026-12-04)
+
+`willow_woods/client.py`, "Willow Woods Client" in Archipelago's Launcher, or from Archipelago's folder:
+`.venv/Scripts/python -m worlds.willow_woods.client --game "<game folder>" --connect <host:port>` (`/game <folder>` in
+its window). It connects as the game file's slot and looks at the game folder once a second:
+
+- **Checks:** the game's record of the checks found, `rando/collected.txt`, by its Tracker line numbers; the seed tool
+  writes `mods/rando-seed/archipelago_checks.txt` beside an Archipelago seed, each line's check by its id. Each one
+  collected is sent to the room. Nothing is sent from a plain seed, another room's seed (the stamp's mark names the
+  room), or a record of another seed.
+- **Items:** every item the room sends (the other players' finds and the starting items) is written, whole each time, to
+  `rando/ap_inbox.txt`: `<n>|<the game's item>|<who sent it>|<its name>`, a key with its dungeon (`@FireTemple`).
+  **The game's side is still to come:** giving the items past a count kept in the save.
+- **Goal:** a Triforce Hunt is won when the record holds the pieces asked for (as the game counts them); Ganon's goal
+  waits for the game's side.
+
+`willow_woods/mailbox.py` reads and writes those files without Archipelago (`tests/test_ap_mailbox.py`). Tried
+2026-12-04 on this PC with a local room (Archipelago's MultiServer, the owner's settings and ChecksFinder) and a
+made-up record of five checks in a scratch game folder: the five were sent (three of them ChecksFinder's items, which
+the room gave it), and all 25 items ChecksFinder's checks held for us came into the mailbox, each with its game item.
+
+The list leaves out the child's copy of a Gerudo Valley chest no child reaches (it is not on the Tracker either), and
+the rainy Kakariko's windmill chest, there only for a while, takes no other player's item anyone needs. Lists made
+before (version 4) are refused: make them again with `--ap-export`.
 
 ## How it gets its checks
 

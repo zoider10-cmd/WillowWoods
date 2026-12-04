@@ -109,7 +109,7 @@ class Player:
     """One player's list, read against the catalog: names, the pool, each location's rule and what it may hold."""
 
     def __init__(self, data, catalog):
-        if data.get("version", 0) < 4:
+        if data.get("version", 0) < 5:
             raise ValueError("the list is from an older seed tool (version %s): make it again with --ap-export" % data.get("version"))
         self.data = data
         self.progressive = " progressive 1" in " " + data["settings"]

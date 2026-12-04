@@ -37,7 +37,7 @@ ITEMS = {"Item_Hookshot": "Hookshot", "Item_Longshot": "Longshot", KEY1: "Small 
 
 def player_list(settings="placement 61", goal=None, keyrings=False, own=()):
     return {
-        "version": 4, "settings": settings, "keyrings": keyrings, "goal": goal or {"kind": "ganon"},
+        "version": 5, "settings": settings, "keyrings": keyrings, "goal": goal or {"kind": "ganon"},
         "progression": ["Item_Hookshot", "Item_Longshot", KEY1, KEY2, "Item_Bottle"], "counts_as": {"Item_Bottle_Milk": "Item_Bottle"},
         "own_dungeon": list(own), "groups": [], "items": ITEMS, "fixed": [],
         "locations": [
