@@ -9,6 +9,7 @@ import collections
 import json
 import os
 import re
+import sys
 
 
 def kind(text):
@@ -95,6 +96,20 @@ def main():
                                                                   "  log: logs/seed-%d.log" % r["n"] if os.path.exists(os.path.join(a.out, "logs", "seed-%d.log" % r["n"])) else ""))
             if r.get("crash_trace") and o == "CRASH":
                 print("       " + r["crash_trace"].strip().splitlines()[-3].strip()[:200])
+    swept = [r for r in rows if outcome(r)[0] == "OK" and r.get("logic") == "on"]
+    if swept:   # (every pair of two settings' values: in how many of the possible pairs did a seed get made and swept)
+        import itertools
+        here = os.path.dirname(os.path.abspath(__file__))
+        sys.path.insert(0, here)
+        import rando_stress as RS
+        settings = [(k, v) for k, v in RS.launcher_settings() if k not in ("rando_on", "rando_frogs")]
+        possible = sum(len(a[1]) * len(b[1]) for a, b in itertools.combinations(settings, 2))
+        seen = set()
+        for r in swept:
+            vals = [(k, r["settings"].get(k, 0)) for k, _ in settings]
+            seen.update(itertools.combinations(vals, 2))
+        print("\npairs of two settings' values in a seed made and swept with the logic: %d of %d (%.1f%%), over %d seeds" % (
+            len(seen), possible, 100.0 * len(seen) / possible, len(swept)))
     walls = sorted((r.get("wall") or 0, r["n"]) for r in rows)
     if walls:
         print("\ntime per seed: median %.0fs, 95%% %.0fs, longest %.0fs (#%d)" % (walls[len(walls) // 2][0], walls[int(len(walls) * 0.95)][0], walls[-1][0], walls[-1][1]))
