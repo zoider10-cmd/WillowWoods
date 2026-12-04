@@ -3956,6 +3956,22 @@ class SeedIdBtn : Widget {
     public override string Help { get { return "Click to copy the seed's ID. It holds the seed and every setting: a friend who pastes it plays the same seed."; } }
 }
 
+// (Willow Woods) the Archipelago bar on the Randomizer page: what this folder plays; its buttons are Btns over it (LauncherForm.OnApChoose)
+class ApBar : Widget {
+    public Func<string> Status;
+    public override void Paint(Graphics g, LauncherForm ui) {
+        string now = Status();
+        using (var path = Theme.Round(R, 10)) {
+            using (var br = new SolidBrush(now != null ? Theme.A(Theme.Blue, 34) : Theme.Card)) g.FillPath(br, path);
+            using (var pen = new Pen(now != null ? Theme.A(Theme.Cyan, 140) : Theme.Line, 1f)) g.DrawPath(pen, path);
+        }
+        Theme.Text_(g, "ARCHIPELAGO", Theme.Label, Theme.Dim, new RectangleF(R.X + 14, R.Y, 110, R.Height), StringAlignment.Near, StringAlignment.Center);
+        Theme.Text_(g, now ?? "Not playing one", Theme.Small,
+                    now != null ? Color.White : Theme.Faint, new RectangleF(R.X + 124, R.Y, R.Width - 124 - 246, R.Height), StringAlignment.Near, StringAlignment.Center);
+    }
+    public override string Help { get { return "Archipelago: a game shared with other players, each in their own game. Choose the .apww.json file Archipelago made for you; Play builds your seed from it."; } }
+}
+
 // (Willow Woods) the first start's guide: three steps
 class WelcomeForm : Form {
     public WelcomeForm() {
@@ -5774,6 +5790,14 @@ class LauncherForm : Form {
         // (Willow Woods: the seed's ID, big, copied by a click on it)
         widgets.Add(new SeedIdBtn { R = new RectangleF(cx + 328, 542, cw - 328, 36), Page = RandoPage,
                                     Id = () => randoSeed != 0 ? SeedId() : null, Click = OnCopySeedId });
+        // (asked 2026-12-04: the Archipelago game this folder plays, rando\archipelago.apww.json (tools/rando/rando_seed.py
+        //  AP_GAME_FILE): a bar over the seed's buttons, what it plays and its two buttons. The seed tool builds from the file at
+        //  every Play while it is there; Leave sets it aside)
+        widgets.Add(new ApBar { R = new RectangleF(cx, ApBarTop, cw, 40), Page = RandoPage, Status = () => ApStatus() });
+        widgets.Add(new Btn { Text = "Choose game file...", R = new RectangleF(cx + cw - 236, ApBarTop + 5, 150, 30), Page = RandoPage, Font = Theme.Label,
+                              Click = OnApChoose });
+        apLeave = new Btn { Text = "Leave", R = new RectangleF(cx + cw - 80, ApBarTop + 5, 74, 30), Page = RandoPage, Font = Theme.Label, Click = OnApLeave };
+        widgets.Add(apLeave);
         var langItems = new string[Languages.Length]; var langValues = new int[Languages.Length];
         for (int i = 0; i < Languages.Length; i++) { langItems[i] = Languages[i][1]; langValues[i] = i; }
         langSel = new Selector { Key = "language", Label = "Language", Items = langItems, Values = langValues, Page = 2, Index = 0,
@@ -5942,7 +5966,9 @@ class LauncherForm : Form {
     // (Willow Woods: on the Randomizer page the list starts under its bar, the search box and the presets)
     const float RandoTop = 150;
     const float CosmeticTop = 104;   // (the Cosmetics page's list: its view's top, whatever page is shown now)
-    RectangleF RandoView { get { return PageNow == RandoPage ? new RectangleF(LeftW + 1, RandoTop, W - LeftW - 2, 534 - RandoTop)
+    // (Willow Woods: the Archipelago bar under the Randomizer page's list, ApBarTop to the seed's buttons: the list ends over it)
+    const float ApBarTop = 494;
+    RectangleF RandoView { get { return PageNow == RandoPage ? new RectangleF(LeftW + 1, RandoTop, W - LeftW - 2, ApBarTop - 4 - RandoTop)
                                                              : new RectangleF(LeftW + 1, CosmeticTop, W - LeftW - 2, 534 - CosmeticTop); } }
     float randoScroll, randoHeight;
     float cosmeticScroll, cosmeticHeight;   // (the Cosmetics page's list, the same way)
@@ -6853,12 +6879,85 @@ class LauncherForm : Form {
             foreach (var row in RandoRows) sb.Append(';').Append(settings[(string)row[0]].Value);
         }
         foreach (var kv in cosmetics) sb.Append('|').Append(kv.Key).Append('=').Append(kv.Value.Value);
+        if (on && ApStatus() != null) sb.Append("|ap=").Append(apAt.Ticks);   // (an Archipelago game chosen: a seed of its own)
         return sb.ToString();
     }
 
     // (the Tracker's window: a program of its own, this exe started with "--tracker <game folder>", so it stays when this
     //  launcher closes as the game starts (the owner, 2026-11-27). One at most: started again, the first comes to the front,
     //  Main. The game's Tracker tab starts it the same way: gpu/vk/vk_menu.cpp tracker_window_open)
+    // ---- Archipelago (asked 2026-12-04): the game this folder plays, rando\ApFile. tools/rando/rando_seed.py AP_GAME_FILE,
+    //      --ap-use and --ap-leave do the same from the command line ----
+    internal const string ApFileName = "archipelago.apww.json", ApFormat = "willow-woods-archipelago";
+    string ApFile { get { return Path.Combine(dir, "rando", ApFileName); } }
+    Btn apLeave;
+    string apRead; DateTime apAt; string apSaid;
+    // (the slot and seed of the game's file, or null with none: read again when the file changes)
+    string ApStatus() {
+        DateTime at;
+        try { at = File.Exists(ApFile) ? File.GetLastWriteTimeUtc(ApFile) : DateTime.MinValue; } catch { at = DateTime.MinValue; }
+        if (apRead == null || at != apAt) {
+            apAt = at; apRead = "";
+            apSaid = null;
+            if (at != DateTime.MinValue) {
+                try {
+                    string text = File.ReadAllText(ApFile);
+                    string slot = ApField(text, "slot"), seed = ApField(text, "seed");
+                    apSaid = "Playing " + (slot.Length > 0 ? slot + "'s" : "an") + " Archipelago game" + (seed.Length > 0 ? ", seed " + (seed.Length > 6 ? seed.Substring(0, 6) + "..." : seed) : "");
+                } catch { apSaid = "Playing an Archipelago game (its file can't be read now)"; }
+            }
+        }
+        if (apLeave != null) apLeave.Page = apSaid != null ? RandoPage : NoPage;
+        return apSaid;
+    }
+    internal static string ApField(string json, string key) {
+        Match m = Regex.Match(json, "\"" + key + "\"\\s*:\\s*(\"((?:[^\"\\\\]|\\\\.)*)\"|(-?\\d+))");
+        return !m.Success ? "" : m.Groups[2].Success ? Regex.Unescape(m.Groups[2].Value) : m.Groups[3].Value;
+    }
+    void OnApChoose() {
+        if (atPlay) return;
+        string path;
+        using (var d = new OpenFileDialog { Title = "Choose your Archipelago game's file", Filter = "Willow Woods' file from Archipelago (*.apww.json)|*.apww.json|All files|*.*" }) {
+            if (d.ShowDialog(this) != DialogResult.OK) return;
+            path = d.FileName;
+        }
+        string text;
+        try { text = File.ReadAllText(path); }
+        catch (Exception ex) { MessageBox.Show(this, "The file could not be read:\n" + ex.Message, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        if (ApField(text, "format") != ApFormat) {
+            MessageBox.Show(this, "This is not a Willow Woods file from Archipelago.\n\nArchipelago writes one for each Willow Woods player when it makes a game: " +
+                            "its name ends in .apww.json (in the game's zip).", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (ApStatus() != null && MessageBox.Show(this, "This folder already plays an Archipelago game. Play this one in its place?", Fork.Name,
+                                                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        try {
+            Directory.CreateDirectory(Path.GetDirectoryName(ApFile));
+            if (!string.Equals(Path.GetFullPath(path), Path.GetFullPath(ApFile), StringComparison.OrdinalIgnoreCase)) {
+                File.Copy(path, ApFile + ".new", true);
+                if (File.Exists(ApFile)) File.Delete(ApFile);
+                File.Move(ApFile + ".new", ApFile);
+            }
+        } catch (Exception ex) { MessageBox.Show(this, "The game's file could not be put in place:\n" + ex.Message, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        apRead = null;
+        Invalidate();
+        MessageBox.Show(this, ApStatus() + ".\n\nPlay now builds your seed from it: its items where Archipelago put them, and another player's item where " +
+                        "theirs is. Keep the Randomizer settings as they were when your list for Archipelago was made: changed, Play says so and " +
+                        "doesn't start.\n\nNothing is sent to the other players yet.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+    void OnApLeave() {
+        if (atPlay || ApStatus() == null) return;
+        if (MessageBox.Show(this, "Leave the Archipelago game?\n\nThe next Play shuffles a seed from your settings again. The game's file is kept beside it, " +
+                            "as " + ApFileName + ".left in the rando folder.", Fork.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                            MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        try {
+            if (File.Exists(ApFile + ".left")) File.Delete(ApFile + ".left");
+            File.Move(ApFile, ApFile + ".left");
+        } catch (Exception ex) { MessageBox.Show(this, "The game's file could not be set aside:\n" + ex.Message, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        apRead = null;
+        Invalidate();
+    }
+
     void OnTracker() {
         try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--tracker \"" + dir + "\"") { UseShellExecute = false, WorkingDirectory = dir }); }
         catch (Exception ex) { MessageBox.Show(this, "The Tracker's window could not be opened:\n" + ex.Message, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
@@ -8096,6 +8195,12 @@ class LauncherForm : Form {
         if (what == "keep")
             return MessageBox.Show(this, words, Fork.Name, MessageBoxButtons.RetryCancel, MessageBoxIcon.Error) == DialogResult.Retry ? "again" : "";
         if (what == "moved") words = "Your items have moved:\n\n" + words + "\n\nStart the game anyway?";
+        if (what == "failed" && words.Contains("or leave Archipelago (rando_seed.py --ap-leave")) {   // (rando_seed.py ap_gives: its message's end, RunAtPlay keeps the last 900 letters)
+            MessageBox.Show(this, "Your Archipelago game was made with other Randomizer settings than the ones set now, so its seed can't be built.\n\n" +
+                            "Put the settings back as they were when your list for Archipelago was made, or press Leave on the Archipelago bar " +
+                            "(Randomizer page) to play without it.\n\nThe game was not started.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return "";
+        }
         if (what == "failed") words = "The randomizer seed could not be made:\n\n" + words + "\n\nStart the game anyway?";
         return MessageBox.Show(this, words, Fork.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes ? "yes" : "";
     }

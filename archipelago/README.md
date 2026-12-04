@@ -22,8 +22,10 @@ Dungeon entrances and Boss shuffle are off, as for the list.
 from it, and the seed's stamp carries the game's mark (`archipelago <seed>-<the file's hash>`), so Play keeps it and
 never shuffles a plain seed over it, and a save on it is told apart from a plain seed of the same settings. Settings
 changed in the launcher since the list was made: Play's seed step stops and says so, writing nothing.
-`--ap-leave` sets the file aside (`.left`) and the next run shuffles as the settings say. The launcher has no button
-for either yet.
+`--ap-leave` sets the file aside (`.left`) and the next run shuffles as the settings say. **In the launcher** (Windows):
+the Randomizer page's Archipelago bar, over the seed's buttons, says what the folder plays; Choose game file... puts a
+file there and Leave sets it aside. With settings changed since the list, Play says so and doesn't start. The Linux
+launcher has no bar yet (the seed tool's side works there as it is).
 
 Not for a game being played yet: nothing sends
 another player's item. Seen without a window on a test copy (2026-12-04): a chest's "You found another player's item!"
