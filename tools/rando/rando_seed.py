@@ -11720,6 +11720,22 @@ def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart
     return gives, stays, spheres
 
 
+def stop_advice(which, major, logic):
+    """what a stopped seed's message asks the player to change, in the launcher's words, and only what is not so already
+    (the stress test, 2026-12-03: every stop said \"Try Chests: All, or --no-logic.\", Chests All or not;
+    tests/test_rando_stop_advice.py)"""
+    tries = []
+    if which != 3:
+        tries.append("Chests: All")
+    if not major:
+        tries.append("Major items on")
+    if not tries:
+        tries.append("a new seed (the logic's tries for this one ran out)")
+    if logic:
+        tries.append("No logic (the seed may then not be finishable)")
+    return "Try " + ", or ".join(tries) + "."
+
+
 def stop_if_cut_short(game):
     """Nothing is written in a game folder whose update didn't finish (nx2/make_game.py's UPDATE_MARK): its tools and tables may
     be of two versions, and a launcher from before the mark runs this before the game, which doesn't start there
@@ -12992,7 +13008,7 @@ def main():
         if "a lesson has nothing left" in str(e) and fairies and not a.event_chests:   # (seen 2026-11-20: magic on, Major items off)
             sys.exit("%s: the Great Fairies may hold only items found once (a spell, the Lens, the Hammer...), and with Major items "
                      "off most of those stay in their own chests. Nothing written. Turn Major items on." % e)
-        sys.exit("%s. Nothing written. Try Chests: All, or --no-logic." % e)
+        sys.exit("%s. Nothing written. %s" % (e, stop_advice(which, a.event_chests, logic)))
     unknown = sorted({s[0] for h, s in spots.items() if s[0] not in RULES and h not in gifts and h not in joined})
     if a.magic:   # (no magic on a shop's shelf: its "You got" words are the shelf's own, the doubled magic's, not the meter's)
         for h in [h for h in shelves if gives.get(h) == MAGIC_DOUBLE]:
