@@ -105,8 +105,8 @@ for name in ("changed", "new_tables", "flag_files", "pack_files", "gift_files", 
 
 # the limit is the game's side's
 mods = (ROOT / "host" / "mods.c").read_text(encoding="utf-8")
-walk = mods[mods.index("static int index_romfs("):mods.index("typedef struct { char path[MAX_PATH]")]
-check("char host[MAX_PATH], key[MAX_PATH];" in walk and "FindFirstFileA(pat, &fd)" in walk,
+walk = mods[mods.index("static int index_romfs("):mods.index("static int dir_exists(")]   # (Longshot 3653c9c5: the walk, then dir_exists)
+check("char host[MAX_PATH], key[MAX_PATH], sub_rel[MAX_PATH];" in walk and "FindFirstFileA(pat, &fd)" in walk,
       "host/mods.c index_romfs no longer lists with MAX_PATH names: the seed tool's limit (too_long) is to go with it")
 check(S.PATH_MOST == 259 and S.FOLDER_MOST == 247, "the limits")
 print("ok: a seed too deep for Windows is not written")

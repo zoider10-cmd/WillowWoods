@@ -84,7 +84,7 @@ def main():
     check("normal game" in on_import[:on_import.index("\n    }\n")], "the launcher's Import saves does not say the save becomes the normal game's")
     check('string SaveFolder() { return mqMode ? "save_mq" : settings.ContainsKey("rando_on") && settings["rando_on"].Value != 0 ? "save_rando" : "save"; }' in launcher and
           'OpenFolder(Path.Combine(dir, "user", SaveFolder()))' in launcher, "the launcher's Saves button does not open the folder the next Play uses")
-    check('if (hos_master_quest()) return "save_mq";' in side and 'if (hos_master_quest() && !_stricmp(mods[i].name, "rando-seed")) {' in read("host", "mods.c"),
+    check('if (hos_master_quest()) return "save_mq";' in side and 'if (hos_master_quest() && !_stricmp(m->name, "rando-seed")) {' in read("host", "mods.c"),
           "Master Quest does not keep its saves apart, or loads the randomizer's seed over its own dungeons")
     check('return on ? "save_rando" : "save";' in side, "host/oot_rando.c: the two folders are not save and save_rando, which the launcher opens")
 
@@ -126,7 +126,7 @@ def main():
     mods = (ROOT / "host" / "mods.c").read_text(encoding="utf-8")
     check("for name, on in" not in script and 'for name, opened in (("deku", a.open_deku), ("forest", a.open_forest)):' in script,
           "the seed's script writes over the randomizer's switch again")
-    check('if (!_stricmp(mods[i].name, "rando-seed") && strcmp(hos_save_folder(), "save_rando")) {' in mods and
+    check('if (!_stricmp(m->name, "rando-seed") && strcmp(hos_save_folder(), "save_rando")) {' in mods and
           "if (!on || mqMode) return null;" in launcher,
           "the game loads a seed with the randomizer off, or the launcher takes the seed away for a normal game")
     # (nothing of the randomizer in the normal game or in Master Quest: the switch on is not enough in Master Quest, the
