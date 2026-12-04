@@ -12158,8 +12158,10 @@ def main():
     if not on or which == 0:
         stop_if_cut_short(game)   # (again: it may have begun since)
         n = 0 if a.dry_run else remove_old(mod)
-        print("nothing to shuffle (turn Randomizer on and set Chests in the menu's Randomizer tab)%s" % (
-            ": %d files of the last seed removed" % n if n else ""))
+        # (the stress test of 2026-12-03: this pointed to the menu, not the launcher, and said nothing of the other shuffles)
+        print("nothing to shuffle: %s, so no item is shuffled and the other shuffles (Gold Skulltulas, Shops, Songs...) are not "
+              "made either. Set Chests to Overworld, Dungeons or All in the launcher's Randomizer settings%s" % (
+                  "Randomizer is Off" if not on else "Chests is Off", ": %d files of the last seed removed" % n if n else "."))
         return
     try:
         import zstandard as zs
