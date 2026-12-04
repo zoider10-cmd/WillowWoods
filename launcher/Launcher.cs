@@ -1258,6 +1258,40 @@ public static class SaveSlots {
     // The save named `name` made the one the game plays: the one played goes out to its name, whole, and the chosen one
     // comes in (an empty one leaves the game's folder empty: a new game). Returns null, or what went wrong (then the
     // saves are as they were).
+    // (the owner, 2026-12-04: choosing a save that had a seed of its own showed that seed's settings in place of the ones they had,
+    //  with no word of it: "all the chosen settings changed back to default". Nothing was lost; nothing said so.)
+    // What to tell the player after a change of save, or null: the settings shown are now that save's seed's. A setting a line
+    // does not name is 0; the seed's number and the randomizer's switch don't count. tests/test_save_settings_note.py
+    public static string SettingsNote(string saveFolder, string was, string now, bool nowHasSeed, IEnumerable<string> before, IEnumerable<string> after) {
+        if (saveFolder != Rando || !nowHasSeed || was == null || now == null || Same(was, now)) return null;
+        Func<IEnumerable<string>, Dictionary<string, string>> read = lines => {
+            var d = new Dictionary<string, string>();
+            foreach (string l in lines ?? new string[0]) {
+                int eq = l.IndexOf('=');
+                if (eq <= 0) continue;
+                string k = l.Substring(0, eq).Trim(), v = l.Substring(eq + 1).Trim();
+                if (k == "rando_seed" || k == "rando_on" || v == "0" || v.Length == 0) continue;
+                d[k] = v;
+            }
+            return d;
+        };
+        var a = read(before); var b = read(after);
+        bool same = a.Count == b.Count;
+        if (same) foreach (var kv in a) { string v; if (!b.TryGetValue(kv.Key, out v) || v != kv.Value) { same = false; break; } }
+        if (same) return null;
+        return "\"" + now + "\" has a seed of its own, so the Randomizer page now shows that seed's settings, not the ones you had.\n\n" +
+               "The settings you had are kept with \"" + was + "\": choose that save again and they are back.\n\n" +
+               "To play \"" + now + "\" with other settings, change them and press New seed (that replaces its seed).";
+    }
+    // Select, and what to tell the player after it (SettingsNote): note is null when there is nothing to say
+    public static string SelectSaying(string dir, string saveFolder, string name, out string note) {
+        note = null;
+        string was = Current(dir, saveFolder);
+        var before = saveFolder == Rando ? SeedLines(dir) : null;
+        string error = Select(dir, saveFolder, name);
+        if (error == null && saveFolder == Rando) note = SettingsNote(saveFolder, was, name, HasSeed(dir, name), before, SeedLines(dir));
+        return error;
+    }
     public static string Select(string dir, string saveFolder, string name) {
         if (UpdateState.Unfinished(dir)) return UpdateState.Says;
         if (SaveSlots.Stopped(dir) != null) return SaveSlots.Stopped(dir);
@@ -2300,8 +2334,10 @@ class SaveSlotsForm : Form {
         if (list.SelectedIndex < 0 || (string)list.SelectedItem == current || Running()) return;
         string n = (string)list.SelectedItem;
         if (!SaveNameForm.Ask(this, dir, saveFolder, ref n)) return;   // (an empty slot is named before it is played)
-        string error = SaveSlots.Select(dir, saveFolder, n);
+        string note;
+        string error = SaveSlots.SelectSaying(dir, saveFolder, n, out note);
         if (error != null) Say(error, MessageBoxIcon.Warning);
+        else if (note != null) Say(note, MessageBoxIcon.Information);
         Fill(n);
     }
 
@@ -2945,8 +2981,10 @@ class PlayChoiceForm : Form {
             MessageBox.Show(this, "Close the game first: it is using its saves.", "Saves", MessageBoxButtons.OK, MessageBoxIcon.Information); return;
         }
         if (!SaveNameForm.Ask(this, dir, folder, ref n)) return;   // (an empty slot is named before it is played)
-        string error = SaveSlots.Select(dir, folder, n);
+        string note;
+        string error = SaveSlots.SelectSaying(dir, folder, n, out note);
         if (error != null) MessageBox.Show(this, error, "Saves", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        else if (note != null) MessageBox.Show(this, note, "Saves", MessageBoxButtons.OK, MessageBoxIcon.Information);
         Fill(n);
     }
 
@@ -6745,10 +6783,12 @@ class LauncherForm : Form {
             if (GameRunning()) { MessageBox.Show(this, "The game is already running.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             if (StopForUpdate()) return;   // (it can stay open long)
             SetPlayMode(f.Mode);
-            string error = SaveSlots.Select(dir, SaveFolder(), f.Save);
+            string note;
+            string error = SaveSlots.SelectSaying(dir, SaveFolder(), f.Save, out note);
             LoadAll();   // (a randomizer's save chosen brings its own seed and settings: SaveSlots.Select)
             SlotsChanged = true; Refresh(); SlotsChanged = false;
             if (error != null) { MessageBox.Show(this, error, "Saves", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (note != null) MessageBox.Show(this, note, "Saves", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         OnPlay(mqMode);
     }
