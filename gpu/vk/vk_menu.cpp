@@ -505,6 +505,7 @@ const char* tracker_here_area() {
 std::string tracker_item_name(const char* actor) {
     static const struct { const char *actor, *name; } known[] = {
         {"Item_TriforcePiece", "Triforce Piece"},   // (Triforce Hunt's, an item of the seed's own: tools/rando/rando_seed.py TRIFORCE_ITEM)
+        {"Item_ArchipelagoItem", "Another player's item"},   // (Archipelago's, an item of the seed's own: rando_seed.py AP_ITEM)
         {"Item_Token_Gold", "Gold Skulltula Token"}, {"Obj_Heart_Piece", "Piece of Heart"}, {"Obj_Heart_Container", "Heart Container"},
         {"Item_GlassTruth", "Lens of Truth"}, {"Item_Range_Bow", "Fairy Bow"}, {"Item_Range_SlingShot", "Fairy Slingshot"},
         {"Item_HeavyBoot", "Iron Boots"}, {"Item_HoverBoot", "Hover Boots"}, {"Item_Hammer", "Megaton Hammer"},

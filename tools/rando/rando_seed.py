@@ -3761,7 +3761,7 @@ SONG_DROPS_FROM = 55
 def drops_more(item, placement):
     """whether a Gold Skulltula or a pot may drop this item though skulltula_holds says no (DROPS_MORE, from placement 54;
     a song, from placement 55)"""
-    if item == "Item_TriforcePiece":   # (Triforce Hunt's piece, TRIFORCE_ITEM: a pick-up is made of it as of a chest's item)
+    if item in ("Item_TriforcePiece", "Item_ArchipelagoItem"):   # (Triforce Hunt's piece, TRIFORCE_ITEM, and another player's item, AP_ITEM: a pick-up is made of each as of a chest's item)
         return True
     return placement >= DROPS_MORE_FROM and item in DROPS_MORE or placement >= SONG_DROPS_FROM and item.startswith("Item_Melody_")
 
@@ -9072,6 +9072,7 @@ ITEM_WORDS = {
     "Item_Gauntlet_Gold": "Golden Gauntlets", "Item_Gauntlet_Goron": "Goron's Bracelet", "Item_Dungeon_SmallKey": "small key", "Item_Dungeon_BossKey": "boss key", "Item_Dungeon_Map": "map",
     "Item_Dungeon_Compass": "compass", "Item_ZeldaLetter": "Zelda's Letter", "Item_Ocarina_Fairy": "Fairy Ocarina", "Item_Ocarina_Time": "Ocarina of Time",
     "Weapon_Sword_Master": "Master Sword",   # (Shuffle the Master Sword: a chest's name and a hint's, MASTER)
+    "Item_ArchipelagoItem": "another player's item",   # (Archipelago: AP_ITEM)
 }
 EXIT_NEAR = 40.0
 MARKS = ("LocationArea", "MapIconEntranceAnchor")
@@ -11730,10 +11731,9 @@ def holds_match(kinds, items):
 # The world writes <name>.apww.json: for each of the player's checks (its actor's hash) the item there, the game's own
 # when it is this player's, else another player's by its name and theirs. The seed is built from it in place of
 # place(): the same spots, the same checks taking part (ap_export.build says which, as for the list the world was
-# given), so the settings must be the list's: the stamp's first line is compared. Another player's item has a
-# stand-in for now, the first junk item of AP_STAND_INS the check may hold, and is listed in AP_FILE beside the seed
-# (what the game will show and send in its place is the client's and a look of its own's, later:
-# share/design-archipelago-research.md). Dungeon items kept in their own chests (Dungeon keys: Own dungeon) are not
+# given), so the settings must be the list's: the stamp's first line is compared. Another player's item is shown as
+# one, AP_ITEM (below), or on a shelf or a scrub by a stand-in, the first junk item of AP_STAND_INS the check may hold,
+# and is listed in AP_FILE beside the seed (sending it is the client's, later: share/design-archipelago-research.md). Dungeon items kept in their own chests (Dungeon keys: Own dungeon) are not
 # in the file: they stay as they are.
 AP_FORMAT = "willow-woods-archipelago"
 AP_FILE = "archipelago.txt"
@@ -11752,6 +11752,55 @@ def ap_stand_in(may_hold, progression):
     if not junk:
         raise ValueError("no junk item it may hold")
     return junk[0]
+
+
+# Another player's item has a look of its own (asked by the owner, 2026-12-04): AP_ITEM, an item of our own made as Triforce
+# Hunt's piece is (custom_pack; its parent the Gold Skulltula's token without the token's count, so Link's pouch gets
+# nothing), its model the Princess Mask's shelf model, which no seed gives (the amiibo's masks: SHELF_FLAG_NEVER), at its
+# own size (about the token's). Its words say it is another player's. The shelves and the scrubs keep the junk stand-in,
+# as they do for the piece (TRIFORCE_NOT_YET: made, never seen). What it does when got is the client's, later: the game
+# only shows it and marks the check collected. RANDO_TEST_AP_LOOK=0: the stand-ins everywhere, as before.
+AP_ITEM, AP_PARENT = "Item_ArchipelagoItem", "Item_Token_Gold"
+AP_LOOK = ("Obj_Mask_Amiibo1", "Armor_Child_Mask_Amiibo1_Shop", "Armor_Child_Mask_Amiibo1")   # (its look's row; FmdbName, ModelProjectName)
+AP_WORDS = {"_Name": "Archipelago Item", "_Caption": "An item for another player. Archipelago sends it to them.",
+            "_GetMessage": "You found another player's item!", "_GetCaption": "Archipelago sends it to its player."}
+
+
+def ap_pack(parent_pack):
+    """custom_pack for another player's item (AP_ITEM), its ModelInfo its own naming AP_LOOK's model: (its bytes, the files
+    no other pack has). ValueError: its parent's pack has no ModelInfo to make it from"""
+    own = MODEL_INFO_FILE % AP_ITEM
+    data, parts = custom_pack(AP_ITEM, AP_PARENT, parent_pack, {"ModelInfoRef": "?" + own})
+    files = collections.OrderedDict(sarc_read(data))
+    ref = next((t[1]["Components"][1]["ModelInfoRef"][1] for _, t, _ in actor_chain(AP_PARENT, files)
+                if t[1].get("Components", ("dict", {}))[1].get("ModelInfoRef", ("", ""))[1]), "")
+    if ref_file(ref) not in files:
+        raise ValueError("%s: its pack has no ModelInfo" % AP_PARENT)
+    tree, version = byml_parse(files[ref_file(ref)])
+    rows = collections.OrderedDict(tree[1])
+    rows["FmdbName"], rows["ModelProjectName"] = ("string", AP_LOOK[1]), ("string", AP_LOOK[2])
+    rows.pop("DebugModelScale", None)   # (the mask is about the token's size)
+    files[own] = byml_build(("dict", collections.OrderedDict(sorted(rows.items()))), version)
+    return sarc_write(files), parts + [own]
+
+
+def ap_look_fields(table):
+    """what AP_ITEM's row of the list of actors (ActorInfo: its bytes) takes from its look's row: the model, its box, and
+    the larger of each heap. ValueError: the list has no row of the look or of the parent"""
+    by = {r[1]["__RowId"][1]: r[1] for r in byml_parse(table)[0][1]}
+    if AP_LOOK[0] not in by or AP_PARENT not in by:
+        raise ValueError("the list of actors has no row of %s" % (AP_LOOK[0] if AP_LOOK[0] not in by else AP_PARENT))
+    look, own = by[AP_LOOK[0]], by[AP_PARENT]
+    fields = {k: look[k] for k in ("FmdbName", "ModelProjectName", "ModelAabbMax", "ModelAabbMin") if k in look}
+    for k in ("InstanceHeapSize", "PreActorRenderInfoHeapSize"):
+        if k in own and k in look:
+            fields[k] = (own[k][0], struct.pack("<I", max(struct.unpack("<I", own[k][1])[0], struct.unpack("<I", look[k][1])[0])))
+    return fields
+
+
+def ap_shows(kind):
+    """whether a check of this kind (a spot's fifth field) shows another player's item as AP_ITEM, not a junk stand-in"""
+    return os.environ.get("RANDO_TEST_AP_LOOK") != "0" and kind not in TRIFORCE_NOT_YET
 
 
 def ap_gives(path, spots, needs, which, keys_mode, loose, holds, only, settings):
@@ -11793,9 +11842,11 @@ def ap_gives(path, spots, needs, which, keys_mode, loose, holds, only, settings)
             gives[h] = p["item"]
         else:
             try:
-                stand = ap_stand_in(x["may_hold"], PROGRESSION)
+                stand = ap_stand_in(x["may_hold"], PROGRESSION)   # (the world puts another player's item only where junk may go)
             except ValueError as e:
                 sys.exit("Archipelago: the check %s (%s) holds %s's %s: %s. Nothing written." % (x["id"], x["area"], p.get("player"), p.get("name"), e))
+            if ap_shows(spots[h][4]):   # (its look of its own, AP_ITEM)
+                stand = AP_ITEM
             gives[h] = stand
             foreign[h] = (p.get("name") or "?", p.get("player") or "?", stand, bool(p.get("progression")), x["area"])
     strangers = sorted(set(placements) - taking_part)
@@ -11807,7 +11858,7 @@ def ap_gives(path, spots, needs, which, keys_mode, loose, holds, only, settings)
 
 def ap_lines(foreign):
     """AP_FILE's lines: a check holding another player's item, by its hash"""
-    return ["# Checks holding another player's item (Archipelago): <the check's hash>|<its area>|<the item>|<its player>|<progression: 1>|<the stand-in it holds now>"] + [
+    return ["# Checks holding another player's item (Archipelago): <the check's hash>|<its area>|<the item>|<its player>|<progression: 1>|<what it holds in this game: AP_ITEM or a junk stand-in>"] + [
         "%016x|%s|%s|%s|%d|%s" % (h, area, name.replace("|", "/"), player.replace("|", "/"), prog, stand)
         for h, (name, player, stand, prog, area) in sorted(foreign.items())]
 
@@ -13433,8 +13484,9 @@ def main():
         ap_gave, ap_stays, ap_foreign = ap_gives(a.ap_placements, spots, needs if logic else {}, which, keys_mode, loose, holds, lesson_only,
                                                  stamp.split("\n")[0])
         ap_made = (ap_gave, ap_stays, None)
-        print("Archipelago: %d checks given their items from %s, %d of them another player's (a stand-in each)" % (
-            len(ap_gave), os.path.basename(a.ap_placements), len(ap_foreign)))
+        shown = sum(1 for f in ap_foreign.values() if f[2] == AP_ITEM)
+        print("Archipelago: %d checks given their items from %s, %d of them another player's (%d shown as one, %d with a junk stand-in: a shelf's or a scrub's)" % (
+            len(ap_gave), os.path.basename(a.ap_placements), len(ap_foreign), shown, len(ap_foreign) - shown))
     try:
         gives, stays, spheres = ap_made or place(rng, collections.OrderedDict((h, tuple(s[:4])) for h, s in spots.items()), which, keys_mode,
                                       needs if logic else None,
@@ -13678,6 +13730,8 @@ def main():
     pouch_changed = {}   # (the pouch files the pick-ups changed: a shelf actor's pack takes them too)
     if a.triforce:   # (Triforce Hunt's piece: a pick-up, so that a Gold Skulltula, a pot and a shelf can hold it as a chest does)
         pickups = sorted(set(pickups) | {TRIFORCE_ITEM})
+    if AP_ITEM in gives.values():   # (another player's item, as the piece: a pick-up, for a Gold Skulltula and a pot)
+        pickups = sorted(set(pickups) | {AP_ITEM})
     if MASTER in gives.values():   # (the Master Sword's item, for the chest that holds it too: chest_shown)
         pickups = sorted(set(pickups) | {MASTER})
     # (bug 203: a song has no pose of its own for the "You got" scene: its harp hung still over Link's face. Made a pick-up, as the
@@ -13689,6 +13743,8 @@ def main():
                 return master_item_pack(pack(MASTER_PICKUP_FROM))
             if name == TRIFORCE_ITEM:   # (an item of our own: its parent's pack with its actor, custom_pack)
                 return triforce_pack(pack(TRIFORCE_PARENT))[0]
+            if name == AP_ITEM:   # (another player's item: the same, ap_pack)
+                return ap_pack(pack(AP_PARENT))[0]
             return unpack(open(os.path.join(romfs, "Pack", "Actor", name + ".pack.zs"), "rb").read(), zs, dicts)
         pickups = sorted({POT_AS.get(i, i) for i in pickups})
         try:
@@ -13702,17 +13758,17 @@ def main():
                 old = pack(item)
                 if item == MASTER_PICKUP:   # (all its files are new: told apart from the item it is made from)
                     old = pack(MASTER_PICKUP_FROM)
-                if item == TRIFORCE_ITEM:   # (its actor's file alone is new)
-                    old = pack(TRIFORCE_PARENT)
+                if item in (TRIFORCE_ITEM, AP_ITEM):   # (its actor's file alone is new)
+                    old = pack(TRIFORCE_PARENT if item == TRIFORCE_ITEM else AP_PARENT)
                 # (each time: what can be got more than once. A gating item is got once, and is as it was seen in play)
                 new = own_model_pack(item, pickup_pack(item, pack(item), base, each_time=item not in PROGRESSION and item != MASTER_PICKUP,
-                                                           own_pouch=PICKUP_OWN_POUCH | {TRIFORCE_ITEM}))   # (a shield's model file its own: bug 78)
+                                                           own_pouch=PICKUP_OWN_POUCH | {TRIFORCE_ITEM, AP_ITEM}))   # (a shield's model file its own: bug 78)
                 old_parts = sarc_read(old)
                 pack_parts.update(name for name, data in sarc_read(new).items()   # (the files changed in it)
                                   if data != old_parts.get(name, base_parts.get(name)))
                 pack_new.update(name for name in sarc_read(new) if name not in old_parts and name not in base_parts)
                 pack_files["Pack/Actor/%s.pack.zs" % item] = new
-                if item in (MASTER_PICKUP, TRIFORCE_ITEM):   # (a pack the size table has no entry of: one added, pack_added)
+                if item in (MASTER_PICKUP, TRIFORCE_ITEM, AP_ITEM):   # (a pack the size table has no entry of: one added, pack_added)
                     pack_added["Pack/Actor/%s.pack" % item] = len(new)
                 else:
                     pack_sizes["Pack/Actor/%s.pack" % item] = len(new)
@@ -14063,21 +14119,26 @@ def main():
             sys.exit("the Master Sword's pick-up's rows: %s. Nothing written." % e)
     # ---- Triforce Hunt's piece, an item of our own (TRIFORCE_ITEM; or a test's, RANDO_TEST_TRIFORCE=1): its rows before the
     #      shelves, which copy an item's ----
+    own_items = []   # (each: its name, its parent, its pack's maker, its row's look, its words, what it is)
     if a.triforce or os.environ.get("RANDO_TEST_TRIFORCE"):
+        own_items.append((TRIFORCE_ITEM, TRIFORCE_PARENT, triforce_pack, triforce_look_fields, TRIFORCE_WORDS, "Triforce Hunt's piece"))
+    if AP_ITEM in gives.values():   # (another player's item, Archipelago: AP_ITEM, made as the piece is)
+        own_items.append((AP_ITEM, AP_PARENT, ap_pack, ap_look_fields, AP_WORDS, "another player's item"))
+    for own, parent, make, look, own_words, what in own_items:
         try:
-            if "Pack/Actor/%s.pack.zs" % TRIFORCE_ITEM not in pack_files:   # (not made a pick-up: its plain pack; else the pick-ups' own, above)
-                rel = "Pack/Actor/%s.pack.zs" % TRIFORCE_PARENT
-                new, parts = triforce_pack(unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts))
-                shop_files["Pack/Actor/%s.pack.zs" % TRIFORCE_ITEM] = new
-                shop_packs["Pack/Actor/%s.pack" % TRIFORCE_ITEM] = len(new)
+            if "Pack/Actor/%s.pack.zs" % own not in pack_files:   # (not made a pick-up: its plain pack; else the pick-ups' own, above)
+                rel = "Pack/Actor/%s.pack.zs" % parent
+                new, parts = make(unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts))
+                shop_files["Pack/Actor/%s.pack.zs" % own] = new
+                shop_packs["Pack/Actor/%s.pack" % own] = len(new)
                 shop_new.update(parts)
             folder = os.path.join(romfs, "RSDB")
             for kind in SHOP_TABLES:
                 n = next(n for n in sorted(os.listdir(folder)) if n.startswith(kind + ".") and ".byml" in n.lower())
                 table = shop_files.get("RSDB/" + n) or unpack(open(os.path.join(folder, n), "rb").read(), zs, dicts)
                 fields = ({"PouchSpecialDeal": ("string", "None")} if kind == "PouchActorInfo" else   # (no Gold Skulltula count)
-                          dict(triforce_look_fields(table), ActorName=("string", TRIFORCE_ITEM)) if kind == "ActorInfo" else None)   # (its look's model: triforce_look_fields)
-                shop_files["RSDB/" + n] = table = custom_rows(table, kind, TRIFORCE_ITEM, TRIFORCE_PARENT, fields)
+                          dict(look(table), ActorName=("string", own)) if kind == "ActorInfo" else None)   # (its look's model: triforce_look_fields, ap_look_fields)
+                shop_files["RSDB/" + n] = table = custom_rows(table, kind, own, parent, fields)
                 shop_sizes["RSDB/" + (n[:-3] if n.lower().endswith(".zs") else n)] = len(table)
             worded = 0
             folder = os.path.join(romfs, "Mals")
@@ -14087,14 +14148,17 @@ def main():
                 text = parts.get(CUSTOM_TEXT)
                 if text is None:
                     continue
-                for word, words in TRIFORCE_WORDS.items():
-                    text = msbt_add(text, TRIFORCE_ITEM + word, words.encode("utf-8"))
+                for word, words in own_words.items():
+                    text = msbt_add(text, own + word, words.encode("utf-8"))
                 parts[CUSTOM_TEXT] = text
                 gift_files[rel] = sarc_write(parts)
                 shop_sizes[rel[:-3]] = len(gift_files[rel])
                 worded += 1
         except (OSError, ValueError, KeyError, StopIteration, struct.error) as e:
-            sys.exit("Triforce Hunt's piece: %s. Nothing written." % e)
+            sys.exit("%s: %s. Nothing written." % (what[0].upper() + what[1:], e))
+        if own == AP_ITEM:
+            print("Archipelago: another player's item is %s, made from %s, the look of %s (its words in %d languages)" % (AP_ITEM, AP_PARENT, AP_LOOK[0], worded))
+    if a.triforce or os.environ.get("RANDO_TEST_TRIFORCE"):
         try:   # (its gold model: triforce_design)
             gold, gold_size_as = triforce_design(lambda rel: unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts))
             for path, data in gold.items():
@@ -14149,7 +14213,8 @@ def main():
                     continue
                 try:
                     plain = lambda name: unpack(open(os.path.join(romfs, "Pack", "Actor", name + ".pack.zs"), "rb").read(), zs, dicts)   # (the game's own, no pick-up's)
-                    new, parts, names[actor] = shop_pack(item, triforce_pack(plain(TRIFORCE_PARENT))[0] if item == TRIFORCE_ITEM else plain(item),   # (Triforce Hunt's piece: an item of our own)
+                    new, parts, names[actor] = shop_pack(item, triforce_pack(plain(TRIFORCE_PARENT))[0] if item == TRIFORCE_ITEM else   # (Triforce Hunt's piece: an item of our own)
+                                                         ap_pack(plain(AP_PARENT))[0] if item == AP_ITEM else plain(item),
                                                          base, sample, price, pouch_changed, actor,
                                                          pack(SHELF_MODEL_AS[item]) if item in SHELF_MODEL_AS else None)
                 except (OSError, ValueError) as e:

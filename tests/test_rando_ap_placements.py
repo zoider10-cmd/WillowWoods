@@ -1,7 +1,7 @@
 """A seed from an Archipelago game's placements (rando_seed.py --ap-placements): made-up checks, no game.
 
 Checked on rando_seed.ap_gives with a made-up <name>.apww.json: our own items go to their checks, another player's
-item gets a stand-in the check may hold and is listed (ap_lines); a check that stays is counted as place() counts it;
+item gets its look of its own (AP_ITEM; a shelf a junk stand-in the check may hold) and is listed (ap_lines); a check that stays is counted as place() counts it;
 with Dungeon keys: Own dungeon a key the file leaves out stays in its chest; and it stops, writing nothing, on a file
 of other settings, one that is not Willow Woods', one missing a check, one with a check that doesn't take part, and a
 foreign item at a check with no junk to stand in. And that the seed tool takes Archipelago's result in place of the
@@ -35,6 +35,7 @@ SPOTS = {
     0xa3: ["Market", "Item_DekuStickBundle_Small", None, None, "pot", (4, 5, 6), ""],
     0xa4: ["Market", "TBox_Rupee_Green", False, "a mini-game's item", "Obj_TBox_A", (1, 2, 3), ""],
     0xa5: ["Market", "Item_Range_Bow", None, None, "gift", "a prize", ""],
+    0xa6: ["Market", "TBox_Rupee_Blue", None, None, "shop", "a shelf", ""],
 }
 HOLDS = {0xa3: frozenset({"Item_DekuStickBundle_Small", "TBox_DekuNutBundle", "Item_Range_Bow"})}
 SETTINGS = "placement 61 seed 1 chests 3"
@@ -71,17 +72,28 @@ def other(name, player="Finder", prog=True):
 
 def main():
     good = {"00000000000000a1": own("Item_Range_Bow"), "00000000000000a2": own(KEY + "@DekuTree#1"),
-            "00000000000000a3": other("Map Width"), "00000000000000a5": other("Bomb Bag", "Second", False)}
+            "00000000000000a3": other("Map Width"), "00000000000000a5": other("Bomb Bag", "Second", False),
+            "00000000000000a6": other("Cheese", "Finder")}
     gives, stays, foreign = run(apww(good))
     check(gives[0xa1] == "Item_Range_Bow" and gives[0xa2] == KEY + "@DekuTree#1", "our own items are not in their checks: %r" % gives)
+    check(gives[0xa3] == gives[0xa5] == seed.AP_ITEM, "another player's item has not its look of its own: %r" % gives)
+    check(gives[0xa6] == "TBox_Rupee_Green", "a shelf's other player's item has no junk stand-in it may sell: %r" % gives)
+    check(foreign == {0xa3: ("Map Width", "Finder", seed.AP_ITEM, True, "Market"),
+                      0xa5: ("Bomb Bag", "Second", seed.AP_ITEM, False, "Market"),
+                      0xa6: ("Cheese", "Finder", "TBox_Rupee_Green", True, "Market")}, "the foreign items are not listed: %r" % foreign)
+    os.environ["RANDO_TEST_AP_LOOK"] = "0"
+    try:
+        gives, _, _ = run(apww(good))
+    finally:
+        del os.environ["RANDO_TEST_AP_LOOK"]
     check(gives[0xa3] == "Item_DekuStickBundle_Small" and gives[0xa5] == "TBox_Rupee_Green",
-          "another player's item has no stand-in the check may hold: %r" % gives)
-    check(foreign == {0xa3: ("Map Width", "Finder", "Item_DekuStickBundle_Small", True, "Market"),
-                      0xa5: ("Bomb Bag", "Second", "TBox_Rupee_Green", False, "Market")}, "the foreign items are not listed: %r" % foreign)
+          "RANDO_TEST_AP_LOOK=0: another player's item has no stand-in the check may hold: %r" % gives)
+    check(seed.drops_more(seed.AP_ITEM, 0), "a pot or a Gold Skulltula may not drop another player's item")
     check(stays == collections.Counter({"a mini-game's item": 1}) and 0xa4 not in gives, "a check that stays is not counted as place() counts it")
     lines = seed.ap_lines(foreign)
-    check(lines[0].startswith("#") and lines[1:] == ["00000000000000a3|Market|Map Width|Finder|1|Item_DekuStickBundle_Small",
-                                                    "00000000000000a5|Market|Bomb Bag|Second|0|TBox_Rupee_Green"], "ap_lines: %r" % lines)
+    check(lines[0].startswith("#") and lines[1:] == ["00000000000000a3|Market|Map Width|Finder|1|" + seed.AP_ITEM,
+                                                    "00000000000000a5|Market|Bomb Bag|Second|0|" + seed.AP_ITEM,
+                                                    "00000000000000a6|Market|Cheese|Finder|1|TBox_Rupee_Green"], "ap_lines: %r" % lines)
     check(seed.ap_lines({1: ("A|B", "C|D", "TBox_Rupee_Green", False, "X")})[1] == "0000000000000001|X|A/B|C/D|0|TBox_Rupee_Green",
           "a | in a name is not taken out of the line")
     kept = dict(good)

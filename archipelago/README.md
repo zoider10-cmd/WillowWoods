@@ -2,8 +2,7 @@
 
 `willow_woods/` is an [Archipelago](https://github.com/ArchipelagoMW/Archipelago) world for the randomizer. It
 decides where every player's items go in a multiworld. **The game cannot play its result yet**: the seed tool builds
-a seed from it (below), but nothing sends checks or receives items, and another player's item is only a junk
-stand-in. The plan, and what the other two randomizers of this remake do: `share/design-archipelago-research.md`
+a seed from it (below), but nothing sends checks or receives items yet. The plan, and what the other two randomizers of this remake do: `share/design-archipelago-research.md`
 (on the PC; not in the repository).
 
 ## Building a seed from a generated game
@@ -11,13 +10,16 @@ stand-in. The plan, and what the other two randomizers of this remake do: `share
 `rando_seed.py <romfs> --game <game folder> --ap-placements <out>/AP_<seed>_P<n>_<name>.apww.json` builds that
 player's seed from Archipelago's placements instead of its own shuffle. The game folder's settings must be the ones
 the player's list was made with (it compares them, and stops otherwise). Each of our own items goes to its check.
-Another player's item has a **stand-in**, the first junk item the check may hold (a green rupee, Deku Sticks...),
-and is listed in `mods/rando-seed/archipelago.txt` (the check's hash, its area, the item, its player) for the
-client to come. The spoiler says the items were placed by Archipelago, whose own spoiler has the play order.
+Another player's item has **a look of its own**, "Archipelago Item" (`Item_ArchipelagoItem`: the Princess Mask's
+model, which no seed gives otherwise, made as the Triforce Piece is, so nothing goes in Link's pouch; "You found another
+player's item!"). On a shelf or a scrub it is still a junk stand-in, the first junk item the check may hold, as the
+Triforce Piece is not on those yet. Each is listed in `mods/rando-seed/archipelago.txt` (the check's hash, its area,
+the item, its player, what the check holds here) for the client to come. The spoiler says the items were placed by Archipelago, whose own spoiler has the play order.
 Dungeon entrances and Boss shuffle are off, as for the list.
 
-Not for a game being played yet: the launcher's Play does not know the seed came from Archipelago, and the
-stand-ins are real junk items. Tried only into a scratch folder (2026-12-04): a game of the owner's settings and
+Not for a game being played yet: the launcher's Play does not know the seed came from Archipelago, nothing sends
+another player's item, and the look was not yet seen in the game (2026-12-04: the seed is built with it, all 25 of
+ChecksFinder's items in the test shown as it). Tried only into a scratch folder (2026-12-04): a game of the owner's settings and
 ChecksFinder; 931 checks given their items, 25 of them ChecksFinder's; every one of our items the Tracker's list
 shows (783) was where Archipelago put it.
 
