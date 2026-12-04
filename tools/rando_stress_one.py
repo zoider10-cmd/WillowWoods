@@ -50,8 +50,8 @@ def sweep(spots, needs, gives, fixed_more):
                 count[item] += 1
                 have.add(item)
                 grew = True
-        for need, item in list(fixed_more or ()):
-            key = ("fixed", id(need), item)
+        for k, (need, item) in enumerate(list(fixed_more or ())):
+            key = ("fixed", k)   # (by its place in the list: two kept tokens may share one rule)
             if key not in have and R.met(need, current):
                 have.add(key)
                 have.add(item)
