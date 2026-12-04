@@ -33,7 +33,7 @@ def main():
           "the Empty Bottle does not go the way of kind 0, or the others not their own kind 5 way")
     check('startswith("Willow")' in body, "a flow changed already is not refused")
     main_src = src[src.index("\ndef main():"):]
-    check("gift_files[SHOP_FLOW] = shop_bottle_flow(was)" in main_src and "gift_sizes[SHOP_FLOW[:-3]]" in main_src and
+    check("gift_files[SHOP_FLOW] = shop_tunic_flow(shop_bottle_flow(was))" in main_src and "gift_sizes[SHOP_FLOW[:-3]]" in main_src and
           main_src.index("shop_bottle_flow(was)") < main_src.index("    # ---- the size table ----"),
           "the shops' flow is not written (with its size) before the size table")
     check(seed.FIXES_VERSION >= 71, "FIXES_VERSION not past 70: a seed written before keeps the old flow")
