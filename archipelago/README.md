@@ -18,8 +18,9 @@ the item, its player, what the check holds here) for the client to come. The spo
 Dungeon entrances and Boss shuffle are off, as for the list.
 
 Not for a game being played yet: the launcher's Play does not know the seed came from Archipelago, nothing sends
-another player's item, and the look was not yet seen in the game (2026-12-04: the seed is built with it, all 25 of
-ChecksFinder's items in the test shown as it). Tried only into a scratch folder (2026-12-04): a game of the owner's settings and
+another player's item. Seen without a window on a test copy (2026-12-04): a chest's "You found another player's item!"
+and "Archipelago sends it to its player." (the camera hid the mask there); a pot at Zora's Fountain dropped the
+Princess Mask, which lay on the ground and, touched, was held up turning over Link with those words; no crash. Tried only into a scratch folder (2026-12-04): a game of the owner's settings and
 ChecksFinder; 931 checks given their items, 25 of them ChecksFinder's; every one of our items the Tracker's list
 shows (783) was where Archipelago put it.
 
