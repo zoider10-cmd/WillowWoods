@@ -258,8 +258,8 @@ def main():
     check('playButton = new Btn { Text = "CONTINUE", Style = Btn.Kind.Play,' in src and "void OnPlay() { OnPlay(mqMode); }" in src and
           'new ChoiceBtn { Text = "CHOOSE GAME AND SAVE",' in src and "Click = OnChoose," in src,
           "the left panel has no Continue button for the game played last, or no button to choose the game and the save")
-    check("SetPlayMode(f.Mode);" in src and "string error = SaveSlots.Select(dir, SaveFolder(), f.Save);" in src and
-          src.index("SetPlayMode(f.Mode);") < src.index("string error = SaveSlots.Select(dir, SaveFolder(), f.Save);") and
+    check("SetPlayMode(f.Mode);" in src and "string error = SaveSlots.SelectSaying(dir, SaveFolder(), f.Save, out note);" in src and
+          src.index("SetPlayMode(f.Mode);") < src.index("string error = SaveSlots.SelectSaying(dir, SaveFolder(), f.Save, out note);") and
           'if (mode != 2 && settings.ContainsKey("rando_on")) settings["rando_on"].Set(mode == 1 ? 1 : 0, true);' in src and
           "ModeStrip" not in src,
           "the game and the save chosen are not made the ones Continue plays before the game starts, or the randomizer's choice is not the Randomizer setting")
@@ -361,7 +361,7 @@ def main():
     check("delete.Enabled = n != null && !(empty.Contains(n)" in choose and "if (moved != null) {" in choose and "Fill(n); return; }" in choose,
           "the window to choose cannot delete the save played, or deletes it when another could not take over")
     check('Style(use, "Use this save",' in choose and "use.Click += (o, e) => OnUse();" in choose and
-          "use.Enabled = n != null && n != current;" in choose and "string error = SaveSlots.Select(dir, folder, n);" in choose,
+          "use.Enabled = n != null && n != current;" in choose and "string error = SaveSlots.SelectSaying(dir, folder, n, out note);" in choose,
           "the window to choose has no Use this save, or it does not make the chosen save the one played")
     # (2026-11-17, the owner: the button that makes a save the one played is named for what it does, and the save played
     #  can be deleted, another made the one played first; a Select that fails deletes nothing)
