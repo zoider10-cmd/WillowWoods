@@ -47,7 +47,14 @@ def main():
     check(comps.get("ASRef", ("", ""))[1] == "?AS/Obj_Token_Gold.root.asb" and comps.get("ASInfoRef", ("", ""))[1] == "?" + info and
           comps.get("AnimationRef", ("", ""))[1] == "?" + anim, "the held item's actor does not name the token's pose: %r" % {k: v[1] for k, v in comps.items()})
     check(info in files and anim in files and files[info] == S.sarc_read(token)[info], "the held item's pack lacks the pose's two files")
-    check(comps["ModelInfoRef"][1] == "?" + S.MODEL_INFO_FILE % fairy and comps["ActorNameRef"][1] == S.OCARINA_HELD_NAME % fairy, "its model or its name for the pouch is no longer the ocarina's")
+    held_model = S.MODEL_INFO_FILE % S.OCARINA_HELD[fairy]   # (larger, in a file of its own name: the ocarina Link plays keeps its size)
+    check(comps["ModelInfoRef"][1] == "?" + held_model and held_model in files and S.MODEL_INFO_FILE % fairy not in files and
+          comps["ActorNameRef"][1] == S.OCARINA_HELD_NAME % fairy, "its model is not its own file, or its name for the pouch is no longer the ocarina's")
+    if held_model in files:
+        import struct
+        info = S.byml_parse(files[held_model])[0][1]
+        check(info["FmdbName"][1] == fairy and all(abs(struct.unpack("<f", info["DebugModelScale"][1][x][1])[0] - S.OCARINA_HELD_SCALE) < 1e-6 for x in "XYZ") and
+              S.OCARINA_HELD_SCALE > 1, "the held ocarina's model is not the ocarina's, larger")
     plain, _ = S.held_ocarina_pack(fairy, own_pack, from_pack)
     check("ASRef" not in S.byml_parse(S.sarc_read(plain)[S.ACTOR_FILE % S.OCARINA_HELD[fairy]])[0][1]["Components"][1], "without the token's pack the item is not as before")
     try:

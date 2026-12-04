@@ -11251,6 +11251,9 @@ def held_gift(flow, item):
     return item if flow in OCARINA_KINDS else OCARINA_HELD.get(item, item)
 
 
+# (the owner, 2026-12-04: the ocarina over Link was small. Its held item's model is larger, in a ModelInfo of its own name: the
+#  ocarina's own file, shared by name with the one Link plays, would have made that one larger too, whichever copy loads first)
+OCARINA_HELD_SCALE = 1.8
 HELD_TURN = ("ASRef", "ASInfoRef", "AnimationRef")   # (the pose of the "You got" scene: the token's turns by itself, its ASInfo's Rotate_Obj)
 
 
@@ -11286,6 +11289,11 @@ def held_ocarina_pack(ocarina, ocarina_pack, from_pack, turn_pack=None):
             comps[key] = theirs[key]
             if ref_file(theirs[key][1]) in turn:   # (a file of its pack: taken with it; the pose's graph is the game's own file)
                 files[ref_file(theirs[key][1])] = turn[ref_file(theirs[key][1])]
+        tree, model_version = byml_parse(files.pop(model))   # (its model larger, OCARINA_HELD_SCALE, under the held item's own name)
+        rows = collections.OrderedDict(tree[1])
+        rows["DebugModelScale"] = ("dict", collections.OrderedDict((axis, (0xD2, struct.pack("<f", OCARINA_HELD_SCALE))) for axis in "XYZ"))
+        files[MODEL_INFO_FILE % name] = byml_build(("dict", collections.OrderedDict(sorted(rows.items()))), model_version)
+        comps["ModelInfoRef"] = ("string", "?" + MODEL_INFO_FILE % name)
         comps = collections.OrderedDict(sorted(comps.items()))
     files[ACTOR_FILE % name] = byml_build(("dict", collections.OrderedDict((("$parent", ("string", ACTOR_REF % OCARINA_HELD_PARENT)),
                                                                            ("Components", ("dict", comps))))), version)
