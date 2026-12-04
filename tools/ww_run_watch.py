@@ -8,7 +8,8 @@ is made from the game's log: it stays on this PC (share/ is never committed).
 
     py -I tools/ww_run_watch.py [--game <folder>] [--shots <folder>] [--out <folder>] [--wait <minutes>]
 
-Waits for hookshot.exe (up to --wait minutes), follows the log until the game has closed, then writes the summary.
+Waits for hookshot.exe (up to --wait minutes), follows the log until the game has closed, then writes the summary, and
+waits for the next play (--once: one play only).
 A screenshot taken during the run is a mark: "something odd here". Its line in the timed log says its file's name.
 """
 import argparse
@@ -23,7 +24,7 @@ GAME = r"F:\Games\OOT Remake Rando"
 SHOTS = r"C:\Users\beerc\Pictures\Screenshots"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "share", "run-logs")
 NOTABLE = re.compile(r"rando:|cheats:|map: |WARNING|\berror\b|\bfail|crash|abort|exception|fatal|refused|NOT SENT|not found|missing", re.I)
-QUIET = re.compile(r"mods: .* <- |\[debug\]|vk: mirror syncs|vk:   read live|vk: imports:|pipeline cache")   # (the log's bulk)
+QUIET = re.compile(r"mods: .* <- |\[debug\]|vk: mirror syncs|vk:   read live|vk: imports:|pipeline cache|vk: [0-9]+ presents|program census|small textures the GPU|go-to trace")   # (the log's bulk)
 MAP = re.compile(r"\bmap: (\S+) \((\w+)\)")
 
 
@@ -39,13 +40,7 @@ def now():
     return datetime.datetime.now().strftime("%H:%M:%S")
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--game", default=GAME)
-    p.add_argument("--shots", default=SHOTS)
-    p.add_argument("--out", default=OUT)
-    p.add_argument("--wait", type=float, default=30.0)
-    a = p.parse_args()
+def watch_one(a):
     log = os.path.join(a.game, "logs", "hookshot_log.txt")
     os.makedirs(a.out, exist_ok=True)
     until = time.time() + a.wait * 60
@@ -112,6 +107,22 @@ def main():
         s.writelines(n + "\n" for n in notable)
     print("watched: %s.log, %s-summary.txt (%d marks, %d maps, %d notable lines)" % (name, name, len(marks), len(maps), len(notable)))
     return 0
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--game", default=GAME)
+    p.add_argument("--shots", default=SHOTS)
+    p.add_argument("--out", default=OUT)
+    p.add_argument("--wait", type=float, default=30.0, help="minutes to wait for the game to start, the first time and after each play")
+    p.add_argument("--once", action="store_true", help="one play only (without it: every play, until none starts in --wait minutes)")
+    a = p.parse_args()
+    done = 0
+    while watch_one(a) == 0:
+        done += 1
+        if a.once:
+            break
+    return 0 if done else 1
 
 
 if __name__ == "__main__":
