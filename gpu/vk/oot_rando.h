@@ -45,10 +45,10 @@
       "Which treasure chests hold a shuffled item. All is every chest in the game.", \
       "Off", "Overworld", "Dungeons", "All") \
     X(SKULLTULAS, "Gold Skulltulas", "rando_skulltulas", \
-      "Which Gold Skulltulas take part as chests do: one can drop any item of the shuffle a pick-up can be (not rupees, Pieces of Heart, keys, songs or bottles), and its token can be anywhere. The Skulltula house's rewards ask for their tokens. Needs Chests.", \
+      "Which Gold Skulltulas take part as chests do: one can drop any item of the shuffle a pick-up can be (not rupees, Pieces of Heart, keys, songs or bottles), and its token can be anywhere. The Skulltula house's rewards ask for their tokens.", \
       "Off", "Dungeons", "Overworld", "All") \
     X(QUESTS, "Quest rewards", "rando_quests", \
-      "What some characters give takes part with the chests: Darunia, mini-games (the frogs of Zora's River among them), side quests, the Gold Skulltula family and the three Great Fairies of the spells (a fairy may then give only an item there is one of). Needs Chests.", \
+      "What some characters give takes part with the chests: Darunia, mini-games (the frogs of Zora's River among them), side quests, the Gold Skulltula family and the three Great Fairies of the spells (a fairy may then give only an item there is one of).", \
       "Off", "On") \
     X(SONGS, "Songs", "rando_songs", \
       "Song spots: the twelve songs are shuffled among the twelve lessons. The teacher still plays the old song's notes; the song you get is named after. Anywhere: the songs are items like any other, in chests, shops and gifts (a song looks like a green rupee), and a lesson gives whatever the seed put there. Some lessons can only hold a song or a few one-of-a-kind items, so some songs stay in lessons. The two ocarinas: Shuffle the ocarinas.", \
@@ -57,19 +57,19 @@
       "The 14 Pieces of Heart lying in the world and the 8 Heart Containers the bosses leave take part as chests do: each can give any item of the shuffle but keys and songs. One that gives another item shows that item lying there and in its scene, and the heart is somewhere else. Pieces given by a character or held by a chest are not these.", \
       "Off", "On") \
     X(SHOPS, "Shops", "rando_shops", \
-      "Four shelves of each shop sell a shuffled item, once each, at a rolled price of 10 to 750 rupees, in tens. Affordable: every shelf costs 10 rupees. The wallets are shuffled too: a price asks for one that holds it. Needs Chests.", \
+      "Four shelves of each shop sell a shuffled item, once each, at a rolled price of 10 to 750 rupees, in tens. Affordable: every shelf costs 10 rupees. The wallets are shuffled too: a price asks for one that holds it.", \
       "Off", "Low prices", "Any price", "Affordable") \
     X(SCRUBS, "Deku Scrubs", "rando_scrubs", \
-      "The Business Scrubs' one-time sales (two Pieces of Heart, the Deku Stick and Deku Nut upgrades) take part with the chests. On, 10 rupees each: the same, and each of those four costs 10 rupees (moves no item). Needs Chests.", \
+      "The Business Scrubs' one-time sales (two Pieces of Heart, the Deku Stick and Deku Nut upgrades) take part with the chests. On, 10 rupees each: the same, and each of those four costs 10 rupees (moves no item).", \
       "Off", "On", "On, 10 rupees each") \
     X(DUNGEON_REWARDS, "Dungeon rewards", "rando_dungeon_rewards", \
       "The Spiritual Stones and Medallions the eight dungeons end in. Dungeons: shuffled among those eight endings. Anywhere: any item's place. None is needed to go on: the story goes by each dungeon being done, not by its stone or medallion.", \
       "Off", "Dungeons", "Anywhere") \
     X(KEYS, "Dungeon keys", "rando_keys", \
-      "Small keys and Boss Keys. Own dungeon: shuffled inside their dungeon, without the logic, so a seed may be impossible to finish (its keys can all be behind its own locked doors). Anywhere: each dungeon's small keys can be in any chest of the game, or on a Gold Skulltula or in a pot when those are shuffled, and still count for their own dungeon; a check behind a locked door then asks for all of its dungeon's keys, and a dungeon's keys never lie behind a dungeon that waits on it. The Boss Keys and the maps and compasses left on With the keys go anywhere too. The Tracker counts the keys you have found for each dungeon. Not tried in play yet.", \
+      "Small keys and Boss Keys. Own dungeon: shuffled inside their own dungeon. Warning: without the logic, so a seed may be impossible to finish (a dungeon's keys can all be behind its own locked doors). Anywhere: a dungeon's small keys can be in any chest of the game (or on a Gold Skulltula or in a pot when those are shuffled), placed by the logic, so the seed can always be finished. The Tracker counts the keys you have found for each dungeon. Not tried in play yet.", \
       "Off", "Own dungeon", "Anywhere") \
     X(MAJOR, "Major items", "rando_major", \
-      "The big items in chests (Kokiri Sword, Bow, Megaton Hammer and the like) are shuffled too, placed so the game can be finished. Needs Chests.", \
+      "The big items in chests (Kokiri Sword, Bow, Megaton Hammer and the like) are shuffled too, placed so the game can be finished.", \
       "Off", "On") \
     X(OPEN_DEKU, "Open Deku Tree", "rando_open_deku", \
       "A new game's way to the Great Deku Tree is open from the start: Mido lets Link by without a sword and a shield.", \
@@ -104,7 +104,7 @@
       "The Kokiri Sword in its chest and the Deku Shield on the Kokiri shop's shelf. Off: both stay where the game has them. On: the sword's chest takes part with Major items and the shield's shelf with Shops, and the way past Mido asks for both unless Open Deku Tree is on.", \
       "Off", "On") \
     X(OPEN_DOOR, "Open Door of Time", "rando_open_door", \
-      "The Temple of Time's inner door is open from a new game's start, and the Master Sword takes Link forward and back in time whenever he draws it or puts it back. The story's own scene there (the Sage of Light) still comes when the three stones and the Song of Time are done. The seed's logic counts on it a little: places only an adult can reach no longer ask for the Boomerang, nor (with Open forest exit) for the Kokiri Sword and Slingshot; they still ask for bombs. With the Song of Time: the door stays shut until Link holds the Song of Time and an ocarina; then it is gone the next time he enters the temple, and the sword takes him through time as with On. With the songs shuffled, places only an adult has ask for the Song of Time in place of the three stones.", \
+      "On: the Temple of Time's inner door is open from the start, and the Master Sword takes Link forward and back in time whenever he draws it or puts it back. With the Song of Time: the door stays shut until Link holds the Song of Time and an ocarina, then it is gone the next time he enters the temple. The Sage of Light's scene still comes when the three stones and the Song of Time are done. The logic knows about it.", \
       "Off", "On", "With the Song of Time") \
     X(AMMO_PICKUPS, "Ammo pick-ups", "rando_ammo_pickups", \
       "Bombs, Deku Nuts, Deku Seeds, Deku Sticks and arrows lying in the world or dropped by grass, pots and enemies. As the game has it: what the pick-up says. 5 each: at least 5. Fill the bag: the bag is filled to what it holds. Not chests or shops.", \
@@ -131,7 +131,7 @@
       "The Great Fairies of the improved spin attack, doubled magic and halved damage join the shuffle (as the spell fairies do with Quest rewards), and magic becomes two items of the shuffle: the first gives the magic meter, the second doubles it. The Lens of Truth, the spells and the magic arrows no longer give magic by themselves. Needs Quest rewards.", \
       "Off", "On") \
     X(AGELESS_ITEMS, "Either age's items", "rando_ageless_items", \
-      "Each age can use the other's items: young Link the Bow with its arrows, fire, ice and light arrows too (held like the Slingshot), the Hammer, the Hookshots and the Iron and Hover Boots; adult Link the Slingshot, the Boomerang and Deku Sticks; both the Kokiri and Mirror Shields. Tested in play: young Link's Bow, fire arrows, Hammer, Longshot and boots, adult Link's Deku Sticks, Slingshot and Boomerang. Known quirks: adult Link's Boomerang stops in front of him on its way back (equip another item and back to throw again); the shot's prompt may name the other age's ammo; young Link's boots don't show on the d-pad. Young Link can't use the Biggoron's Sword: it stays adult Link's. Harmless: Link's model may look stretched or wrong in some cutscenes and for a moment while he uses the other age's item, as it does whenever a cutscene plays at the age it was not made for. The logic does not count on it. Moves no item.", \
+      "Each age can use the other's items: young Link the Bow and its arrows, the Hammer, the Hookshots and the Iron and Hover Boots; adult Link the Slingshot, the Boomerang and Deku Sticks; both the Kokiri and Mirror Shields. Not the Biggoron's Sword for young Link. Known quirks: adult Link's Boomerang may hang in the air after it comes back (choose another item, then the Boomerang again); Link's model may look stretched for a moment or in some cutscenes. The logic does not count on it. Moves no item.", \
       "Off", "On") \
     X(CHEST_SIZE, "Chest size matches contents", "rando_chest_size", \
       "A chest holding a major item (one the seed's logic needs, a song or magic) is a big chest; any other is a small chest, so a chest's size tells you whether it is worth opening. Moves no item: it can be turned on for a seed being played. Big chests keep their long opening.", \
@@ -155,7 +155,7 @@
       "The Scarecrow's Song is known from the start, as L R L R L: play it at Pierre's spots to call him, with no visits to Bonooru. A save that already has a Scarecrow's Song of its own keeps it. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On") \
     X(OCARINAS, "Shuffle the ocarinas", "rando_ocarinas", \
-      "Saria's Fairy Ocarina (her goodbye on the bridge) and Zelda's Ocarina of Time (at the moat) are items of the shuffle, found anywhere; every check that needs a song then needs the Fairy Ocarina too. Needs Songs on (Song spots or Anywhere): with the songs off it does nothing.", \
+      "Saria's Fairy Ocarina (her goodbye on the bridge) and Zelda's Ocarina of Time (at the moat) are items of the shuffle, found anywhere; every check that needs a song then needs the Fairy Ocarina too. Needs Songs (Song spots or Anywhere).", \
       "Off", "On") \
     X(AGELESS_TUNICS, "Either age's tunics", "rando_ageless_tunics", \
       "Young Link can wear the Goron and Zora Tunics: equip them from the Equipment screen; the Goron Tunic keeps the heat off, the Zora Tunic lets him breathe underwater. He keeps his own clothes: a tunic does not show on him. The logic does not count on it. Moves no item.", \
@@ -170,7 +170,7 @@
       "The Skull Kids' ocarina game in the Lost Woods is one turn of 6 notes; winning it gives its check. The rupee prizes of the longer game are gone. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On") \
     X(SKIP_TOWER, "Skip the tower escape", "rando_skip_tower", \
-      "After Ganondorf falls, Link goes straight to the field below the tower, as if he had run out of the collapsing castle, and the Ganon fight follows. Not tried in play yet. Moves no item.", \
+      "After Ganondorf falls, Link goes straight to the field below the tower, as if he had run out of the collapsing castle, and the Ganon fight follows. Moves no item.", \
       "Off", "On") \
     X(FAIRY_PRICES, "Great Fairy prices", "rando_fairy_prices", \
       "What the Great Fairies ask as an offering for their gift. As the shops: rolled as the shops' prices are (the game's own when Shops is off). The game's own: 25 to 500 rupees, as the game has them. Low prices, Affordable: rolled as those shop prices are, whatever Shops is. A price asks for a wallet that holds it.", \
@@ -179,16 +179,16 @@
       "At the end of a round of the Market's and Kakariko's shooting galleries and of the Gerudo horseback archery, Link wins the prize whatever his score: the galleries' prize, and at the horseback archery the 1000 and 1500 points prizes (the Piece of Heart first, then the quiver's). At Bombchu Bowling, a round that runs out of Bombchus is won too. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On") \
     X(FAST_PUSH, "Faster block pushing", "rando_fast_push", \
-      "Link pushes and pulls the movable blocks twice as fast: the Forest Temple's, Dodongo's Cavern's, the Fire, Shadow and Spirit Temples' blocks, the Armos and Goron statues and the graveyard's tombstones. Not tried in play yet. Moves no item: it can be turned on for a seed being played.", \
+      "Link pushes and pulls the movable blocks twice as fast: the Forest Temple's, Dodongo's Cavern's, the Fire, Shadow and Spirit Temples' blocks, the Armos and Goron statues and the graveyard's tombstones. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On") \
     X(SOIL_BOTTLE, "Soil Skulltulas without bugs", "rando_soil_bottle", \
       "With a bottle got (empty or full), the Gold Skulltula in each of the ten patches of bean soil is there without letting bugs out on the soil: walk up to it and it comes out. The rules ask for a bottle either way. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On") \
     X(GERUDO_GUARDS, "Gerudo guards don't jail Link", "rando_gerudo_guards", \
-      "When a Gerudo guard at the fortress catches adult Link, she goes back to her post and Link stays where he is: no talk, no being thrown in the cell or out of the fortress. The fortress, its carpenters and its checks are as the game has them. Not tried in play yet. Moves no item: it can be turned on for a seed being played.", \
+      "When a Gerudo guard at the fortress catches adult Link, she goes back to her post and Link stays where he is: no talk, no being thrown in the cell or out of the fortress. The fortress, its carpenters and its checks are as the game has them. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On") \
     X(HOUSE_HINTS, "Skulltula House hints", "rando_house_hints", \
-      "Talking to the cursed man in Kakariko's House of Skulltula, his line about the next reward goes on with what each reward (10, 20, 30, 40 and 50 tokens) gives in this seed, so you know which are worth collecting for. Words in English in every language, as the Gossip Stones' hints. Not tried in play yet. Moves no item: it can be turned on for a seed being played.", \
+      "Talking to the cursed man in Kakariko's House of Skulltula, his line about the next reward goes on with what each reward (10, 20, 30, 40 and 50 tokens) gives in this seed, so you know which are worth collecting for. Words in English in every language, as the Gossip Stones' hints. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On") \
     X(MAPS, "Maps and compasses", "rando_maps", \
       "With the keys: as Dungeon keys has them. Anywhere: each dungeon's map and compass can be in any chest of the game, or on a Gold Skulltula or in a pot when those are shuffled; found in another place, it still counts for its own dungeon. From the start: every dungeon's map and compass are had from a new game's start, and the chests that held them hold rupees instead. Maps and compasses open no way: no rule asks for them. Not tried in play yet.", \
@@ -197,7 +197,7 @@
       "With the keys: as Dungeon keys has them. Anywhere: each dungeon's Boss Key can be in any chest of the game, or on a Gold Skulltula or in a pot when those are shuffled, but only one you can reach with what its boss already asks for (so it is never behind another dungeon it waits on). Found in another place, it still opens its own dungeon's boss door. The Tracker counts the Boss Keys you have found. Not tried in play yet.", \
       "With the keys", "Anywhere") \
     X(FAST_CRAWL, "Link crawls faster", "rando_fast_crawl", \
-      "Link crawls through the crawlspaces twice as fast (Kokiri Forest's to the Lost Woods, the Deku Tree's, the castle's hole and the others). His crawl's animation keeps its own pace, so he slides a little. Moves no item: it can be turned on for a seed being played. Not tried in play yet.", \
+      "Link crawls through the crawlspaces twice as fast (Kokiri Forest's to the Lost Woods, the Deku Tree's, the castle's hole and the others). His crawl's animation keeps its own pace, so he slides a little. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On") \
     X(POTS, "Pots", "rando_pots", \
       "The 67 pots the logic has rules for (in houses, grottos and dungeon rooms: the Market's guard house, Talon's house, Goron City, the Gerudo hideout and the like) take part as Gold Skulltulas do: each drops an item of the shuffle (what a Gold Skulltula may drop, its own a Deku Nut bundle) and is a check on the Tracker. A pot is back after about a day; its item is had once. Not tried in play yet.", \
@@ -206,28 +206,28 @@
       "With Dungeon keys on Anywhere: each dungeon's small keys are one item, a key ring, in place of a key each. Found anywhere, it gives every small key of its dungeon at once. The chests the other keys left hold blue rupees. Off: a key each, as before. Not tried in play yet.", \
       "Off", "On") \
     X(ENTRANCES, "Dungeon entrances", "rando_entrances", \
-      "Adult dungeons: the Forest, Fire, Water and Shadow Temples, the Ice Cavern and the Gerudo Training Ground change places: each one's door leads to another of the six, and leaving it brings you back out of the door you came in by. Child dungeons: the Deku Tree, Dodongo's Cavern, the Bottom of the Well and Jabu-Jabu's Belly change places among their four doors. This one needs the Door of Time open (either way); the Deku Tree moves only with Open forest exit. Parts of Dodongo's Cavern take adult Link, who gets through the Deku Tree's mouth and the well's door but not Jabu-Jabu's: without Either age's items it never goes behind Jabu-Jabu's mouth (so don't change that setting during such a seed; seeds made before this rule keep their doors). When another dungeon is behind Jabu-Jabu's mouth, a new game starts with his mouth open (no fish needed), and King Zora makes way by himself once Jabu-Jabu's Belly has been entered. Both: each group among its own doors. The logic asks for the way to the door a dungeon is behind, so the seed can still be finished. A boss's blue warp plays that boss's own scenes, then puts you outside the door you came in by. The spoiler says which door leads where. The Spirit Temple changes places with the child's dungeons, only behind a door both ages get through (its own, the Deku Tree's, Dodongo's Cavern's or the well's), and any dungeon can be behind its door at the Colossus. Ganon's Castle stays where it is. Not tried in play yet.", \
+      "A dungeon's door leads to another dungeon; leaving brings you back out of the door you came in by. Adult dungeons: the Forest, Fire, Water and Shadow Temples, the Ice Cavern and the Gerudo Training Ground. Child dungeons: the Deku Tree, Dodongo's Cavern, the Bottom of the Well and Jabu-Jabu's Belly (needs the Door of Time open; the Deku Tree moves only with Open forest exit). Both: each group among its own doors. The seed can always be finished, and the spoiler says which door leads where. Don't change Either age's items during such a seed. Ganon's Castle stays. Not tried in play yet.", \
       "Off", "Adult dungeons", "Child dungeons", "Both") \
     X(ENTRANCES_MIX, "Mix child and adult dungeons", "rando_entrances_mix", \
-      "With Dungeon entrances on Both and Either age's items on: a child's dungeon can be behind an adult's door and an adult's behind a child's, each only where it can be finished. The Deku Tree and the Bottom of the Well stay behind a door young Link gets through (their own two or Dodongo's Cavern's): only he fits their crawlspaces. Adult Link gets through the Deku Tree's mouth and the well's door, so an adult's dungeon behind them is his to do, as behind its own door. An adult's dungeon behind Jabu-Jabu's mouth is young Link's to do with the adult's items: the Fire and Water Temples go there only with Either age's tunics, the Gerudo Training Ground never (the Silver Gauntlets are an adult's). Dodongo's Cavern and its door take either age. Young Link in an adult's temple is little tried: his model may look wrong in its scenes, and a room may ask for an adult's reach. Without Either age's items this does nothing. Don't change Either age's items or tunics during such a seed. Not tried in play yet.", \
+      "With Dungeon entrances on Both and Either age's items on: a child's dungeon can be behind an adult's door and an adult's behind a child's, each only where it can be finished. Young Link in an adult's temple is little tried: his model may look wrong in its scenes. Don't change Either age's items or tunics during such a seed. Needs Dungeon entrances: Both and Either age's items. Not tried in play yet.", \
       "Off", "On") \
     X(BOSS_SHUFFLE, "Boss shuffle", "rando_boss_shuffle", \
-      "The bosses change rooms: walking into a boss's room sends you to another boss's room, where that boss's fight starts. Gohma and King Dodongo trade places (with the Door of Time open and Open forest exit); Phantom Ganon, Volvagia, Morpha, Bongo Bongo and Twinrova change among themselves. With Either age's items on, the two groups mix: young Link may fight an adult's boss with the adult's items, and adult Link a child's boss (never Twinrova for young Link, nor Volvagia unless Either age's tunics is on). Seeds made before keep their rooms. Everything after the fight is the boss's own: its Heart Container, its reward and its blue warp's scenes; after those you are put outside the door of the dungeon you walked into. The logic asks for the way to the room a boss is fought from, so the seed can still be finished. The spoiler says which room leads to which boss. Barinade and Ganondorf stay. Not tried in play yet.", \
+      "Walking into a boss's room sends you to another boss's fight. Gohma and King Dodongo trade places (with the Door of Time open and Open forest exit); Phantom Ganon, Volvagia, Morpha, Bongo Bongo and Twinrova change among themselves. With Either age's items, the two groups mix. After the fight, the Heart Container, reward and warp are that boss's own, and you come out of the dungeon you walked into. The seed can always be finished; the spoiler says who is where. Barinade and Ganondorf stay. Not tried in play yet.", \
       "Off", "On") \
     X(JABU_ADULT, "Jabu-Jabu as an adult", "rando_jabu_adult", \
       "Adult Link can enter Jabu-Jabu's Belly by the pillar on Zora's Fountain's ice, and inside it the Bow and the Hookshot do what the Boomerang does to the tentacles. Nowhere else do they change. Not finished: Barinade's first phase still needs the Boomerang, and the items are still placed for young Link with the Boomerang, so an adult's way through is not counted on. Off: Jabu-Jabu is the game's own, for young Link, with no adult door. Not tried in play yet.", \
       "Off", "On") \
     X(NO_LOGIC, "No logic", "rando_no_logic", \
-      "Off: the logic places the items so that the seed can always be finished, as before. On: no logic. Every item goes anywhere it can physically be, with no thought for what you need to reach it, and Dungeon entrances and Boss shuffle drop their own safety rules too (any dungeon behind any door of the chosen groups, any boss in any room of its group). A seed made this way may be impossible to finish. The Tracker still shows its usual rules, but they no longer promise anything. Not tried in play yet.", \
+      "On: every item goes anywhere it can physically be, with no thought for what you need to reach it, and Dungeon entrances and Boss shuffle drop their safety rules too. A seed made this way may be impossible to finish. The Tracker still shows its usual rules, but they no longer promise anything. Not tried in play yet.", \
       "Off", "On") \
     X(GERUDO_CARD, "Shuffle the Gerudo's Card", "rando_gerudo_card", \
       "The carpenters' thanks after the rescue at Gerudo's Fortress is a check, and the Gerudo's Card is an item of the shuffle, found in a chest, as a character's gift or as a Piece of Heart lying in the world. Finding it makes the Gerudo friendly without the rescue; the rescue still does too. The card is needed for nothing. Not tried in play yet.", \
       "Off", "On") \
     X(LOW_HEALTH, "No low-health warning", "rando_low_health", \
-      "Off: the game's warning, as it has it. On: it is gone: no beep when Link's hearts run low, the hearts don't flash, and Link has no tired pose, pained face or red pulse. Getting hurt still looks and sounds as it does. Not tried in play yet. Moves no item: it can be turned on for a seed being played.", \
+      "Off: the game's warning, as it has it. On: it is gone: no beep when Link's hearts run low, the hearts don't flash, and Link has no tired pose, pained face or red pulse. Getting hurt still looks and sounds as it does. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On") \
     X(TRIFORCE_HUNT, "Triforce Hunt", "rando_triforce_hunt", \
-      "Triforce Pieces are added to the shuffle, and the seed is won by finding them: the ending plays when you pick up the last one required. Ganon is not needed. Pieces are in chests, characters' gifts and Pieces of Heart for now. Needs enough rupees and ammo shuffled to take their places.", \
+      "Triforce Pieces are added to the shuffle, and the seed is won by finding them: the ending plays when you pick up the last one required. Ganon is not needed. Pieces can be in chests, characters' gifts, Pieces of Heart, pots and on Gold Skulltulas; not yet on shop shelves or with Deku Scrubs. Needs enough rupees and ammo shuffled to take their places.", \
       "Off", "10 pieces", "20 pieces", "30 pieces", "40 pieces", "50 pieces") \
     X(TRIFORCE_NEED, "Triforce Pieces required", "rando_triforce_need", \
       "How many Triforce Pieces win the seed: all of them, or fewer, so some can be left where they are hard to get. Never more than the seed has.", \

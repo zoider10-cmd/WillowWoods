@@ -104,7 +104,7 @@ def sources(rows):
         when = re.search(r"BWhen = new\[\] \{ ([\d, ]+) \}", block)
         check(not when or all(int(v) in rows_by_key[a][3] for v in when.group(1).split(",")),
               "the pair %s turns its second half on for a value its first setting does not have" % did)
-    check("Most of the logic (what each place asks for) is taken from the original game's" in launcher,
+    check("Most of the logic comes from the original game's" in launcher,
           "the Randomizer switch no longer says where the logic is from")
     check(all(key in {f[0] for f in found} for key in limits), "a setting listed as not available yet is not a row of the page")
     check("if (RandoNotYet.ContainsKey(s.Key)) s.Limit = RandoNotYet[s.Key];" in launcher and "i = Math.Max(0, Math.Min(Last, i));" in launcher and
