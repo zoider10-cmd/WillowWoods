@@ -11722,7 +11722,7 @@ def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart
 
 def stop_advice(which, major, logic):
     """what a stopped seed's message asks the player to change, in the launcher's words, and only what is not so already
-    (the stress test, 2026-12-03: every stop said \"Try Chests: All, or --no-logic.\", Chests All or not;
+    (the stress test, 2026-12-03: every stop asked for Chests: All and the command line's --no-logic, Chests All or not;
     tests/test_rando_stop_advice.py)"""
     tries = []
     if which != 3:
