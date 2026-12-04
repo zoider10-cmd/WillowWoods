@@ -12189,6 +12189,9 @@ def main():
     a.boss_shuffle = ini["rando_boss_shuffle"] == 1   # (Boss shuffle: boss_shuffle)
     a.entrance_mix = ini["rando_entrances_mix"] == 1 and ini["rando_entrances"] == 3   # (the two groups mixed: entrance_mixed; with Either age's items)
     a.entrances = ini["rando_entrances"] if ini["rando_entrances"] in ENTRANCE_POOLS else 0   # (Dungeon entrances: entrance_shuffle)
+    if a.ap_export and a.entrances:   # (Archipelago: no Dungeon entrances, the owner's choice 2026-12-04; the rules would hold one seed's doors)
+        print("Archipelago: Dungeon entrances off (Archipelago games keep every dungeon's own door)")
+        a.entrances, a.entrance_mix = 0, False
     a.keyrings = ini["rando_keyrings"] == 1 and keys_mode == 2   # (Key rings: with Small keys: Anywhere only, keyrings)
     a.boss_keys = ini["rando_boss_keys"] == 1   # (Boss Keys: Anywhere, boss_key_tag; with Small keys: Anywhere too, below)
     if keys_mode == 2:   # (Small keys: Anywhere: the Boss Keys and the maps "With the keys" go with them, key_tags)

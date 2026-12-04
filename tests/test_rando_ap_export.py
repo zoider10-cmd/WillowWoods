@@ -5,7 +5,8 @@ rule null); a check that stays (its own reason, Chests: Overworld leaving a dung
 key) is listed but not shuffled and its item not in the pool; the pool counts the shuffled checks' items; a check's
 may_hold and group; names readable and unique: the seed tool's words for a check, else its kind's, and checks
 that would share a name numbered by place (a hash's end for one with no place); the file is JSON that loads back.
-And that the seed tool's option is read only: it sets --dry-run, and its hook comes before the placing.
+And that the seed tool's option is read only: it sets --dry-run, and its hook comes before the placing; and that it
+turns Dungeon entrances off (the owner's choice, 2026-12-04).
 
     python -I -B tests/test_rando_ap_export.py
 """
@@ -104,6 +105,9 @@ def main():
     src = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
     check("    if a.ap_export:   # (only reads" in srccut.between(src, "    a = p.parse_args()\n", "    stop_if_cut_short(", "rando_seed.py"),
           "--ap-export does not set --dry-run right after the arguments")
+    ini_part = srccut.between(src, "    a.entrances = ini[", "    a.keyrings = ", "rando_seed.py")
+    check("if a.ap_export and a.entrances:" in ini_part and "a.entrances, a.entrance_mix = 0, False" in ini_part,
+          "--ap-export does not turn Dungeon entrances off (the owner's choice: Archipelago games keep the dungeons' own doors)")
     hook, placing = src.index("    if a.ap_export:   # (Archipelago"), src.index("        gives, stays, spheres = place(rng,")
     check(hook < placing and "return\n" in src[hook:placing], "the export does not stop before the placing")
     print("ok: the Archipelago list")
