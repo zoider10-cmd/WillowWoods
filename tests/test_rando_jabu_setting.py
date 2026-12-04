@@ -11,7 +11,8 @@ Game-free: the seed's function on a made-up pack, and the seed tool's, the game'
   nothing more;
 - a pack without the rates' file, with the rates in two maps or none, with the Boomerang's not 1, or with the calculator
   not named twice stops the seed;
-- only the three tentacle packs are changed (not Barinade's, the jellyfish's or a switch's: other maps place those);
+- only the three tentacles' packs and the Tailpasaran's are changed (not Barinade's, the jellyfish's or a switch's: other maps
+  place those; the Tailpasaran is the belly's and its rematch rooms' in DreamWorld);
 - the setting: read from the options file, an argument, on the stamp's second line; the door and the packs only with it;
   a file beside the seed tells the game's side, which sends an adult in only with it; seeds made before written again;
 - the launcher's row, in its Experimental section and among the settings not tried yet.
@@ -87,19 +88,31 @@ def main():
             check(False, "%s: the seed went on" % what)
         except ValueError:
             pass
-    check(tuple(S.JABU_ADULT_PACKS) == tuple("Pack/Actor/Enemy_Tentacle_%s.pack.zs" % c for c in ("Red", "Blue", "Green")) and
+    check(tuple(S.JABU_ADULT_PACKS) == tuple("Pack/Actor/Enemy_Tentacle_%s.pack.zs" % c for c in ("Red", "Blue", "Green")) + ("Pack/Actor/Enemy_Tailpasaran.pack.zs",) and
           tuple(S.JABU_ADULT_TYPES) == ("Arrow", "Hookshot"),
-          "more than the three tentacles is changed by data, or other weapons than the Bow and the Hookshot (only Jabu-Jabu's map places the tentacles)")
+          "more than the three tentacles and the Tailpasaran is changed by data, or other weapons than the Bow and the Hookshot (only Jabu-Jabu's map and its rematch rooms place them)")
+    tail = pack([(S.JABU_ADULT_TAIL_RATES, rates([("Body", 1.0), ("Boomerang", 1.0), ("Arrow", 1.0), ("Hookshot", 1.0), ("SmallWeapon", 1.0)],
+                                              calcs=(S.JABU_ADULT_TAIL_CALC, S.JABU_ADULT_TAIL_CALC))), other])
+    made = S.sarc_read(S.jabu_adult_rates(tail, *S.JABU_ADULT_FILES["Pack/Actor/Enemy_Tailpasaran.pack.zs"]))[S.JABU_ADULT_TAIL_RATES]
+    tail_own = bytes((0xD3,)) + struct.pack("<I", S.JABU_ADULT_TAIL_CALC)
+    check(made.count(plain) == 2 and made.count(tail_own) == 0, "the Tailpasaran keeps a calculator of its own (the worm that bars the way on 2F: the owner's test)")
+    at = made.index(struct.pack("<I", S.murmur3(b"SmallWeapon")))
+    check(struct.unpack_from("<f", made, at + 4)[0] == 0.0, "a sword hurts the Tailpasaran with the plain calculator")
+    try:
+        S.jabu_adult_rates(tail)
+        check(False, "the Tailpasaran's pack taken for a tentacle's: the seed went on")
+    except ValueError:
+        pass
     seed = open(os.path.join(ROOT, "tools", "rando", "rando_seed.py"), encoding="utf-8").read()
     check('"rando_jabu_adult": 0' in seed and 'a.jabu_adult = a.jabu_adult or ini["rando_jabu_adult"] != 0' in seed and '"--jabu-adult"' in seed,
           "the setting is not read from the options file, or has no argument")
     check('(a.jabu_adult, " jabu adult")' in seed, "the setting is not on the stamp's second line (it moves no item yet)")
-    door, packs = seed.find("changed[rel] = jabu_adult_door("), seed.find("pack_files[rel] = jabu_adult_rates(was)")
+    door, packs = seed.find("changed[rel] = jabu_adult_door("), seed.find("pack_files[rel] = jabu_adult_rates(was, *JABU_ADULT_FILES[rel])")
     check(door > 0 and "if a.jabu_adult:" in seed[door - 400:door] and packs > 0 and "if a.jabu_adult:" in seed[packs - 400:packs],
           "the door or the tentacles' rates are made without the setting")
     check("jabu_flag = os.path.join(mod, JABU_ADULT_FLAG)" in seed and "elif os.path.exists(jabu_flag):" in seed,
           "the seed does not tell the game's side (its file written with the setting, removed without)")
-    check(S.FIXES_VERSION >= 127, "seeds made before are not written again")
+    check(S.FIXES_VERSION >= 128, "seeds made before are not written again")
     host = open(os.path.join(ROOT, "host", "hos_main.c"), encoding="utf-8").read()
     fn = host[host.index("static void oot_jabu_adult(Ctx *c, uint64_t actor, const char *map) {"):]
     fn = fn[:fn.index("\n}\n")]
