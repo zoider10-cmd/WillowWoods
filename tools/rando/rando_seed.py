@@ -11739,7 +11739,7 @@ def stop_advice(which, major, logic):
     if not major:
         tries.append("Major items on")
     if not tries:
-        tries.append("a new seed (the logic's tries for this one ran out)")
+        tries.append("a new seed number (with these settings, another seed number is usually made)")   # (not the tries: 10 times as many fail the same, the stress test)
     if logic:
         tries.append("No logic (the seed may then not be finishable)")
     return "Try " + ", or ".join(tries) + "."
