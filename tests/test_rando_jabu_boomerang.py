@@ -42,7 +42,8 @@ SOURCE = ('#include "a64.h"\n' +
           "void f_80415360(Ctx *__restrict A64_NOESC c) {\n" + BODY +
           "void f_80415370(Ctx *__restrict A64_NOESC c) {\n" + BODY +
           "void f_82d002a0(Ctx *__restrict A64_NOESC c) {\n" + BODY +
-          "void f_82a35d40(Ctx *__restrict A64_NOESC c) {\n" + BODY)
+          "void f_82a35d40(Ctx *__restrict A64_NOESC c) {\n" + BODY +
+          "void f_82e05290(Ctx *__restrict A64_NOESC c) {\n" + BODY)
 
 FIXTURE = r'''#include <stdint.h>
 #include <stdio.h>
@@ -58,6 +59,8 @@ static uint32_t recomp_load32(Ctx *c, uint64_t a) { uint32_t v; (void)c; memcpy(
 static uint8_t recomp_load8(Ctx *c, uint64_t a) { (void)c; return *at(a, 1); }
 static void recomp_store32(Ctx *c, uint64_t a, uint32_t v) { (void)c; memcpy(at(a, 4), &v, 4); }
 static void recomp_store8(Ctx *c, uint64_t a, uint8_t v) { (void)c; *at(a, 1) = v; }
+static uint16_t recomp_load16(Ctx *c, uint64_t a) { uint16_t v; (void)c; memcpy(&v, at(a, 2), 2); return v; }
+static void recomp_store16(Ctx *c, uint64_t a, uint64_t v) { uint16_t t = (uint16_t)v; (void)c; memcpy(at(a, 2), &t, 2); }
 static long long now_ns;
 static long long hos_now_ns(void) { return now_ns; }
 static int logged;
@@ -80,6 +83,7 @@ static void world(uint32_t asked, int stunned_by_boomerang) {
     p64(A(NODE) + 8, A(OWNER)), p64(A(OWNER) + 8, A(ACTOR)), p64(A(ACTOR) + 0x1f0, A(HOLDER)), p64(A(HOLDER) + 0x270, A(PARTS));
     p64(A(PARTS) + 0x2b8, A(DC)), p64(A(NODE) + 0x20, A(TYPE) | 1), p32(A(TYPE), asked);
     p64(A(CTX), A(HOLDER)), p64(A(CTX) + 16, A(DC)), p64(A(CTX) + 40, A(COND)), p64(A(CTX) + 96, A(PARAM));
+    p64(A(COND) + 24, A(HOLDER)), p64(A(HOLDER) + 624, A(PARTS)), p64(A(PARTS) + 696, A(DC));
     *at(A(PARAM) + 593, 1) = (uint8_t)stunned_by_boomerang;
 }
 static uint32_t last_after(uint32_t last) {   /* (which 2: the mask of the last damage's types after the query's hook) */
@@ -101,13 +105,21 @@ static uint32_t react(uint8_t type, uint32_t types, uint32_t *mask) {   /* (whic
     *mask = recomp_load32(&c, A(DC) + 0x2c0);
     return recomp_load8(&c, A(DC) + 0x2d0);
 }
-static void untouched(const char *why) {   /* (nothing of the three places changes) */
+static uint32_t attrs_after(uint16_t attrs, uint32_t types) {   /* (which 3: this frame's hit attributes after the conditions' calc's hook) */
+    Ctx c; memset(&c, 0, sizeof c);
+    recomp_store16(&c, A(DC) + 700, attrs), p32(A(DC) + 0x2c0, types), c.x[0] = A(COND);
+    hos_oot_jabu_boomerang(&c, 3);
+    return recomp_load16(&c, A(DC) + 700);
+}
+static void untouched(const char *why) {   /* (nothing of the four places changes) */
     uint32_t on, began, mask;
     world(15, 1);
     if (last_after(1u << 6) != (1u << 6)) { fprintf(stderr, "FAIL: %s: the query's mask changed\n", why); exit(1); }
     decide(1u << 16, &on, &began);
     if (on || began) { fprintf(stderr, "FAIL: %s: the Boomerang's condition was set\n", why); exit(1); }
     if (react(6, 1u << 6, &mask) != 6 || mask != (1u << 6)) { fprintf(stderr, "FAIL: %s: the hit's type changed\n", why); exit(1); }
+    world(15, 1);
+    if (attrs_after(1u << 6, 1u << 16) != (1u << 6)) { fprintf(stderr, "FAIL: %s: the hit's attributes changed\n", why); exit(1); }
 }
 int main(int argc, char **argv) {
     const uint32_t bow = 1u << 6, hook = 1u << 16, boomerang = 1u << 15, sword = 1u << 2;
@@ -147,8 +159,16 @@ int main(int argc, char **argv) {
     world(15, 1), p64(A(CTX) + 96, 0);
     decide(bow, &on, &began);                                   /* (no InterruptSeqParam: nothing read past it) */
     CHECK(!on && !began);
+    world(15, 0);   /* (the conditions' calc: the swaying floors' stun, whatever the actor's interrupts say) */
+    CHECK(attrs_after(0, bow) == 0x20);                         /* (an arrow has no attribute: by this frame's damage types) */
+    CHECK(attrs_after(0x40, hook) == 0x60);                     /* (the Hookshot's attribute: the Boomerang's with it) */
+    CHECK(attrs_after(0x40, 0) == 0x60);
+    CHECK(attrs_after(0x80, sword) == 0x80);                    /* (the Hammer's, a sword's: as they were) */
+    CHECK(attrs_after(0x20, 0) == 0x20);                        /* (the Boomerang's own) */
+    world(15, 1), p64(A(PARTS) + 696, 0);
+    { Ctx c; memset(&c, 0, sizeof c); c.x[0] = A(COND); hos_oot_jabu_boomerang(&c, 3); }   /* (no damage calculator: nothing read past it) */
     map_now = "WaterTemple";
-    untouched("another map");                                   /* (the owner's rule: only in Jabu-Jabu) */
+    untouched("another map");                                  /* (the owner's rule: only in Jabu-Jabu) */
     map_now = "InsideJabuJabuBelly", setting = 0;
     untouched("without the seed's setting");
     setting = 1;
@@ -168,19 +188,19 @@ def main():
     import oot_patches as P   # noqa: E402
     check(hasattr(P, "patch_jabu_boomerang"), "nx2/oot_patches.py has no patch_jabu_boomerang: the three places do not ask the host")
     got = P.patch_jabu_boomerang(SOURCE)
-    check(got is not None and got[1] == 3, "the three functions were not all hooked")
+    check(got is not None and got[1] == 4, "the four functions were not all hooked")
     out = got[0]
-    parts = {name: out[out.index("void %s(" % name):].split("}\n", 1)[0] for name in ("f_80415360", "f_80415370", "f_82d002a0", "f_82a35d40")}
-    for name, which in (("f_80415360", 0), ("f_82d002a0", 1), ("f_82a35d40", 2)):
+    parts = {name: out[out.index("void %s(" % name):].split("}\n", 1)[0] for name in ("f_80415360", "f_80415370", "f_82d002a0", "f_82a35d40", "f_82e05290")}
+    for name, which in (("f_80415360", 0), ("f_82d002a0", 1), ("f_82a35d40", 2), ("f_82e05290", 3)):
         check(parts[name].index("hos_oot_jabu_boomerang(c, %d);" % which) < parts[name].index("recomp_load64"),
               "%s does not ask the host first, or as another place" % name)
     check("hos_oot_jabu_boomerang" not in parts["f_80415370"], "another function was hooked")
     check(out.count("extern void hos_oot_jabu_boomerang(Ctx *c, int which);\n") == 1, "the host's function is not declared once")
     again = P.patch_jabu_boomerang(out)
-    check(again is not None and again[0] == out and again[1] == 3, "a second run changed the file or lost count")
+    check(again is not None and again[0] == out and again[1] == 4, "a second run changed the file or lost count")
     check(P.patch_jabu_boomerang('#include "a64.h"\nvoid f_80415370(Ctx *__restrict A64_NOESC c) {\n}\n') is None, "a file with none was patched")
     made, counts, _ = P.patch_file(SOURCE, "code_003.c")
-    check("hos_oot_jabu_boomerang(c, 0);" in made and counts["jabu boomerang places"] == 3, "patch_file does not apply or count it")
+    check("hos_oot_jabu_boomerang(c, 0);" in made and counts["jabu boomerang places"] == 4, "patch_file does not apply or count it")
     src = (ROOT / "nx2" / "oot_patches.py").read_text(encoding="utf-8")
     check('total["jabu boomerang places"] < len(JABU_BOOMERANG_HEADS)' in src, "a build with a place missing does not warn")
     host = (ROOT / "host" / "hos_main.c").read_text(encoding="utf-8")

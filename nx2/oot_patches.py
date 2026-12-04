@@ -1873,9 +1873,11 @@ def patch_hook_switch(source):
 # (host/hos_main.c hos_oot_jabu_boomerang, which tests the map and the setting and says what each place is). Three
 # functions ask the host first, each at its head: the interrupt's decider (f_80415360: Big Octo's stun), the ordinary hit
 # reaction's step aside (f_82d002a0) and the query of the last damage's type (f_82a35d40: Barinade's first form's AI asks it
-# with the Boomerang's type). Read from the code, share/research-jabu-stage2.md; not seen in play. Each: (the head, which).
+# with the Boomerang's type), and the condition component's calc of each frame (f_82e05290: a condition, the swaying floors'
+# and Big Octo's stun, begins by a hit's attribute: share/research-jabu-condition.md). Read from the code,
+# share/research-jabu-stage2.md. Each: (the head, which).
 JABU_BOOMERANG_HEADS = (("void f_80415360(Ctx *__restrict A64_NOESC c) {\n", 0), ("void f_82d002a0(Ctx *__restrict A64_NOESC c) {\n", 1),
-                        ("void f_82a35d40(Ctx *__restrict A64_NOESC c) {\n", 2))
+                        ("void f_82a35d40(Ctx *__restrict A64_NOESC c) {\n", 2), ("void f_82e05290(Ctx *__restrict A64_NOESC c) {\n", 3))
 JABU_BOOMERANG_HOOK = "    hos_oot_jabu_boomerang(c, %d);   /* (nx2/oot_patches.py patch_jabu_boomerang) */\n"
 JABU_BOOMERANG_EXTERN = "extern void hos_oot_jabu_boomerang(Ctx *c, int which);\n"
 
