@@ -17,11 +17,16 @@ The file is JSON:
                or null for a gift), dungeon (true, false, or null
                for a gift), shuffled (false: it keeps its own item, with why), rule (a list of ways; each way a
                list of items, all of them asked for; [] in the list: a way that asks for nothing), may_hold (null:
-               anything, else the items it may be given), group (null, or the name of a group of items it shares
+               anything, else the items it may be given), only (true: a spot of place()'s `only`, a lesson that
+               holds one of its few items and no junk: filled first), group (null, or the name of a group of items it shares
                only with the group's other spots: songs, rewards)
   pool         {item: how many}, the items of the shuffled checks
   fixed        [{rule, item}]: places that are not checks and keep an item the rules count (a Gold Skulltula that
                keeps its token)
+  items        {item: its name in words} for every item the list names (a key's tag by its key: key_word)
+  goal         {"kind": "ganon"} (Ganon's Castle asks for every gating item: progression), or {"kind": "triforce",
+               "pieces": how many Triforce Pieces win}
+  keyrings     a dungeon's small keys are one item (a key's tag #1 is its ring)
 
 Names are for people: "<area>: <what it is>", what it is said as the Tracker says it (rando_seed.check_name: the
 room, the part of the area with a name of its own, or the exit it is by), given by the seed tool's `namer`. Checks
@@ -33,7 +38,7 @@ same.
 import collections
 import json
 
-AP_EXPORT_VERSION = 1
+AP_EXPORT_VERSION = 3   # (2: items, goal, keyrings; 3: only)
 
 
 def rule_ways(need):
@@ -69,11 +74,13 @@ def spot_kind(s):
 
 
 def build(spots, needs, which, keys_mode, dungeon_items, loose, holds, groups, only, fixed_more, progression,
-          counts_as, settings, area_names, item_words, namer=None):
+          counts_as, settings, area_names, item_words, namer=None, item_title=None, goal=None, keyrings=False):
     """The export as a dict. spots: {hash: [area, item, dungeon, why it stays, kind or actor file, position or name,
     event]} (rando_seed.main), needs: {hash: rule}, which and keys_mode as place() takes them, holds {hash: items},
     groups [(name, items, hashes)], only {hash: (items, more items)}, fixed_more [(rule, item)]. namer: None, or
-    (hash, spot) -> what the check is in words, or None for the plain words (a gift's own name, "Chest (<item>)")."""
+    (hash, spot) -> what the check is in words, or None for the plain words (a gift's own name, "Chest (<item>)").
+    item_title: item -> its name in words for the items table (default item_words); goal: the goal's dict (default
+    Ganon); keyrings: Key rings is on."""
     locations, pool = [], collections.Counter()
     group_of = {h: name for name, _, hashes in groups for h in hashes}
     for h, s in spots.items():
@@ -96,7 +103,7 @@ def build(spots, needs, which, keys_mode, dungeon_items, loose, holds, groups, o
         locations.append({
             "id": "%016x" % h, "name": name, "area": area, "area_name": area_name, "kind": kind, "vanilla": item,
             "position": place_of(s), "dungeon": dungeon, "shuffled": not why, "why": why or None, "rule": rule_ways(needs.get(h)),
-            "may_hold": sorted(may) if may is not None else None, "group": group_of.get(h),
+            "may_hold": sorted(may) if may is not None else None, "only": h in only, "group": group_of.get(h),
         })
         if not why:
             pool[item] += 1
@@ -115,8 +122,15 @@ def build(spots, needs, which, keys_mode, dungeon_items, loose, holds, groups, o
     twice = [n for n, k in collections.Counter(x["name"] for x in locations).items() if k > 1]
     if twice:
         raise ValueError("two checks named %s" % twice[0])
+    title = item_title or item_words
+    named = set(pool) | set(progression) | set(counts_as) | set(counts_as.values()) | {x["vanilla"] for x in locations}
+    named |= {i for x in locations for i in x["may_hold"] or ()} | {item for _, item in fixed_more}
+    named |= {i for _, items, _ in groups for i in items}
     return {
         "version": AP_EXPORT_VERSION,
+        "goal": goal or {"kind": "ganon"},
+        "keyrings": bool(keyrings),
+        "items": {i: title(i.split("@")[0]) for i in sorted(named) if i},
         "settings": settings,
         "progression": sorted(progression),
         "counts_as": dict(sorted(counts_as.items())),

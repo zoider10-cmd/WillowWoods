@@ -1,0 +1,52 @@
+# Willow Woods in Archipelago (started 2026-12-04: not playable yet)
+
+`willow_woods/` is an [Archipelago](https://github.com/ArchipelagoMW/Archipelago) world for the randomizer. It
+decides where every player's items go in a multiworld. **The game cannot play its result yet**: the seed tool does
+not read Archipelago's placements, and nothing sends checks or receives items. The plan, and what the other two
+randomizers of this remake do: `share/design-archipelago-research.md` (on the PC; not in the repository).
+
+## How it gets its checks
+
+Archipelago needs every name and id before it reads a player's settings. Two files give them, both made by the seed
+tool from the game's files, so **both stay on the PC that has the game** (no game files or anything made from them
+leave it: CONTRIBUTING.md):
+
+- **The catalog**, `willow_woods/data/catalog.json`: the export with every setting that adds checks on (Chests: All,
+  Gold Skulltulas, Quest rewards, Shops with every shelf, Pots, Pieces of Heart, Songs, the ocarinas, the Master
+  Sword, Dampe's Hookshot...). Its names are the ones every player sees. `data/` is ignored by git.
+- **Each player's list**: `rando_seed.py <romfs> --game <a folder with that player's hookshot_options.ini>
+  --ap-export <file>`. It reads only (it sets `--dry-run`). Dungeon entrances and Boss shuffle are turned off for
+  Archipelago (the owner's choices, 2026-12-04). The player's options name it:
+
+```yaml
+name: Player1
+game: Willow Woods
+Willow Woods:
+  list_file: C:/path/to/the/list.json
+```
+
+## What the world does
+
+- Items: the list's pool, named in words. Each dungeon's keys are "<dungeon> Small Key" (or "Key Ring") and "<dungeon>
+  Boss Key"; with Progressive items an upgrade is "Progressive Strength / Wallet / Scale / Hookshot".
+- Checks: every shuffled check of the list, by its catalog name, its id from its actor's hash. A check that keeps
+  its own item is an event: it counts for the rules and sends nothing.
+- Rules: each check's ways from the seed tool (any way; every item of it). Tokens counted, keys counted, an upgrade
+  counted by its family, Talon's milk as a bottle. The goal: Triforce Hunt's pieces, else every gating item
+  (Ganon's Castle asks for all of them).
+- Where items may go: a check's own list (a pot or a Gold Skulltula holds what its drop can be), the songs' and the
+  rewards' groups, another player's item where a junk item of ours may go. With Dungeon keys: Own dungeon, the keys,
+  maps and compasses stay where the game has them (for now).
+- The lessons' spots, which hold one of a few one-of-a-kind items and no junk (the seed tool's `only`), are filled
+  first (`pre_fill`), each with an item it may hold, by Archipelago's fill so the rules still hold. Without that
+  the junk left at the end found no lesson to go to.
+- Output: `<name>.apww.json` per player, what each check holds: our item, or another player's item and their name.
+
+## Checks
+
+`tests/test_ap_world_logic.py` checks `logic.py` (names, ids, rules, pool) on made-up lists, without Archipelago.
+Generating a game needs Archipelago's source beside the world; not tried yet. Tried instead (2026-12-04), with a
+small fill of the same kind as Archipelago's (an assumed fill over `logic.py`, the lessons first; a scratch script,
+not kept): the owner's settings (Triforce Hunt 20 of 30, keys anywhere with rings, progressive) filled 931 of 931
+checks five times, every check reachable and the goal met; Ganon's goal with keys in their own dungeons and no
+progressive items, 900 of 900 three times, the same.

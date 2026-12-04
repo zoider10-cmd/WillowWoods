@@ -13316,6 +13316,10 @@ def main():
         import ap_export
         groups = ([("songs", frozenset(SONG_ITEMS), frozenset(lessons))] if a.songs == 1 else []) + (
             [("rewards", frozenset(REWARD_ITEMS), frozenset(endings))] if a.dungeon_rewards else [])
+        def ap_title(item):   # (an item's name for Archipelago: the hints' words, else the chests', with a capital and no "the")
+            words = HINT_WORDS.get(item) or ITEM_WORDS.get(item) or spaced(item)
+            words = re.sub(r"^(the|a|an) ", "", words)
+            return words[:1].upper() + words[1:]
         def ap_words(h, s):   # (what a check is, as the Tracker says it: check_name; a gift's or a shelf's own name: None)
             here = lambda kind, item="": check_name(kind, item, about.get(h, {}), s[5], exits[s[0]], sub_areas[s[0]])
             if s[4] == "piece":
@@ -13328,7 +13332,8 @@ def main():
             return here("Chest", MAGIC_JUNK if h == magic_chest else triforce_was.get(h, s[1]).split("@")[0])   # (a key's tag: the key, key_tags)
         export = ap_export.build(spots, needs if logic else {}, which, keys_mode, DUNGEON_ITEMS, loose, holds, groups, lesson_only,
                                  kept_tokens, PROGRESSION, {k: v for k, v in COUNTS_AS.items() if k in PROGRESSION}, stamp.split("\n")[0], AREA_NAMES,
-                                 lambda item: ITEM_WORDS.get(item) or spaced(item) if item else "", ap_words)
+                                 lambda item: ITEM_WORDS.get(item) or spaced(item) if item else "", ap_words, ap_title,
+                                 {"kind": "triforce", "pieces": a.triforce_need} if a.triforce else {"kind": "ganon"}, a.keyrings)
         ap_export.write(a.ap_export, export)
         print("Archipelago: %d checks (%d shuffled), %d items in the pool, written to %s. Nothing of the game written." % (
             len(export["locations"]), sum(1 for x in export["locations"] if x["shuffled"]), sum(export["pool"].values()), a.ap_export))
