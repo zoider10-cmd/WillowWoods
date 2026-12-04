@@ -89,7 +89,7 @@ check('(" entrances %d%s%s" % (a.entrances, " ageless" if a.entrances >= 2 and (
 check("for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):" in main and
       "group = child_pool(bool((a.ageless or 0) & 2), placement >= STONES_FROM)" in main and
       "child_pool = lambda items, shut=False: ENTRANCE_CHILD + ((JABU,) if with_jabu else ()) + ((SPIRIT,) if with_spirit else ()) if a.no_logic else entrance_child_pool(" in main and
-      'behind.update(entrance_shuffle(seed, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))' in main, "the shuffle's calls")
+      'behind.update(entrance_shuffle(draw, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))' in main, "the shuffle's calls")
 block = main[main.index("    for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):"):main.index("    # (the tokens are placed by the logic when a rule counts them")]
 for line in ("door_access = {door: door_needs[door] if door in door_needs else entrance_access(needs, spots, door) for door in behind}",
              'door_access["ShadowTemple"] = and_rules(door_access["ShadowTemple"], *(door_access[door_of[t]] for t in ENTRANCE_NOCTURNE_WAITS if t in door_of),',
@@ -169,7 +169,7 @@ check(set(S.entrance_mixed(5, A + (DC, WELL))) == set(A + (DC, WELL)), "a mixed 
 for line in ('a.entrance_mix = ini["rando_entrances_mix"] == 1 and ini["rando_entrances"] == 3',
              "mixed = a.entrance_mix and (bool((a.ageless or 0) & 2) or a.no_logic)",
              "doors = ENTRANCE_ADULT + child_pool(True)",
-             "behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors,\n                                    (child_temples() | (adult_finished() if placement >= ADULT_DODONGO_FROM else {\"DodongoCavern\"}))"):
+             "behind = entrance_mixed(draw, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors,\n                                    (child_temples() | (adult_finished() if placement >= ADULT_DODONGO_FROM else {\"DodongoCavern\"}))"):
     check(line in main, "the main part lacks: %s" % line)
 # an adult through the Deku Tree's and the well's doors (placement ADULT_DOORS_FROM, 2026-11-28, the logic list's item 1):
 # the Deku Tree's mouth open for him (DEKU_MOUTH_OUT), the game's side sending him through the well's door. Seeds made

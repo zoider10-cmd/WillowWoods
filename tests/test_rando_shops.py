@@ -428,7 +428,7 @@ def main():
           "text = shop_caption(text, name) or text" in script and "list(shop_files.items())" in script and
           'return shop_table(size_table_update(size_table_add(size_table_raise(size_table_update(' in script and 'new_tables = {"System/Resource/" + n: made[n] for n in made}' in script,
           "a shelf actor's pack, its rows, the goods lists, the map's shelves or the words are not written with the seed, or the size table does not know them")
-    check('roll = random.Random("shop prices:%d:%d" % (seed, a.shops))' in script and "price = shop_price(roll, a.shops, placement)" in script and
+    check('roll = random.Random("shop prices:%d:%d" % (draw, a.shops))' in script and "price = shop_price(roll, a.shops, placement)" in script and
           "shop_need(shop, placement, a.open_forest) | wallet_need(price), \"shops\", None)" in script and "PROGRESSION = PROGRESSION | SHOP_GATES" in script and
           "if g.key in SHOP_WALLET_GIFTS and gift_hash(g.key) not in gifts:" in script and "(tuple(SHOP_GATES) if a.shops else ())" in script,
           "the prices are not rolled by the seed, a shelf does not ask for its price's wallet, or the wallets are not shuffled as gating items kept from the Skulltulas")

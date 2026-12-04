@@ -39,7 +39,7 @@ def main():
     src = open(os.path.join(ROOT, "tools", "rando", "rando_seed.py"), encoding="utf-8").read()
     at = src.find("fairy_wallet_gates(")
     later = src.find("PROGRESSION = PROGRESSION | ", src.find("wallets_more = fairy_wallet_gates("))
-    check(src.find("wallets_more = fairy_wallet_gates(") > src.find("fairy_cost = fairy_prices(seed, fairy_mode)") > 0 and later > 0 and at > 0,
+    check(src.find("wallets_more = fairy_wallet_gates(") > src.find("fairy_cost = fairy_prices(draw, fairy_mode)") > 0 and later > 0 and at > 0,
           "the seed does not ask for it after the fairies' prices are rolled")
     print("FAIL" if failed else "PASS: a fairy's offering past the child's wallet makes the wallets gating items")
     return 1 if failed else 0

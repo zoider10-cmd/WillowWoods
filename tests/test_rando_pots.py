@@ -25,7 +25,7 @@ def main():
     assert 'a.pots = ini["rando_pots"] == 1' in main_src and '(" pots 1" if a.pots else "")' in main_src
     assert 'joined.update((h, [pots[h][0], pot_own(h, placement), None, None, "pot", pots[h][1], ""]) for h in pots)' in main_src
     assert 'holds[h] = skull_may if s[4] in ("skulltula", "pot") else' in main_src
-    assert "lying = collections.ChainMap(pieces, pots)" in main_src and "own_rule(h, lying[h][0], lambda:" in main_src, \
+    assert "lying = collections.ChainMap(pieces, pots, boss_seen)" in main_src and "own_rule(h, lying[h][0], lambda:" in main_src, \
         "a pot's rule is not read as a piece's"
     assert main_src.index("drops.setdefault(h, item)\n        if a.progressive:") < main_src.index("    # ---- the map files ----"), \
         "the pots' drops are not given before the map files are written"

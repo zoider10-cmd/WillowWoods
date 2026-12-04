@@ -88,7 +88,7 @@ def main():
     check(new[a:b] == b"So?\0", "another line of the file changed")
     # (the main's wiring)
     script = (ROOT / "tools" / "rando" / "rando_seed.py").read_text(encoding="utf-8")
-    check('stamp = stamp[:-1] + " hints %d\\n" % HINTS_VERSION' in script and "hints = choose_hints(random.Random(HINT_RANDOM % seed), held, PROGRESSION, labels)" in script and
+    check('stamp = stamp[:-1] + " hints %d\\n" % HINTS_VERSION' in script and "hints = choose_hints(random.Random(HINT_RANDOM % draw), held, PROGRESSION, labels)" in script and
           'a.hints = a.hints or ini["rando_hints"] != 0' in script and '"rando_hints": 0' in script,
           "the hints are not on the stamp's second line, not chosen by a random of their own, or the setting is not read")
     check(script.index('stamp = "placement %d%sfixes %d\\n"') < script.index('stamp = stamp[:-1] + " hints %d\\n"'),

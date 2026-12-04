@@ -65,7 +65,7 @@ ZSTD = b"\x28\xb5\x2f\xfd"
 MOD = "rando-seed"
 # (raised whenever the same settings would place something else than before: the launcher's run at Play, --if-changed,
 # then makes the seed again. A seed being played changes under its save when that happens, so not lightly)
-PLACEMENT = 58  # 58: with Shops off, the wallets are gating items when a Great Fairy's price asks for one (FAIRY_WALLETS_FROM; the stress test's seed 471230405). 57: the Gold Skulltula under the ruined archway outside Ganon's Castle asks for the Hookshot (HOOK_SKULLS_FROM). 56: with Boss shuffle, a check waiting for a temple whose boss was moved asks for the keys of the room it is fought from, not the temple's own too (KEYS_MOVED_FROM). 55: a Gold Skulltula or a pot may drop a song (SONG_DROPS_FROM); 54: the Water Temple's Boss Key chest asks for the Longshot (WATER_LONG_FROM); Death Mountain Trail's Piece of Heart by the cavern for an adult with a planted bean (overworld_own.json, bug 178); a lying Piece of Heart may give a song or Zelda's Letter (PIECES_MORE_FROM); a Gold Skulltula or a pot may drop the Gerudo's Card, Zelda's Letter, the scales, the wallets and the bottles too (DROPS_MORE_FROM). 53: with Quest rewards, Talon's bottle of Lon Lon Milk is a gift and counts as a bottle (TALON_FROM), and Ruto's Letter is an item of the shuffle, its place at the lake's bottom a check (RUTO_FROM). 52: checks with another place's rule ask for what they take, as seen in play: pots of Hyrule Castle, Hyrule Field and Goron City, and the fire chest by Lake Hylia; the Fire Arrows are a gating item, and a way that takes fire asks for them or for Din's Fire (PLAY_RULES_FROM, bugs 175, 176 and 182). 51: an either age's dungeon behind the Spirit Temple's door asks for the desert or the Requiem, as an adult too (SPIRIT_EITHER_FROM); songs, temples waited for and wallets ask for what they take (FINISH_FROM). 50: Boss shuffle with Twinrova, and the child's and adult's bosses mixed with Either age's items (BOSS_MIX_FROM). 49: 49: the Spirit Temple among the child's dungeons' doors, behind one both ages get through (SPIRIT_FROM). 48: 48: the child's dungeons move with the Door of Time shut, being an adult asking for the moved stones' dungeons (STONES_FROM). 47: 47: Dodongo's Cavern behind an adult's temple's door asks for adult Link's own ways (ADULT_DODONGO_FROM). 46: 46: an adult's temple behind Jabu-Jabu's door only if young Link finishes it, asking for his own ways (CHILD_TEMPLES_FROM). 45: 45: a moved dungeon's checks ask for its new door's own way in, not its chests', and not for its old door's (DOORS_FROM). 44: 44: partial clears: the Deku Tree's and the well's checks by age, an adult's ways too (PARTIAL_FROM). 43: 43: an adult gets through the Deku Tree's and the well's doors: Dodongo's Cavern moves without Either age's items (not behind Jabu-Jabu's door), an adult's dungeon behind those two doors mixed is an adult's to do (ADULT_DOORS_FROM). 42: 42: Jabu-Jabu's belly is one of the child's dungeons that change places (JABU_DOOR_FROM). 41: with Open forest exit a dungeon check keeps the Slingshot or the sword its own way asks for (OWN_KEPT_FROM, bug 163). 40: Dodongo's Cavern's way in is the Bomb Bag or the Goron's Bracelet, not both (FLOWER_ENTRY_FROM, bug 158). 39: the checks a child's map has where a child never comes are no checks (Zora's Fountain's hidden cave's pots, Gerudo Valley's far side's, the Haunted Wasteland's), and the cave's adult pots ask what its Gold Skulltula asks (AGE_NEVER_FROM); 38: an overworld pot the tables don't rule takes its area's easiest ruled check's rule for its age, an adult-only pot an adult-only check's, not the nearest actor's (POT_AREA_FROM, bugs 151 and 154); 37: with Small keys: Anywhere, a pot that borrows the rule of an actor of its own dungeon room reached with no small key asks for none either (POT_KEYLESS_FROM); 36: with Dungeon keys, Boss Keys or Maps and compasses: Anywhere, a Gold Skulltula and a pot may hold them too, a drop of the dungeon's own (DUNGEON_DROPS_FROM); 35: an overworld Gold Skulltula in bean soil asks for a bottle by its table's rule too (SOIL_OVER_FROM, bug 140); 34: a Gold Skulltula may drop the Master Sword, its own pick-up (MASTER_SKULLS_FROM); 33: the Master Sword in pots and lying pieces again, a pot's its own pick-up (MASTER_PICKUP, MASTER_POTS_FROM); 32: the Master Sword in no pot and no lying piece (its pack is no pick-up's); with Small keys: Anywhere, the checks held back until temples are done ask for their keys too, and the keys go anywhere the logic reaches (KEYS_ENDING_FROM); 31: a pot with no ruled actor in its own map file borrows the nearest one's in its folder's other files for its age, not its area's rule (POTS_FOLDER_FROM); 30: with Pots, every pot of the game's maps takes part, one the tables don't rule by the nearest ruled actor's rule, each holding junk of its own (POTS_ALL_FROM, RULE_AS); 29: Lake Hylia's chest there once the Water Temple is done asks for that temple's ending (AFTER_WATER_FROM); 28: Lake Hylia's Fire Arrows (the sun's shot) a check, their Fire Arrows in the pool (SUN_FROM); 27: the rainy Kakariko's own check (the windmill chest #1, there only from the Nocturne scene until the Shadow Temple is done) holds junk only (RAINY_FROM, bug 131), Lake Hylia's lab diving game is a gift of the shuffle (GIFTS_FROM, lab_dive), and the frogs' two prizes are two gifts (FROGS_SPLIT_FROM, bug 132); 26: the remake's own overworld checks by rules of their own (OWN_FROM, bug 118), adult checks ask for the Master Sword only where a fight needs it with the sword shuffled (SWORD_FROM), the Bottom of the Well a young Link's by the Song of Storms (WELL_FROM, bug 121), the Forest Stage by the Happy Mask Shop's masks (MASKS_FROM, bug 120), the two Business Scrubs' hearts where the game has them (SCRUB_SWAP_FROM, bug 126); 25: each dungeon check by the other randomizer's newer dungeons (ootrr a253c9a: the Spirit Temple and Gerudo Training Ground rewritten, Ganon's trials, three of Dodongo's Cavern's), DUNGEON_RULES2_FROM; 24: Kakariko's watchtower Gold Skulltula by the Boomerang too (OVERWORLD_MORE); 23: each overworld check asks for its own ways from a new game's start, from the same logic (OVERWORLD_FROM), Bombchu Bowling a child's alone (BOWLING_FREE), and Kakariko's gate Open is on the stamp; 22: the Spirit Temple's checks by age, each age's ways with its own way in (DUNGEON_AGES_FROM); 21: each dungeon check asks for its own ways, from the other randomizers' logic of the remake (DUNGEON_RULES_FROM); 20: with the Deku Tree and the forest's way out open, Deku Sticks from Goron City's pots do for the Kokiri Sword (STICKS_FROM); 19: with Open Door of Time, an adult's place asks for the Song of Time only where its area has Song of Time blocks (TIME_BLOCK_AREAS); 18: Malon's lesson asks for its own rule again with Songs: Anywhere, not for everything (MALON_FREE_FROM); 17: the tunics by the game's own hot rooms and deep water: the Zora Tunic wherever the Iron Boots sink Link, Zora's Fountain's checks above its water asking for neither (TUNIC_WATER_FROM); 16: the Great Fairies' offerings are rolled as the shops' prices are, and a fairy whose price needs a bigger wallet asks for it (FAIRY_PRICES); 15: the Deku Tree's third floor (room 3: a chest and a Gold Skulltula) asks for the Slingshot (DEKU_THIRD_FLOOR); 14: the Great Fairies of the three spells are gifts of the shuffle with Quest rewards, each holding what a lesson asked about by name may (FAIRY_GIFTS); 13: a bottle is a gating item where the bottles are shuffled (Quest rewards), and a Gold Skulltula in bean soil asks for one, its bugs (BOTTLE, soil_need: bug 84); 12: the Goron and Zora Tunics are gifts of the shuffle, and the rules ask for them (TUNICS); the chests with a substitute take part (SUBSTITUTE_CHESTS); the Gold Skulltulas and the Pieces of Heart lying in the world take part as chests do (SHUFFLED_FROM), and the Skulltula house's rewards, with the 40 tokens' one, ask for their tokens, counted (HOUSE_TOKENS); 2: the chests of LOCKED_ROOMS kept their items; 3: they take part again, their rooms opened by FIXES;
+PLACEMENT = 59  # 59: a gating item the lessons and the Great Fairies may hold that finds none of them open is made up for by a song sent there (ONLY_MISS_FROM; the stress test's stops with the forest shut and the Kokiri Sword shuffled). 58: with Shops off, the wallets are gating items when a Great Fairy's price asks for one (FAIRY_WALLETS_FROM; the stress test's seed 471230405). 57: the Gold Skulltula under the ruined archway outside Ganon's Castle asks for the Hookshot (HOOK_SKULLS_FROM). 56: with Boss shuffle, a check waiting for a temple whose boss was moved asks for the keys of the room it is fought from, not the temple's own too (KEYS_MOVED_FROM). 55: a Gold Skulltula or a pot may drop a song (SONG_DROPS_FROM); 54: the Water Temple's Boss Key chest asks for the Longshot (WATER_LONG_FROM); Death Mountain Trail's Piece of Heart by the cavern for an adult with a planted bean (overworld_own.json, bug 178); a lying Piece of Heart may give a song or Zelda's Letter (PIECES_MORE_FROM); a Gold Skulltula or a pot may drop the Gerudo's Card, Zelda's Letter, the scales, the wallets and the bottles too (DROPS_MORE_FROM). 53: with Quest rewards, Talon's bottle of Lon Lon Milk is a gift and counts as a bottle (TALON_FROM), and Ruto's Letter is an item of the shuffle, its place at the lake's bottom a check (RUTO_FROM). 52: checks with another place's rule ask for what they take, as seen in play: pots of Hyrule Castle, Hyrule Field and Goron City, and the fire chest by Lake Hylia; the Fire Arrows are a gating item, and a way that takes fire asks for them or for Din's Fire (PLAY_RULES_FROM, bugs 175, 176 and 182). 51: an either age's dungeon behind the Spirit Temple's door asks for the desert or the Requiem, as an adult too (SPIRIT_EITHER_FROM); songs, temples waited for and wallets ask for what they take (FINISH_FROM). 50: Boss shuffle with Twinrova, and the child's and adult's bosses mixed with Either age's items (BOSS_MIX_FROM). 49: 49: the Spirit Temple among the child's dungeons' doors, behind one both ages get through (SPIRIT_FROM). 48: 48: the child's dungeons move with the Door of Time shut, being an adult asking for the moved stones' dungeons (STONES_FROM). 47: 47: Dodongo's Cavern behind an adult's temple's door asks for adult Link's own ways (ADULT_DODONGO_FROM). 46: 46: an adult's temple behind Jabu-Jabu's door only if young Link finishes it, asking for his own ways (CHILD_TEMPLES_FROM). 45: 45: a moved dungeon's checks ask for its new door's own way in, not its chests', and not for its old door's (DOORS_FROM). 44: 44: partial clears: the Deku Tree's and the well's checks by age, an adult's ways too (PARTIAL_FROM). 43: 43: an adult gets through the Deku Tree's and the well's doors: Dodongo's Cavern moves without Either age's items (not behind Jabu-Jabu's door), an adult's dungeon behind those two doors mixed is an adult's to do (ADULT_DOORS_FROM). 42: 42: Jabu-Jabu's belly is one of the child's dungeons that change places (JABU_DOOR_FROM). 41: with Open forest exit a dungeon check keeps the Slingshot or the sword its own way asks for (OWN_KEPT_FROM, bug 163). 40: Dodongo's Cavern's way in is the Bomb Bag or the Goron's Bracelet, not both (FLOWER_ENTRY_FROM, bug 158). 39: the checks a child's map has where a child never comes are no checks (Zora's Fountain's hidden cave's pots, Gerudo Valley's far side's, the Haunted Wasteland's), and the cave's adult pots ask what its Gold Skulltula asks (AGE_NEVER_FROM); 38: an overworld pot the tables don't rule takes its area's easiest ruled check's rule for its age, an adult-only pot an adult-only check's, not the nearest actor's (POT_AREA_FROM, bugs 151 and 154); 37: with Small keys: Anywhere, a pot that borrows the rule of an actor of its own dungeon room reached with no small key asks for none either (POT_KEYLESS_FROM); 36: with Dungeon keys, Boss Keys or Maps and compasses: Anywhere, a Gold Skulltula and a pot may hold them too, a drop of the dungeon's own (DUNGEON_DROPS_FROM); 35: an overworld Gold Skulltula in bean soil asks for a bottle by its table's rule too (SOIL_OVER_FROM, bug 140); 34: a Gold Skulltula may drop the Master Sword, its own pick-up (MASTER_SKULLS_FROM); 33: the Master Sword in pots and lying pieces again, a pot's its own pick-up (MASTER_PICKUP, MASTER_POTS_FROM); 32: the Master Sword in no pot and no lying piece (its pack is no pick-up's); with Small keys: Anywhere, the checks held back until temples are done ask for their keys too, and the keys go anywhere the logic reaches (KEYS_ENDING_FROM); 31: a pot with no ruled actor in its own map file borrows the nearest one's in its folder's other files for its age, not its area's rule (POTS_FOLDER_FROM); 30: with Pots, every pot of the game's maps takes part, one the tables don't rule by the nearest ruled actor's rule, each holding junk of its own (POTS_ALL_FROM, RULE_AS); 29: Lake Hylia's chest there once the Water Temple is done asks for that temple's ending (AFTER_WATER_FROM); 28: Lake Hylia's Fire Arrows (the sun's shot) a check, their Fire Arrows in the pool (SUN_FROM); 27: the rainy Kakariko's own check (the windmill chest #1, there only from the Nocturne scene until the Shadow Temple is done) holds junk only (RAINY_FROM, bug 131), Lake Hylia's lab diving game is a gift of the shuffle (GIFTS_FROM, lab_dive), and the frogs' two prizes are two gifts (FROGS_SPLIT_FROM, bug 132); 26: the remake's own overworld checks by rules of their own (OWN_FROM, bug 118), adult checks ask for the Master Sword only where a fight needs it with the sword shuffled (SWORD_FROM), the Bottom of the Well a young Link's by the Song of Storms (WELL_FROM, bug 121), the Forest Stage by the Happy Mask Shop's masks (MASKS_FROM, bug 120), the two Business Scrubs' hearts where the game has them (SCRUB_SWAP_FROM, bug 126); 25: each dungeon check by the other randomizer's newer dungeons (ootrr a253c9a: the Spirit Temple and Gerudo Training Ground rewritten, Ganon's trials, three of Dodongo's Cavern's), DUNGEON_RULES2_FROM; 24: Kakariko's watchtower Gold Skulltula by the Boomerang too (OVERWORLD_MORE); 23: each overworld check asks for its own ways from a new game's start, from the same logic (OVERWORLD_FROM), Bombchu Bowling a child's alone (BOWLING_FREE), and Kakariko's gate Open is on the stamp; 22: the Spirit Temple's checks by age, each age's ways with its own way in (DUNGEON_AGES_FROM); 21: each dungeon check asks for its own ways, from the other randomizers' logic of the remake (DUNGEON_RULES_FROM); 20: with the Deku Tree and the forest's way out open, Deku Sticks from Goron City's pots do for the Kokiri Sword (STICKS_FROM); 19: with Open Door of Time, an adult's place asks for the Song of Time only where its area has Song of Time blocks (TIME_BLOCK_AREAS); 18: Malon's lesson asks for its own rule again with Songs: Anywhere, not for everything (MALON_FREE_FROM); 17: the tunics by the game's own hot rooms and deep water: the Zora Tunic wherever the Iron Boots sink Link, Zora's Fountain's checks above its water asking for neither (TUNIC_WATER_FROM); 16: the Great Fairies' offerings are rolled as the shops' prices are, and a fairy whose price needs a bigger wallet asks for it (FAIRY_PRICES); 15: the Deku Tree's third floor (room 3: a chest and a Gold Skulltula) asks for the Slingshot (DEKU_THIRD_FLOOR); 14: the Great Fairies of the three spells are gifts of the shuffle with Quest rewards, each holding what a lesson asked about by name may (FAIRY_GIFTS); 13: a bottle is a gating item where the bottles are shuffled (Quest rewards), and a Gold Skulltula in bean soil asks for one, its bugs (BOTTLE, soil_need: bug 84); 12: the Goron and Zora Tunics are gifts of the shuffle, and the rules ask for them (TUNICS); the chests with a substitute take part (SUBSTITUTE_CHESTS); the Gold Skulltulas and the Pieces of Heart lying in the world take part as chests do (SHUFFLED_FROM), and the Skulltula house's rewards, with the 40 tokens' one, ask for their tokens, counted (HOUSE_TOKENS); 2: the chests of LOCKED_ROOMS kept their items; 3: they take part again, their rooms opened by FIXES;
                 # 4: the Market's shops ask for nothing with Open forest exit, the Bombchu Shop not for Dodongo's Cavern (shop_need);
                 # 5: rules with alternatives (Either): Zora's Domain by the river or by the lake, and Open forest exit not
                 #    asking for the forest's way out (forest_open)
@@ -1833,6 +1833,11 @@ def fairy_price_mode(setting, shops):
 # price asked for it (seed 471230405: the Colossus fairy), never to be had. Now they are gating items whenever a fairy's
 # price asks for one (tests/test_rando_fairy_wallets.py).
 FAIRY_WALLETS_FROM = 58
+# (placement 59: a gating item the lessons and the Great Fairies may hold that finds none of them open is made up for by
+#  a song sent there, place's only_misses. Found 2026-12-04 from the stress test's stops: with the forest shut, Sword and
+#  shield, Progressive items, Quest rewards and Magic, 13 seeds of 36 stopped on every try, the Kokiri Sword having to
+#  stay in the forest. tests/test_rando_only_misses.py)
+ONLY_MISS_FROM = 59
 
 
 def fairy_wallet_gates(prices, shops, placement):
@@ -11502,7 +11507,7 @@ def holds_match(kinds, items):
     return {k: {i: n for i, n in given.items() if n > 0} for k, given in flow.items()}
 
 
-def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart=(), holds=None, counted=False, fixed_more=(), loose=frozenset(), even=frozenset()):
+def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart=(), holds=None, counted=False, fixed_more=(), loose=frozenset(), even=frozenset(), only_misses=False):
     """What each chest holds. spots: {hash: (area, item, is a dungeon's chest, why it stays or None)}, in a fixed order.
     needs: {hash: what the chest asks for} for the logic, or None: no logic.
     Returns ({hash: item} for the chests that take part, how many chests stay for each reason, the spheres or None).
@@ -11611,6 +11616,10 @@ def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart
                 # (and the ones that neither their first kind nor the second kind's plain items can fill: so many gating
                 #  items of the second kind, songs, go to them after all)
                 songs_in = max(0, spots_only - sum(1 for i in items if first(i)) - sum(1 for i in plain if not first(i) and any(i in kinds[1] for kinds in only.values())))
+                # (only_misses, ONLY_MISS_FROM: that count takes every gating item of the first kind to land in such a spot. One
+                #  that finds none open (the Kokiri Sword with the forest shut: it must stay in the forest) is made up for by
+                #  the items to spare, then by one more of the second kind, a song, sent there)
+                spare = max(0, sum(1 for i in items if first(i)) + sum(1 for i in plain if not first(i) and any(i in kinds[1] for kinds in only.values())) - spots_only)
             for k, item in enumerate(order):
                 # Link with every gating item still to be placed, and what the chests filled so far then give him
                 have = reach(order[k + 1:], fixed + [(needs[h], i) for h, i in placed.items()])
@@ -11618,6 +11627,11 @@ def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart
                         (not holds or h not in holds or item in holds[h])]
                 if short and any(h in only and item in only[h][0] for h in free):
                     free, short = [h for h in free if h in only and item in only[h][0]], short - 1
+                elif only_misses and only and short and first(item):   # (no such spot open for it: made up for)
+                    if spare:
+                        spare -= 1
+                    else:
+                        songs_in += 1
                 elif only and not first(item) and songs_in and any(h in only for h in free):
                     free, songs_in = [h for h in free if h in only], songs_in - 1
                 elif only and not first(item) and any(h not in only for h in free):
@@ -11739,6 +11753,33 @@ def boss_hearts_into(folder, found, heart_pieces, boss_shuffle, pieces, seen, bo
         (pieces if heart_pieces else seen).setdefault(h, [folder, pos])
         bosses[h] = folder
     return [h for h, _ in found]
+
+
+# ---- a seed number's other arrangements (2026-12-04, the owner's choice after the stress test) ----
+# About 1 seed number in 100 to 200 could not be arranged with settings that usually work (every chest, the major items):
+# the number's own draws (which door leads where, what the fussy spots may hold) leave the logic no way, and ten times
+# its tries end the same. Such a seed is now made by the number's next arrangement: every draw made from seed_drawn(seed,
+# k) in place of the seed number, k 1 to SEED_TRIES. The number shown, the stamp and the settings stay the seed's, and k
+# follows from the number and the settings alone: the same seed for everyone who types it. k is kept beside the seed
+# (SEED_TRY_FILE), so the seed written again (the fixes, a setting that moves no item) is that arrangement at once; a
+# seed of the game folder is never given another, which would move its save's items (SEED_SAME).
+# tests/test_rando_seed_tries.py.
+SEED_TRIES = 4            # (the arrangements tried after the seed's own)
+SEED_TRY_FILE = "seed_try.txt"
+RETRY_CODE = 75           # (a go's exit code: this arrangement cannot be made, the next may)
+
+
+class SeedRetry(SystemExit):
+    """main's stop for a seed number whose arrangement cannot be made though its settings usually can: make() makes the
+    next. A SystemExit with the stop's words, so any other caller sees the stop it saw before"""
+
+
+def seed_drawn(seed, k):
+    """what the draws of a seed's arrangement k are made from: the seed number itself for its own (0: every seed made
+    before comes out as it did), another number for each of the others, the same on every PC"""
+    if not k:
+        return seed
+    return zlib.crc32(("arrangement:%d:%d" % (seed, k)).encode("ascii")) & 0x7fffffff
 
 
 def stop_advice(which, major, logic):
@@ -12067,6 +12108,16 @@ def main():
             placement = int(was.split()[1])
     except (OSError, ValueError):
         same_seed = False
+    # (the seed number's arrangement, seed_drawn: a go's own (--try), or the one the seed in the game folder was made by)
+    global SEED_TRY, SEED_SAME
+    SEED_SAME = same_seed and not SECOND_GO
+    if same_seed and not SEED_TRY:
+        try:
+            with open(os.path.join(mod, SEED_TRY_FILE), encoding="utf-8") as f:
+                SEED_TRY = min(max(int(f.read().split()[0]), 0), SEED_TRIES)
+        except (OSError, ValueError, IndexError):
+            pass
+    draw = seed_drawn(seed, SEED_TRY)
     # (the check rules' files, USER_RULES_FILES: a new seed takes them as they are; the same seed written again the lines
     #  kept beside its stamp, none where it kept none. Its checks by the names of the list written last)
     user_text = ""
@@ -12156,6 +12207,9 @@ def main():
     print("randomizer %s, seed %d, chests %s, dungeon keys %s, major items %s" % (
         "on" if on else "off", seed, ("off", "overworld", "dungeons", "all")[which],
         ("off", "own dungeon", "anywhere")[keys_mode], "on" if a.event_chests else "off"))
+    if SEED_TRY:
+        print("seed %d: its own arrangement cannot be made with these settings, so its arrangement %d is (the same for everyone with "
+              "this seed number and these settings)" % (seed, SEED_TRY + 1))
     if a.if_changed and on and which and not SECOND_GO:   # (the second go: the stamp there is the first's)
         try:
             if seed_whole(mod) and open(stamp_path, encoding="utf-8").read() == stamp:
@@ -12395,7 +12449,7 @@ def main():
             if g.key in SHOP_WALLET_GIFTS and gift_hash(g.key) not in gifts:
                 gifts[gift_hash(g.key)] = g
                 spots[gift_hash(g.key)] = [g.area, g.item, None, None, "gift", g.name, ""]
-        roll = random.Random("shop prices:%d:%d" % (seed, a.shops))
+        roll = random.Random("shop prices:%d:%d" % (draw, a.shops))
         for shop in shops(placement):
             for k, (index, actor) in enumerate(shop_slots(shop, a.shop_shelves, shield_shelf)):
                 price = shop_price(roll, a.shops, placement)
@@ -12423,7 +12477,7 @@ def main():
     gifts.update((h, g._replace(need=house_need(g.key, g.need, placement))) for h, g in list(gifts.items()) if g.key in HOUSE_TOKENS)
     # (the Great Fairies' offerings: rolled with Shops, and a fairy past the child's wallet asks for its wallet: FAIRY_PRICES)
     fairy_mode = fairy_price_mode(a.fairy_prices, a.shops)
-    fairy_cost = fairy_prices(seed, fairy_mode) if fairy_mode and placement >= FAIRY_PRICES_FROM else {}
+    fairy_cost = fairy_prices(draw, fairy_mode) if fairy_mode and placement >= FAIRY_PRICES_FROM else {}
     by_gift = {FAIRY_PRICES[flow][2]: price for flow, price in fairy_cost.items()}
     gifts.update((h, g._replace(need=frozenset(g.need) | wallet_need(by_gift[g.key]))) for h, g in list(gifts.items())
                  if g.key in by_gift and isinstance(g.need, (set, frozenset)))
@@ -12434,7 +12488,7 @@ def main():
         PROGRESSION = PROGRESSION | {BOTTLE} | ({MILK} if any(g.item == MILK for g in gifts.values()) else frozenset())   # (COUNTS_AS)
     # (a string seed: the same on every Python 3. The seeds made before --event-chests keep their shuffle without it)
     logic = logic_now   # (without the event chests or the songs no gating item moves: nothing to ask)
-    rng = random.Random("stage2:%d:%d:%d%s%s%s" % (seed, which, min(keys_mode, 1), ":events" if a.event_chests else "", ":logic" if logic else "",
+    rng = random.Random("stage2:%d:%d:%d%s%s%s" % (draw, which, min(keys_mode, 1), ":events" if a.event_chests else "", ":logic" if logic else "",
                                                    ":songs2" if a.songs == 2 else ":songs" if a.songs else ""))
     flower_entry_for(placement)   # (placement 40: Dodongo's Cavern's way in, bombs or the bracelet)
     dungeon_table_for(placement, a.master_sword)   # (placement 25: the newer dungeons' rules, DUNGEON_RULES2_FILE; SWORD_FROM)
@@ -12468,7 +12522,7 @@ def main():
     if mixed:
         doors = ENTRANCE_ADULT + child_pool(True)
         try:
-            behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors,
+            behind = entrance_mixed(draw, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors,
                                     (child_temples() | (adult_finished() if placement >= ADULT_DODONGO_FROM else {"DodongoCavern"}))
                                     if placement >= CHILD_TEMPLES_FROM else None)
         except ValueError as e:
@@ -12484,7 +12538,7 @@ def main():
             kept_from = None if group is ENTRANCE_ADULT or a.no_logic or (a.ageless or 0) & 2 or not adult_doors else entrance_child_fits
             if SPIRIT in group and not a.no_logic:   # (the Spirit Temple behind a door both ages get through: SPIRIT_FROM)
                 kept_from = (lambda door, d, also=kept_from: entrance_spirit_fits(door, d, adult_doors) and (also is None or also(door, d)))
-            behind.update(entrance_shuffle(seed, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))
+            behind.update(entrance_shuffle(draw, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))
     adult_in = lambda area: area not in behind.values() or [d for d, x in behind.items() if x == area][0] in ENTRANCE_ADULT_PASS + ENTRANCE_ADULT + ("DodongoCavern",)
     # (a moved dungeon's way in, DOORS_FROM: who does it behind its door, and that door's own way in for that age)
     doors_exact = placement >= DOORS_FROM and not a.no_logic
@@ -12856,7 +12910,7 @@ def main():
     try:
         boss_mix = placement >= BOSS_MIX_FROM and not a.no_logic   # (Twinrova, and the two groups mixed with Either age's items: BOSS_MIX_FROM)
         child_rooms = tuple(room for room in BOSS_CHILD if room not in moved_to or who_does(room, moved_to[room]) != "adult")
-        fights = boss_shuffle(seed, (bool(door_rules) and bool(a.open_forest)) or a.no_logic, nocturne_free, behind,
+        fights = boss_shuffle(draw, (bool(door_rules) and bool(a.open_forest)) or a.no_logic, nocturne_free, behind,
                               boss_mix, boss_mix and bool((a.ageless or 0) & 2), bool((a.ageless or 0) & 4), child_rooms) if a.boss_shuffle else {}
     except ValueError as e:
         sys.exit("Boss shuffle: %s. Nothing written." % e)
@@ -13025,12 +13079,13 @@ def main():
                                       + pinned or None,
                                       only=lesson_only, apart=frozenset(lessons) if a.songs == 2 else (),
                                       holds=holds or None, counted=counted, fixed_more=kept_tokens, loose=loose,
-                                      even=anywhere_even(loose, PROGRESSION, placement))
+                                      even=anywhere_even(loose, PROGRESSION, placement), only_misses=placement >= ONLY_MISS_FROM)
     except ValueError as e:
         if "a lesson has nothing left" in str(e) and fairies and not a.event_chests:   # (seen 2026-11-20: magic on, Major items off)
             sys.exit("%s: the Great Fairies may hold only items found once (a spell, the Lens, the Hammer...), and with Major items "
                      "off most of those stay in their own chests. Nothing written. Turn Major items on." % e)
-        sys.exit("%s. Nothing written. %s" % (e, stop_advice(which, a.event_chests, logic)))
+        # (with every chest and the major items the settings usually make a seed: the number's next arrangement, make())
+        raise (SeedRetry if logic and which == 3 and a.event_chests else SystemExit)("%s. Nothing written. %s" % (e, stop_advice(which, a.event_chests, logic)))
     unknown = sorted({s[0] for h, s in spots.items() if s[0] not in RULES and h not in gifts and h not in joined})
     if a.magic:   # (no magic on a shop's shelf: its "You got" words are the shelf's own, the doubled magic's, not the meter's)
         for h in [h for h in shelves if gives.get(h) == MAGIC_DOUBLE]:
@@ -13039,14 +13094,15 @@ def main():
                          and gives[m] not in PROGRESSION and gives[m] not in loose and (h not in holds or gives[m] in holds[h]) and isinstance(needs.get(m), frozenset)
                          and all(needs[m] <= way for way in ways)), None)   # (a place no harder than any of the shelf's ways)
             if mate is None:
-                sys.exit("Magic and the fairies' gifts: magic on a shelf, and no place to trade it with. Nothing written. %s" % (
-                    stop_advice(which, a.event_chests, logic)))   # (the stress test: 2 seeds in 5000, both Chests: Dungeons, said nothing to do)
+                raise (SeedRetry if logic and which == 3 and a.event_chests else SystemExit)(
+                    "Magic and the fairies' gifts: magic on a shelf, and no place to trade it with. Nothing written. %s" % (
+                        stop_advice(which, a.event_chests, logic)))   # (the stress test: 2 seeds in 5000, both Chests: Dungeons, said nothing to do)
             gives[h], gives[mate] = gives[mate], gives[h]
 
     # (a map or compass pinned, or an item many spots hold: there now, traded with a spot that may hold what the pin's had)
     pin_swaps(spots, gives, read_pins(), lambda o, item: o not in shelves and o not in lesson_only and (not holds or o not in holds or item in holds[o]))
     # (Maps and compasses: Anywhere: the dungeon each now belongs to, DUNGEON_ITEMS_FILE)
-    owners = dungeon_owners(random.Random("dungeon items:%d" % seed), spots, gives, loose & MAPS_LOOSE) if loose & MAPS_LOOSE else {}
+    owners = dungeon_owners(random.Random("dungeon items:%d" % draw), spots, gives, loose & MAPS_LOOSE) if loose & MAPS_LOOSE else {}
     for h, folder in pin_owners(spots, read_pins()).items():   # (a pinned map's or compass's dungeon: traded with the one that had it)
         other = next((o for o in sorted(owners) if owners[o] == folder and gives.get(o) == gives.get(h) and o != h), None)
         if h not in owners:
@@ -13087,11 +13143,11 @@ def main():
     # ---- the Gold Skulltulas: their tokens and the chests' rupees and supplies change places ----
     if a.skulltulas:
         if placement < SHUFFLED_FROM:
-            gives, skull_drops = mix_skulltulas(random.Random("skulltulas:%d:%d:%d" % (seed, a.skulltulas, len(able))), gives, able)
+            gives, skull_drops = mix_skulltulas(random.Random("skulltulas:%d:%d:%d" % (draw, a.skulltulas, len(able))), gives, able)
         if logic and placement < SHUFFLED_FROM:   # (some of the gating items to the Skulltulas, where the rules still let the game be finished)
             fixed = [(needs[h], spots[h][1]) for h in spots if h not in gives and spots[h][1] in PROGRESSION]
             gives, skull_drops, spheres, gated = gate_skulltulas(
-                random.Random("skulltulas gated:%d:%d:%d" % (seed, a.skulltulas, len(able))), gives, skull_drops,
+                random.Random("skulltulas gated:%d:%d:%d" % (draw, a.skulltulas, len(able))), gives, skull_drops,
                 able, needs, {h: skull_asks(h) for h in able}, fixed,
                 never=((SSC, RUTO) if a.quests else ()) + (tuple(SHOP_GATES) if a.shops else ()) + (tuple(SONG_GATES | SONG_MORE) if a.songs else ()),
                 keep=frozenset(lesson_only))
@@ -13117,7 +13173,7 @@ def main():
             fixed = [(needs[h], spots[h][1]) for h in spots if h not in gives and spots[h][1] in PROGRESSION] + [
                 (skull_asks(h), item) for h, item in skull_drops.items() if item in PROGRESSION]
             gives, heart_drops, spheres, gated = gate_skulltulas(
-                random.Random("hearts gated:%d:%d" % (seed, len(pieces))), gives, heart_drops, list(pieces), needs,
+                random.Random("hearts gated:%d:%d" % (draw, len(pieces))), gives, heart_drops, list(pieces), needs,
                 {h: heart_asks(h) for h in pieces}, fixed, token=HEART,
                 never=((SSC, RUTO) if a.quests else ()) + (tuple(SHOP_GATES) if a.shops else ()) + (tuple(SONG_GATES | SONG_MORE) if a.songs else ()),
                 keep=frozenset(lesson_only))
@@ -13845,7 +13901,7 @@ def main():
                     continue
                 if not hints:
                     labels = [l for l in msbt_labels(text) if l.startswith(HINT_PREFIX) and not l.startswith(HINT_NOT)]
-                    hints = choose_hints(random.Random(HINT_RANDOM % seed), held, PROGRESSION, labels)
+                    hints = choose_hints(random.Random(HINT_RANDOM % draw), held, PROGRESSION, labels)
                 for label, words in hints:
                     text = hint_line(text, label, words)
                 parts[HINT_TEXT] = text
@@ -14833,6 +14889,12 @@ def main():
             f.write("Jabu-Jabu as an adult: an adult on the fountain's mark is sent into the belly (host/hos_main.c oot_jabu_adult)\n")
     elif os.path.exists(jabu_flag):
         os.remove(jabu_flag)
+    try_file = os.path.join(mod, SEED_TRY_FILE)   # (the seed number's arrangement: read when this seed is written again, SEED_TRIES' note)
+    if SEED_TRY:
+        with open(try_file, "w", encoding="utf-8", newline="\n") as f:
+            f.write("%d\nthe arrangement of this seed number that was made (0, its own, could not be with these settings): tools/rando/rando_seed.py seed_drawn\n" % SEED_TRY)
+    elif os.path.exists(try_file):
+        os.remove(try_file)
     scarecrow = os.path.join(mod, FREE_SCARECROW_FILE)   # (Free Scarecrow's Song: the game's side gives the song)
     if a.free_scarecrow:
         with open(scarecrow, "w", encoding="utf-8", newline="\n") as f:
@@ -14978,17 +15040,20 @@ RULES_PICK = None    # (a seed from before USER_RULES_FOUND, written again: its 
 RULES_NONE = False   # (the way tried: with none of the check rules' lines)
 RULES_SURE = False   # (the way is chosen: written however near it is)
 RULES_APART = None   # (how far from that spoiler the way tried came out; None or 0: it was written)
+SEED_TRY = 0         # (which arrangement of the seed number is made: 0 its own, seed_drawn)
+SEED_SAME = False    # (the seed of the game folder written again: never another arrangement)
 # (the goes after the first: SECOND_GO, RULES_NONE, RULES_SURE. Each is a run of this script of its own, GO before its
 #  arguments: main() changes the tables it reads, so a second main() in one run places another seed than the same main()
 #  alone, and the seed it made came out otherwise the next time it was written. Seen 2026-11-28)
 GO, GO_APART = "--go=", "the check rules, lines apart: "
+TRY, GO_AGAIN = "--try=", "the check rules: a second go is wanted"   # (a go of another arrangement: its number, and its word that it wants its second go)
 GOES = {"second": (True, False, False), "none": (False, True, False), "none-sure": (False, True, True),
-        "lines-sure": (False, False, True)}
+        "lines-sure": (False, False, True), "try": (False, False, False)}
 
 
 def go(name):
     """a go in a run of its own: (its exit code, what it said, its errors, how far apart it came out or None)"""
-    done = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), GO + name] + sys.argv[1:],
+    done = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), GO + name] + ([TRY + str(SEED_TRY)] if SEED_TRY else []) + sys.argv[1:],
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
     said, apart = [], None
     for line in done.stdout.splitlines():
@@ -14997,6 +15062,25 @@ def go(name):
         else:
             said.append(line)
     return done.returncode, said, done.stderr, apart
+
+
+def more_tries(first, last):
+    """the seed number's next arrangements, each a go of its own, until one is made (SEED_TRIES' note); none: the first
+    stop's words. last: make's, for the second go of the one that was made"""
+    global SEED_TRY
+    for k in range(1, SEED_TRIES + 1):
+        SEED_TRY = k
+        code, said, errors, _ = go("try")
+        if code == RETRY_CODE:
+            continue
+        print("\n".join(line for line in said if line != GO_AGAIN))
+        if code:
+            sys.exit(errors.strip() or "the seed tool stopped (%d)" % code)
+        if GO_AGAIN in said:   # (its check rules found otherwise than at the start: written once more, as a first seed is)
+            last("second")
+        return
+    SEED_TRY = 0
+    sys.exit("%s (Its next %d arrangements were tried too.)" % (first.code, SEED_TRIES))
 
 
 def make():
@@ -15012,6 +15096,8 @@ def make():
     try:
         main()
     except SystemExit as e:   # (no such seed with the lines: there may be with none)
+        if isinstance(e, SeedRetry) and not RULES_PICK and not SEED_SAME and not SEED_TRY:
+            return more_tries(e, last)
         if not RULES_PICK or not e.code:
             raise
         stopped = e
@@ -15029,10 +15115,22 @@ def make():
 
 
 if __name__ == "__main__":
+    for arg in [x for x in sys.argv[1:] if x.startswith(TRY)]:   # (a go of another arrangement of the seed number, more_tries)
+        sys.argv.remove(arg)
+        SEED_TRY = int(arg[len(TRY):])
     if len(sys.argv) > 1 and sys.argv[1].startswith(GO):
-        SECOND_GO, RULES_NONE, RULES_SURE = GOES[sys.argv.pop(1)[len(GO):]]
+        name = sys.argv.pop(1)[len(GO):]
+        SECOND_GO, RULES_NONE, RULES_SURE = GOES[name]
         GO_RUN = True
-        main()
+        try:
+            main()
+        except SeedRetry as e:
+            if name != "try":
+                raise
+            print(e.code, file=sys.stderr)
+            sys.exit(RETRY_CODE)
+        if name == "try" and USER_AGAIN:
+            print(GO_AGAIN)
         if RULES_APART:
             print(GO_APART + str(RULES_APART))
     else:

@@ -30,7 +30,7 @@ def main():
     check(seed.FAIRY_PRICE_OLD == {4: 3}, "an old Affordable (4, before Any price was taken out) is not read as Affordable")
     check(set(seed.fairy_prices(7, 3).values()) == {seed.SHOP_AFFORDABLE}, "Affordable is not every fairy's")
     src = open(seed.__file__, encoding="utf-8").read()
-    check('"rando_fairy_prices": 0' in src and "fairy_cost = fairy_prices(seed, fairy_mode) if fairy_mode and placement >= FAIRY_PRICES_FROM else {}" in src,
+    check('"rando_fairy_prices": 0' in src and "fairy_cost = fairy_prices(draw, fairy_mode) if fairy_mode and placement >= FAIRY_PRICES_FROM else {}" in src,
           "the setting is not read, or the prices not rolled by it")
     check('(" fairies %d" % a.fairy_prices if a.fairy_prices else "")' in src, "the setting is not on the stamp (it moves items: the wallets)")
     header = open(os.path.join(ROOT, "gpu", "vk", "oot_rando.h"), encoding="utf-8").read()

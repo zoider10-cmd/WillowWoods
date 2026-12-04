@@ -232,7 +232,7 @@ check(any(S.boss_shuffle(s)[SHADOW] in waits for s in range(40)), "with the Noct
 main = src[src.index("\ndef main():"):]
 for line in ('a.boss_shuffle = ini["rando_boss_shuffle"] == 1',
              '(" bosses 1" if a.boss_shuffle else "")',
-             "fights = boss_shuffle(seed, (bool(door_rules) and bool(a.open_forest)) or a.no_logic, nocturne_free, behind,",
+             "fights = boss_shuffle(draw, (bool(door_rules) and bool(a.open_forest)) or a.no_logic, nocturne_free, behind,",
              "boss_room = {boss: room for room, boss in fights.items() if room != boss}",
              "room_access = {room: heart_asks(heart_of[room]) for room in set(boss_room.values())}",
              "boss_rooms_of = lambda h: {boss_room[d] for d in (bosses.get(h), boss_gift.get(h)) + tuple(boss_waits.get(h, ())) if d in boss_room}",

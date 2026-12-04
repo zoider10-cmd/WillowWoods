@@ -51,9 +51,9 @@ check(not {(a, b) for f in kept for a, b in f.items()} & refused, "with the logi
 for line in ("mixed = a.entrance_mix and (bool((a.ageless or 0) & 2) or a.no_logic)",
              "child_pool = lambda items, shut=False: ENTRANCE_CHILD + ((JABU,) if with_jabu else ()) + ((SPIRIT,) if with_spirit else ()) if a.no_logic else entrance_child_pool(",
              "nocturne_free = NOCTURNE in PROGRESSION or a.no_logic",
-             "behind = entrance_mixed(seed, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors,\n                                    (child_temples() | (adult_finished() if placement >= ADULT_DODONGO_FROM else {\"DodongoCavern\"}))",
-             'behind.update(entrance_shuffle(seed, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))',
-             "fights = boss_shuffle(seed, (bool(door_rules) and bool(a.open_forest)) or a.no_logic, nocturne_free, behind,"):
+             "behind = entrance_mixed(draw, doors, bool((a.ageless or 0) & 4), nocturne_free, a.no_logic, adult_doors,\n                                    (child_temples() | (adult_finished() if placement >= ADULT_DODONGO_FROM else {\"DodongoCavern\"}))",
+             'behind.update(entrance_shuffle(draw, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))',
+             "fights = boss_shuffle(draw, (bool(door_rules) and bool(a.open_forest)) or a.no_logic, nocturne_free, behind,"):
     check(line in main, "the main part lacks: %s" % line)
 check(any(S.boss_shuffle(s, True, True)["ShadowTemple"] in S.ENTRANCE_NOCTURNE_WAITS for s in range(40))
       and any(S.boss_shuffle(s, True, True)["InsideTheDekuTree"] == "DodongoCavern" for s in range(40)), "the bosses' change with nothing kept")
