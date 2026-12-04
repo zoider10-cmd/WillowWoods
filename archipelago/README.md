@@ -45,7 +45,23 @@ Willow Woods:
 ## Checks
 
 `tests/test_ap_world_logic.py` checks `logic.py` (names, ids, rules, pool) on made-up lists, without Archipelago.
-Generating a game needs Archipelago's source beside the world; not tried yet. Tried instead (2026-12-04), with a
+**Generated in Archipelago 0.6.8 (2026-12-04)**, from its source with the world copied into its `worlds` folder:
+the owner's settings alone (931 checks filled, nothing where its check may not hold it, the lessons given
+one-of-a-kind items, a playthrough to the goal), and three times a room of three (the owner's settings, a second
+Willow Woods player on Ganon's goal with own-dungeon keys, and ChecksFinder): each Willow Woods world held hundreds of
+the other's items, key items among them, and ChecksFinder held ours. Archipelago's own unit tests were not run (they
+make a world without a list_file).
+
+To generate again on this PC (Archipelago in `C:/Users/beerc/Tools/Archipelago`, its packages in its own `.venv`,
+without the window's packages; copy the world in again after a change):
+
+```
+cp -r archipelago/willow_woods <Archipelago>/worlds/willow_woods
+cd <Archipelago>
+SKIP_REQUIREMENTS_UPDATE=1 .venv/Scripts/python Generate.py --player_files_path <players folder> --outputpath <out folder>
+```
+
+Before that (2026-12-04), with a
 small fill of the same kind as Archipelago's (an assumed fill over `logic.py`, the lessons first; a scratch script,
 not kept): the owner's settings (Triforce Hunt 20 of 30, keys anywhere with rings, progressive) filled 931 of 931
 checks five times, every check reachable and the goal met; Ganon's goal with keys in their own dungeons and no
