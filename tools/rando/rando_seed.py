@@ -11721,12 +11721,24 @@ def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart
 
 
 def boss_hearts_stop(missing, heart_pieces):
-    """Boss shuffle's stop when a boss room has no Heart Container of the seed to find its way by: with Heart Pieces off,
-    the setting named (the stress test, 2026-12-03: a quarter of the random settings; tests/test_rando_boss_hearts_stop.py)"""
-    if not heart_pieces:
-        return ("Boss shuffle needs Heart Pieces on: the way to each boss's room is found by the bosses' Heart Containers, "
-                "which take part with Heart Pieces. Nothing written. Turn Heart Pieces on, or Boss shuffle off.")
-    return "Boss shuffle: no Heart Container's rule for %s. Nothing written." % ", ".join(missing)
+    """Boss shuffle's stop when a boss room has no Heart Container to find its way by (its map file not read). Heart
+    Pieces off is no longer a cause: the containers are read for Boss shuffle whatever that setting (boss_hearts_into;
+    tests/test_rando_boss_hearts_stop.py)"""
+    return "Boss shuffle: no Heart Container's rule for %s (its map file could not be read). Nothing written." % ", ".join(missing)
+
+
+def boss_hearts_into(folder, found, heart_pieces, boss_shuffle, pieces, seen, bosses):
+    """A dungeon's boss's Heart Containers ([(hash, position)]) noted, in main's map loop: with Heart Pieces, spots of the
+    placement as the lying pieces are (pieces); with Boss shuffle alone, known only for their rules (seen: the way to a
+    boss's room is its container's rule), as Lake Hylia's Fire Arrows are read whatever the setting, and not placed. The
+    owner's choice after the stress test of 2026-12-03, where Boss shuffle without Heart Pieces never made a seed
+    (tests/test_rando_boss_hearts_alone.py). The hashes noted."""
+    if not (heart_pieces or boss_shuffle):
+        return []
+    for h, pos in found:
+        (pieces if heart_pieces else seen).setdefault(h, [folder, pos])
+        bosses[h] = folder
+    return [h for h, _ in found]
 
 
 def stop_advice(which, major, logic):
@@ -12178,6 +12190,7 @@ def main():
     skulls = collections.OrderedDict()  # hash -> [area, position, can be given a drop (in every file it is in), a dungeon's, a child's map has it]
     pieces = collections.OrderedDict()  # a Piece of Heart lying in the world: hash -> [area, position]
     bosses = {}                          # the same of a boss's Heart Container in pieces (placement 12): hash -> its dungeon
+    boss_seen = {}                       # a boss's Heart Container read for Boss shuffle with Heart Pieces off: its rule alone, not a spot
     suns = set()                         # the same of Lake Hylia's Fire Arrows in pieces (SUN_FROM)
     rutos = set()                        # the same of Ruto's Letter at the lake's bottom (RUTO_FROM)
     pots = collections.OrderedDict()     # a pot of the tables taking part (Pots): hash -> [area, position]
@@ -12227,14 +12240,12 @@ def main():
             for h, pos in lying:
                 maps[h].add(rel.split("/")[-1])
                 pieces.setdefault(h, [folder, pos])
-            if placement >= CONTAINERS_FROM and folder in BOSS_HEARTS:
-                try:
-                    for h, pos in boss_hearts(data):
-                        maps[h].add(rel.split("/")[-1])
-                        pieces.setdefault(h, [folder, pos])
-                        bosses[h] = folder
-                except (ValueError, struct.error, IndexError):
-                    pass
+        if (a.heart_pieces or a.boss_shuffle) and placement >= CONTAINERS_FROM and folder in BOSS_HEARTS:   # (Boss shuffle: for their rules, boss_hearts_into)
+            try:
+                for h in boss_hearts_into(folder, boss_hearts(data), a.heart_pieces, a.boss_shuffle, pieces, boss_seen, bosses):
+                    maps[h].add(rel.split("/")[-1])
+            except (ValueError, struct.error, IndexError):
+                pass
         if placement >= SUN_FROM and folder == SUN_FOLDER:   # (Lake Hylia's Fire Arrows, whatever the Heart Pieces setting)
             try:
                 for h, pos in sun_arrows(data):
@@ -12664,7 +12675,7 @@ def main():
         skull_rule(h, area))), h, area))(at or skulls[h][0])
     # (a boss's container: without Open forest exit's step, as a Skulltula's: its CHILD is the weapons to beat the boss.
     #  Seen 2026-11-18: Gohma's asked for nothing)
-    lying = collections.ChainMap(pieces, pots)   # (the pieces lying in the world, and the pots taking part: their rules alike)
+    lying = collections.ChainMap(pieces, pots, boss_seen)   # (the pieces lying in the world, and the pots taking part: their rules alike; boss_seen: rules only)
     heart_asks = lambda h: (skull_door if h in bosses else door)(step((lambda n: each(song_need, n, moved_song(h, lying[h][0])) if a.songs else n)(
         (lambda n: each(quest_need, n, lying[h][0], placement >= 12, deep) if a.quests else n)(
             own_rule(h, lying[h][0], lambda: boss_need(bosses[h]) if h in bosses else (boss_need("WaterTemple") | {BOW}) if h in suns else RUTO_NEED if h in rutos else
