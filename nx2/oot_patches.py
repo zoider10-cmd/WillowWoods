@@ -321,6 +321,16 @@ def patch_model_swap(source):
     return source if found else None
 
 
+SWAP_HEADS = (SWAP_BIND_HEAD, SWAP_STEP_HEAD, SWAP_RECORD_HEAD, SWAP_HAIR_HEAD, SWAP_PART_HEAD) + tuple(
+    "void %s(Ctx *__restrict A64_NOESC c) {\n" % name for name in SWAP_NULL_SELF)
+
+
+def model_swap_sites(source):
+    """how many of the functions patch_model_swap makes safe are in source (counted by function: the lift puts them in
+    several files, tests/test_model_swap_count.py)"""
+    return sum(source.count(head) == 1 for head in SWAP_HEADS)
+
+
 # Pots (bug 139): the host is also asked just before the function reads the list (hos_oot_drop_list: a bag-giving pot's
 # list made the plain pick-up's once Link holds the bag; the function reads it as the pot is made and again as it breaks).
 DROP_AFTER = "    %s(c);\n    hos_oot_drop_name(c, self, made);\n}\n" % DROP_BODY
@@ -2135,7 +2145,7 @@ def patch_file(s, name, protect_hearts=False):
         if swap != out:
             lines.append("oot_patches: model swaps' guards in " + name)
         out = swap
-        counts["model swap guards"] += 1
+        counts["model swap guards"] += model_swap_sites(swap)
     if protect_hearts and "if (hos_oot_trace_save(c)) return;" not in out:
         signature = "void f_80bc72d0(Ctx *__restrict A64_NOESC c) {\n"
         if signature in out:
@@ -2352,7 +2362,8 @@ def report(paths, counts, protect_hearts=False):
         print("oot_patches: WARNING: the music manager's change flags were found %d times, not once" % total["music manager flags"])
     if total["solver sites"] != len(SOLVER_HEADS):   # (without them, above 60 fps moving platforms can drop Link)
         print("oot_patches: WARNING: the solver step count was found at %d of %d places" % (total["solver sites"], len(SOLVER_HEADS)))
-    expected = {"shelf actor hook": len(SHELF_ACTOR_SITES)}   # (its own warning above; one a site)
+    expected = {"shelf actor hook": len(SHELF_ACTOR_SITES),   # (its own warning above; one a site)
+                "model swap guards": len(SWAP_HEADS)}   # (one a function, in however many files)
     if total["horse jump step"] != 1:   # (without it, above 60 fps Epona gallops through the fences she jumps)
         print("oot_patches: WARNING: the horse's jump step test was found %d times, not once" % total["horse jump step"])
     if total["floor carry"] != len(FLOOR_SITES):   # (without them, above 100 fps a moving floor leaves Link and enemies behind)
