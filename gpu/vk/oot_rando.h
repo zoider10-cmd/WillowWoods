@@ -200,7 +200,7 @@
       "Link crawls through the crawlspaces twice as fast (Kokiri Forest's to the Lost Woods, the Deku Tree's, the castle's hole and the others). His crawl's animation keeps its own pace, so he slides a little. Moves no item: it can be turned on for a seed being played.", \
       "Off", "On") \
     X(POTS, "Pots", "rando_pots", \
-      "The 67 pots the logic has rules for (in houses, grottos and dungeon rooms: the Market's guard house, Talon's house, Goron City, the Gerudo hideout and the like) take part as Gold Skulltulas do: each drops an item of the shuffle (what a Gold Skulltula may drop, its own a Deku Nut bundle) and is a check on the Tracker. A pot is back after about a day; its item is had once. Not tried in play yet.", \
+      "Every pot in the game (about 520) is a check: the first time it is broken it drops an item of the shuffle (what a Gold Skulltula may drop), and it shows on the Tracker. A broken pot is back when you leave its area and come back; its item is given only once. Most pots borrow the logic of the nearest chest or Gold Skulltula, so a pot's rule may be off here and there.", \
       "Off", "On") \
     X(KEYRINGS, "Key rings", "rando_keyrings", \
       "With Dungeon keys on Anywhere: each dungeon's small keys are one item, a key ring, in place of a key each. Found anywhere, it gives every small key of its dungeon at once. The chests the other keys left hold blue rupees. Off: a key each, as before. Not tried in play yet.", \
