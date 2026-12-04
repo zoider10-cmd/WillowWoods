@@ -18,7 +18,8 @@ The file is JSON:
                for a gift), shuffled (false: it keeps its own item, with why), rule (a list of ways; each way a
                list of items, all of them asked for; [] in the list: a way that asks for nothing), may_hold (null:
                anything, else the items it may be given), only (true: a spot of place()'s `only`, a lesson that
-               holds one of its few items and no junk: filled first), group (null, or the name of a group of items it shares
+               holds one of its few items and no junk: filled first), never (items it may not hold, whatever
+               may_hold says: the doubled magic on a shelf), group (null, or the name of a group of items it shares
                only with the group's other spots: songs, rewards)
   pool         {item: how many}, the items of the shuffled checks
   fixed        [{rule, item}]: places that are not checks and keep an item the rules count (a Gold Skulltula that
@@ -38,7 +39,7 @@ same.
 import collections
 import json
 
-AP_EXPORT_VERSION = 3   # (2: items, goal, keyrings; 3: only)
+AP_EXPORT_VERSION = 4   # (2: items, goal, keyrings; 3: only; 4: never)
 
 
 def rule_ways(need):
@@ -74,7 +75,7 @@ def spot_kind(s):
 
 
 def build(spots, needs, which, keys_mode, dungeon_items, loose, holds, groups, only, fixed_more, progression,
-          counts_as, settings, area_names, item_words, namer=None, item_title=None, goal=None, keyrings=False):
+          counts_as, settings, area_names, item_words, namer=None, item_title=None, goal=None, keyrings=False, never=None):
     """The export as a dict. spots: {hash: [area, item, dungeon, why it stays, kind or actor file, position or name,
     event]} (rando_seed.main), needs: {hash: rule}, which and keys_mode as place() takes them, holds {hash: items},
     groups [(name, items, hashes)], only {hash: (items, more items)}, fixed_more [(rule, item)]. namer: None, or
@@ -103,7 +104,7 @@ def build(spots, needs, which, keys_mode, dungeon_items, loose, holds, groups, o
         locations.append({
             "id": "%016x" % h, "name": name, "area": area, "area_name": area_name, "kind": kind, "vanilla": item,
             "position": place_of(s), "dungeon": dungeon, "shuffled": not why, "why": why or None, "rule": rule_ways(needs.get(h)),
-            "may_hold": sorted(may) if may is not None else None, "only": h in only, "group": group_of.get(h),
+            "may_hold": sorted(may) if may is not None else None, "never": sorted((never or {}).get(h, ())), "only": h in only, "group": group_of.get(h),
         })
         if not why:
             pool[item] += 1

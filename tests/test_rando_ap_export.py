@@ -106,11 +106,11 @@ def main():
     check("    if a.ap_export:   # (only reads" in srccut.between(src, "    a = p.parse_args()\n", "    stop_if_cut_short(", "rando_seed.py"),
           "--ap-export does not set --dry-run right after the arguments")
     ini_part = srccut.between(src, "    a.entrances = ini[", "    a.keyrings = ", "rando_seed.py")
-    check("if a.ap_export and a.entrances:" in ini_part and "a.entrances, a.entrance_mix = 0, False" in ini_part,
+    check("if (a.ap_export or a.ap_placements) and a.entrances:" in ini_part and "a.entrances, a.entrance_mix = 0, False" in ini_part,
           "--ap-export does not turn Dungeon entrances off (the owner's choice: Archipelago games keep the dungeons' own doors)")
-    check("if a.ap_export and a.boss_shuffle:" in ini_part and "a.boss_shuffle = False" in ini_part,
+    check("if (a.ap_export or a.ap_placements) and a.boss_shuffle:" in ini_part and "a.boss_shuffle = False" in ini_part,
           "--ap-export does not turn Boss shuffle off (the owner's choice: Archipelago games keep the dungeons' own bosses)")
-    hook, placing = src.index("    if a.ap_export:   # (Archipelago"), src.index("        gives, stays, spheres = place(rng,")
+    hook, placing = src.index("    if a.ap_export:   # (Archipelago"), src.index("        gives, stays, spheres = ap_made or place(rng,")
     check(hook < placing and "return\n" in src[hook:placing], "the export does not stop before the placing")
     print("ok: the Archipelago list")
 

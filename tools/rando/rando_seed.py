@@ -11726,6 +11726,92 @@ def holds_match(kinds, items):
     return {k: {i: n for i, n in given.items() if n > 0} for k, given in flow.items()}
 
 
+# ---- Archipelago: a seed built from an Archipelago game's placements (archipelago/willow_woods, --ap-placements) ----
+# The world writes <name>.apww.json: for each of the player's checks (its actor's hash) the item there, the game's own
+# when it is this player's, else another player's by its name and theirs. The seed is built from it in place of
+# place(): the same spots, the same checks taking part (ap_export.build says which, as for the list the world was
+# given), so the settings must be the list's: the stamp's first line is compared. Another player's item has a
+# stand-in for now, the first junk item of AP_STAND_INS the check may hold, and is listed in AP_FILE beside the seed
+# (what the game will show and send in its place is the client's and a look of its own's, later:
+# share/design-archipelago-research.md). Dungeon items kept in their own chests (Dungeon keys: Own dungeon) are not
+# in the file: they stay as they are.
+AP_FORMAT = "willow-woods-archipelago"
+AP_FILE = "archipelago.txt"
+AP_STAND_INS = ("TBox_Rupee_Green", "Item_DekuStickBundle_Small", "TBox_DekuNutBundle", "Item_ScrubBusinessSeed", "Item_BombBundle_Small",
+                "TBox_ArrowBundle_Medium", "TBox_Rupee_Blue", "TBox_Rupee_Red")
+
+
+def ap_stand_in(may_hold, progression):
+    """the junk item standing in for another player's item at a check that may hold may_hold (None: anything)"""
+    if may_hold is None:
+        return AP_STAND_INS[0]
+    for item in AP_STAND_INS:
+        if item in may_hold:
+            return item
+    junk = sorted(i for i in may_hold if i not in progression and "@" not in i)
+    if not junk:
+        raise ValueError("no junk item it may hold")
+    return junk[0]
+
+
+def ap_gives(path, spots, needs, which, keys_mode, loose, holds, only, settings):
+    """(gives, stays, foreign) from an Archipelago game's file, as place() returns its first two: {hash: item} of the
+    checks taking part, how many stay for each reason; foreign {hash: (the item's name, its player's, its stand-in,
+    whether it is progression, the check's area)}. Stops when the file is not this seed's settings' or misses a check."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import ap_export
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        sys.exit("Archipelago: %s cannot be read (%s). Nothing written." % (path, e))
+    if data.get("format") != AP_FORMAT:
+        sys.exit("Archipelago: %s is not an Archipelago game's file for Willow Woods (<name>.apww.json). Nothing written." % path)
+    if data.get("settings") != settings:
+        sys.exit("Archipelago: %s was made with other settings than these.\n  its:   %s\n  these: %s\nUse the settings its list was "
+                 "made with (rando_seed.py --ap-export). Nothing written." % (os.path.basename(path), data.get("settings"), settings))
+    export = ap_export.build(spots, needs, which, keys_mode, DUNGEON_ITEMS, loose, holds or {}, [], only or {}, [], frozenset(), {}, settings, {},
+                             lambda item: item)
+    placements = data.get("placements") or {}
+    gives, stays, foreign = {}, collections.Counter(), {}
+    taking_part = set()
+    for x in export["locations"]:
+        h = int(x["id"], 16)
+        if not x["shuffled"]:
+            stays[x["why"]] += 1
+            continue
+        taking_part.add(x["id"])
+        p = placements.get(x["id"])
+        if p is None:
+            if keys_mode == 1 and x["vanilla"] in DUNGEON_ITEMS:   # (Own dungeon: kept in its own chest, as the world keeps it)
+                gives[h] = x["vanilla"]
+                continue
+            sys.exit("Archipelago: %s gives nothing to the check %s (%s). Nothing written." % (os.path.basename(path), x["id"], x["area"]))
+        if p.get("item"):
+            gives[h] = p["item"]
+        else:
+            try:
+                stand = ap_stand_in(x["may_hold"], PROGRESSION)
+            except ValueError as e:
+                sys.exit("Archipelago: the check %s (%s) holds %s's %s: %s. Nothing written." % (x["id"], x["area"], p.get("player"), p.get("name"), e))
+            gives[h] = stand
+            foreign[h] = (p.get("name") or "?", p.get("player") or "?", stand, bool(p.get("progression")), x["area"])
+    strangers = sorted(set(placements) - taking_part)
+    if strangers:
+        sys.exit("Archipelago: %d checks of %s do not take part with these settings (%s...). Nothing written." % (
+            len(strangers), os.path.basename(path), strangers[0]))
+    return gives, stays, foreign
+
+
+def ap_lines(foreign):
+    """AP_FILE's lines: a check holding another player's item, by its hash"""
+    return ["# Checks holding another player's item (Archipelago): <the check's hash>|<its area>|<the item>|<its player>|<progression: 1>|<the stand-in it holds now>"] + [
+        "%016x|%s|%s|%s|%d|%s" % (h, area, name.replace("|", "/"), player.replace("|", "/"), prog, stand)
+        for h, (name, player, stand, prog, area) in sorted(foreign.items())]
+
+
 def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart=(), holds=None, counted=False, fixed_more=(), loose=frozenset(), even=frozenset(), only_misses=False):
     """What each chest holds. spots: {hash: (area, item, is a dungeon's chest, why it stays or None)}, in a fixed order.
     needs: {hash: what the chest asks for} for the logic, or None: no logic.
@@ -12130,6 +12216,9 @@ def main():
     p.add_argument("--if-changed", action="store_true", help="do nothing when the mod is already this seed's (the launcher, at Play)")
     p.add_argument("--dry-run", action="store_true", help="say what would change, write nothing")
     p.add_argument("--ap-export", metavar="FILE", help="write the checks, their rules and the item pool of these settings for Archipelago (ap_export.py) to FILE, and stop before placing: as --dry-run, nothing of the game is written")
+    p.add_argument("--ap-placements", metavar="FILE", help="build the seed from an Archipelago game's <name>.apww.json (archipelago/willow_woods): its items in "
+              "their checks in place of the shuffle, another player's item a junk item of the check's (the list: <mod>/%s). The settings must be "
+              "the ones the player's --ap-export list was made with" % "archipelago.txt")
     p.add_argument("--wait", action="store_true", help="only wait until no other run of this tool is writing this game's seed, then end: "
                    "nothing read or written (the launchers, before they copy the seed there is)")
     a = p.parse_args()
@@ -12189,10 +12278,10 @@ def main():
     a.boss_shuffle = ini["rando_boss_shuffle"] == 1   # (Boss shuffle: boss_shuffle)
     a.entrance_mix = ini["rando_entrances_mix"] == 1 and ini["rando_entrances"] == 3   # (the two groups mixed: entrance_mixed; with Either age's items)
     a.entrances = ini["rando_entrances"] if ini["rando_entrances"] in ENTRANCE_POOLS else 0   # (Dungeon entrances: entrance_shuffle)
-    if a.ap_export and a.entrances:   # (Archipelago: no Dungeon entrances, the owner's choice 2026-12-04; the rules would hold one seed's doors)
+    if (a.ap_export or a.ap_placements) and a.entrances:   # (Archipelago: no Dungeon entrances, the owner's choice 2026-12-04; the rules would hold one seed's doors)
         print("Archipelago: Dungeon entrances off (Archipelago games keep every dungeon's own door)")
         a.entrances, a.entrance_mix = 0, False
-    if a.ap_export and a.boss_shuffle:   # (and no Boss shuffle, the owner's choice 2026-12-04: the rules would hold one seed's bosses)
+    if (a.ap_export or a.ap_placements) and a.boss_shuffle:   # (and no Boss shuffle, the owner's choice 2026-12-04: the rules would hold one seed's bosses)
         print("Archipelago: Boss shuffle off (Archipelago games keep every dungeon's own boss)")
         a.boss_shuffle = False
     a.keyrings = ini["rando_keyrings"] == 1 and keys_mode == 2   # (Key rings: with Small keys: Anywhere only, keyrings)
@@ -13330,16 +13419,24 @@ def main():
             if s[4] in ("gift", "scrub", "song", "reward", "shop"):
                 return None
             return here("Chest", MAGIC_JUNK if h == magic_chest else triforce_was.get(h, s[1]).split("@")[0])   # (a key's tag: the key, key_tags)
+        never = {h: [MAGIC_DOUBLE] for h in shelves} if a.magic else {}   # (no magic on a shelf: see the swap after place())
         export = ap_export.build(spots, needs if logic else {}, which, keys_mode, DUNGEON_ITEMS, loose, holds, groups, lesson_only,
                                  kept_tokens, PROGRESSION, {k: v for k, v in COUNTS_AS.items() if k in PROGRESSION}, stamp.split("\n")[0], AREA_NAMES,
                                  lambda item: ITEM_WORDS.get(item) or spaced(item) if item else "", ap_words, ap_title,
-                                 {"kind": "triforce", "pieces": a.triforce_need} if a.triforce else {"kind": "ganon"}, a.keyrings)
+                                 {"kind": "triforce", "pieces": a.triforce_need} if a.triforce else {"kind": "ganon"}, a.keyrings, never)
         ap_export.write(a.ap_export, export)
         print("Archipelago: %d checks (%d shuffled), %d items in the pool, written to %s. Nothing of the game written." % (
             len(export["locations"]), sum(1 for x in export["locations"] if x["shuffled"]), sum(export["pool"].values()), a.ap_export))
         return
+    ap_foreign, ap_made = {}, None   # (Archipelago: a check holding another player's item -> (its name, their name, its stand-in))
+    if a.ap_placements:
+        ap_gave, ap_stays, ap_foreign = ap_gives(a.ap_placements, spots, needs if logic else {}, which, keys_mode, loose, holds, lesson_only,
+                                                 stamp.split("\n")[0])
+        ap_made = (ap_gave, ap_stays, None)
+        print("Archipelago: %d checks given their items from %s, %d of them another player's (a stand-in each)" % (
+            len(ap_gave), os.path.basename(a.ap_placements), len(ap_foreign)))
     try:
-        gives, stays, spheres = place(rng, collections.OrderedDict((h, tuple(s[:4])) for h, s in spots.items()), which, keys_mode,
+        gives, stays, spheres = ap_made or place(rng, collections.OrderedDict((h, tuple(s[:4])) for h, s in spots.items()), which, keys_mode,
                                       needs if logic else None,
                                       [group for group in ((frozenset(SONG_ITEMS), frozenset(lessons)) if a.songs == 1 else None,
                                                            (frozenset(REWARD_ITEMS), frozenset(endings)) if a.dungeon_rewards else None) if group]
@@ -13354,7 +13451,7 @@ def main():
         # (with every chest and the major items the settings usually make a seed: the number's next arrangement, make())
         raise (SeedRetry if logic and which == 3 and a.event_chests else SystemExit)("%s. Nothing written. %s" % (e, stop_advice(which, a.event_chests, logic)))
     unknown = sorted({s[0] for h, s in spots.items() if s[0] not in RULES and h not in gifts and h not in joined})
-    if a.magic:   # (no magic on a shop's shelf: its "You got" words are the shelf's own, the doubled magic's, not the meter's)
+    if a.magic and not a.ap_placements:   # (no magic on a shop's shelf: its "You got" words are the shelf's own, the doubled magic's, not the meter's; Archipelago's world keeps it off the shelves: ap_export's never)
         for h in [h for h in shelves if gives.get(h) == MAGIC_DOUBLE]:
             ways = list(needs[h]) if isinstance(needs.get(h), Either) else [needs.get(h, frozenset())]   # (every way of the shelf's rule)
             mate = next((m for m in sorted(gives) if m not in shelves and m not in lesson_only and m not in joined and (m not in holds or MAGIC_DOUBLE in holds[m])
@@ -13392,7 +13489,7 @@ def main():
     drop_ok = lambda h, i: drop_may(i, PROGRESSION, h in pinned_all, h in owners, placement)
     # (the game's own count of each item is kept: every item given was some chest's)
     before = collections.Counter(spots[h][1] for h in gives)
-    if before != collections.Counter(gives.values()):
+    if before != collections.Counter(gives.values()) and not a.ap_placements:   # (Archipelago: our items may be in other worlds, theirs' stand-ins here)
         sys.exit("the shuffle lost or made an item: nothing written")
     # (the Skulltulas and the pieces out of the chests' lists again: what each gives now is a drop)
     for h, s in joined.items():
@@ -13562,7 +13659,9 @@ def main():
             " and ".join(n for n, on in (("the Deku Tree's", a.open_deku), ("the forest's way out", a.open_forest)) if on), len(flags), "" if len(flags) == 1 else "s"))
     print("map fixes for a shuffled game: %d file%s (the warp songs work in the Forest Temple's Stalfos room)%s" % (
         fixes_done, "" if fixes_done == 1 else "s", "" if fixes_done else ": NOT FOUND, that room can shut Link in without the Bow"))
-    if logic:
+    if logic and spheres is None:   # (Archipelago placed the items: its spoiler has the order, across every player's world)
+        print("logic: Archipelago's. The order the items can be got in is in the Archipelago game's spoiler")
+    elif logic:
         print("logic: on. The %d gating items can be got in this order by the rules (%d rounds):" % (sum(map(len, spheres)), len(spheres)))
         for k, sphere in enumerate(spheres):
             print("  %d. %s" % (k + 1, ", ".join(sphere)))
@@ -14995,7 +15094,10 @@ def main():
         print("the size table %s is an older version's and is left as it is (%s): the game reads %s" % (n, why, tables[-1]))
 
     spoiler = []
-    if logic:
+    if logic and spheres is None:
+        spoiler += ["", "the items were placed by Archipelago (%s): the order they can be got in is in its spoiler. Another player's item "
+                    "is listed in %s, and has a junk item here in its place" % (os.path.basename(a.ap_placements), AP_FILE)]
+    elif logic:
         spoiler += ["", "the gating items, in the order the rules say they can be got:"] + [
             "  %d. %s" % (k + 1, ", ".join("%s (%s)" % (i, next(spots[h][0] for h in gives if gives[h] == i) if i in gives.values() else
                                                       next(skulls[h][0] for h in skull_drops if skull_drops[h] == i) + ", a Gold Skulltula"
@@ -15242,6 +15344,9 @@ def main():
     # (and a Gold Skulltula in bean soil a bottle, for its bugs, at any placement: bug 140, SOIL_OVER_FROM)
     tracked_soil = lambda h, n: each(lambda way: frozenset(way) | {BOTTLE}, n) if n is not None and about.get(h, {}).get("soil") else n
     tneeds = {h: tracked(h, tracked_soil(h, n), ending_of.get(h)) for h, n in needs.items()}
+    if a.ap_placements:   # (Archipelago: the checks holding another player's item, for the client: AP_FILE)
+        with open(os.path.join(mod, AP_FILE), "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(ap_lines(ap_foreign)) + "\n")
     with open(os.path.join(mod, CHECKS), "w", encoding="utf-8", newline="\n") as f:   # (for the Tracker tab's Go there)
         skull_need = skull_asks
         gift_key = gift_keys([h for h, g in gifts.items() if h in gives and g.key in GIFT_PLACES], list(spots))

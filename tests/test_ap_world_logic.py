@@ -37,7 +37,7 @@ ITEMS = {"Item_Hookshot": "Hookshot", "Item_Longshot": "Longshot", KEY1: "Small 
 
 def player_list(settings="placement 61", goal=None, keyrings=False, own=()):
     return {
-        "version": 3, "settings": settings, "keyrings": keyrings, "goal": goal or {"kind": "ganon"},
+        "version": 4, "settings": settings, "keyrings": keyrings, "goal": goal or {"kind": "ganon"},
         "progression": ["Item_Hookshot", "Item_Longshot", KEY1, KEY2, "Item_Bottle"], "counts_as": {"Item_Bottle_Milk": "Item_Bottle"},
         "own_dungeon": list(own), "groups": [], "items": ITEMS, "fixed": [],
         "locations": [
@@ -136,7 +136,7 @@ def main():
     shuffled = [x for x in own.data["locations"] if x["shuffled"] and x["id"] not in {y["id"] for y, _ in own.locked()}]
     check(len(shuffled) == sum(n for _, n in own.pool()), "the pool is not as large as the checks left to fill")
     old = player_list()
-    old["version"] = 2
+    old["version"] = 3
     try:
         L.Player(old, catalog)
         check(False, "a list of an older seed tool is let through")

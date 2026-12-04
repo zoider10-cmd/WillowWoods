@@ -146,14 +146,15 @@ class WillowWoodsWorld(World):
             if loc.address is None:
                 continue
             own, foreign = self.list.may_hold(loc.check)
+            never = self.list.never(loc.check)
             group = loc.check["group"]
 
-            def fits(item, own=own, foreign=foreign, group=group):
+            def fits(item, own=own, foreign=foreign, group=group, never=never):
                 if item.player != player:
                     return foreign and group is None
                 if group_items.get(item.name) != group:
                     return False
-                return own is None or item.name in own
+                return item.name not in never and (own is None or item.name in own)
             loc.item_rule = fits
         goal = self.list.goal()
         self.multiworld.completion_condition[player] = lambda state: logic.met(goal, lambda n: state.count(n, player))

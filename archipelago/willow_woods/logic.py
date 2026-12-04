@@ -109,7 +109,7 @@ class Player:
     """One player's list, read against the catalog: names, the pool, each location's rule and what it may hold."""
 
     def __init__(self, data, catalog):
-        if data.get("version", 0) < 3:
+        if data.get("version", 0) < 4:
             raise ValueError("the list is from an older seed tool (version %s): make it again with --ap-export" % data.get("version"))
         self.data = data
         self.progressive = " progressive 1" in " " + data["settings"]
@@ -178,6 +178,10 @@ class Player:
             return None, True
         own = {self.name(i) for i in x["may_hold"]}
         return own, not x.get("only") and any(self.classification(i) == "filler" for i in x["may_hold"])
+
+    def never(self, x):
+        """the names of this player's items a check may not hold whatever may_hold says (the doubled magic on a shelf)"""
+        return {self.name(i) for i in x.get("never") or ()}
 
     def only_spots(self, rng, pool):
         """[(location, game item)] for the `only` spots, each given one of the pool's items it may hold (pool: game
