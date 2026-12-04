@@ -12129,9 +12129,12 @@ def main():
     which = which if 0 <= which <= 3 else 0
     keys_mode = keys_mode if 0 <= keys_mode <= 2 else 0
     stamp_path = os.path.join(mod, "rando_stamp.txt")
+    p.add_argument("--ap-export", metavar="FILE", help="write the checks, their rules and the item pool of these settings for Archipelago (ap_export.py) to FILE, and stop before placing: as --dry-run, nothing of the game is written")
     was_path = os.path.join(mod, FIRST_STAMP) if SECOND_GO else stamp_path
     # A seed made before the Major items setting, with --event-chests (its spoiler lists the gating items; it has no
     # stamp): the setting is turned on for it, so that the same seed is made again and not another under its save.
+    if a.ap_export:   # (only reads: the export stops before placing, and nothing before it may write)
+        a.dry_run = True
     try:
         old = "" if os.path.isfile(was_path) else open(os.path.join(mod, "spoiler.txt"), encoding="utf-8").read()
     except OSError:
@@ -13300,6 +13303,17 @@ def main():
     pin_swaps(spots, gives, read_pins(), lambda o, item: o not in shelves and o not in lesson_only and (not holds or o not in holds or item in holds[o]))
     # (Maps and compasses: Anywhere: the dungeon each now belongs to, DUNGEON_ITEMS_FILE)
     owners = dungeon_owners(random.Random("dungeon items:%d" % draw), spots, gives, loose & MAPS_LOOSE) if loose & MAPS_LOOSE else {}
+    if a.ap_export:   # (Archipelago: the list its world needs, from the spots and rules a seed would be placed with: ap_export.py)
+        import ap_export
+        groups = ([("songs", frozenset(SONG_ITEMS), frozenset(lessons))] if a.songs == 1 else []) + (
+            [("rewards", frozenset(REWARD_ITEMS), frozenset(endings))] if a.dungeon_rewards else [])
+        export = ap_export.build(spots, needs if logic else {}, which, keys_mode, DUNGEON_ITEMS, loose, holds, groups, lesson_only,
+                                 kept_tokens, PROGRESSION, {k: v for k, v in COUNTS_AS.items() if k in PROGRESSION}, stamp.split("\n")[0], AREA_NAMES,
+                                 lambda item: ITEM_WORDS.get(item) or spaced(item) if item else "")
+        ap_export.write(a.ap_export, export)
+        print("Archipelago: %d checks (%d shuffled), %d items in the pool, written to %s. Nothing of the game written." % (
+            len(export["locations"]), sum(1 for x in export["locations"] if x["shuffled"]), sum(export["pool"].values()), a.ap_export))
+        return
     for h, folder in pin_owners(spots, read_pins()).items():   # (a pinned map's or compass's dungeon: traded with the one that had it)
         other = next((o for o in sorted(owners) if owners[o] == folder and gives.get(o) == gives.get(h) and o != h), None)
         if h not in owners:

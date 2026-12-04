@@ -670,6 +670,7 @@ and the seed was not finished.
 | `rando_room.py` | A report of every actor around one chest, with the links between them: how a room is wired. |
 | `rando_shutters.py` | Lists every shutter that turns saving and the warp songs off, with the chests and switches near it, and marks the chests to look at in play. |
 | `rando_sizetable.py` | Finds the size table and shows how much room a map file's entry has. |
+| `ap_export.py` | For Archipelago (first step, share/design-archipelago-research.md): `rando_seed.py <romfs> --ap-export FILE` (with the seed's settings, as for a seed) writes every check of those settings, what its rules ask for and the item pool, as JSON, and stops before placing anything: it writes nothing of the game (it sets `--dry-run`). The file names the game's items and places: keep it on the PC. |
 
 | `rando_cosmetics.py` | Cosmetics: writes the colours of the tunics, the hearts and the magic meter, and the shields' looks, as a mod of its own, `cosmetics`, from the launcher's Cosmetics page. |
 
@@ -678,6 +679,7 @@ launcher's page and the build match it.
 `tests/test_rando_newgame.py` checks the open ways' flags and the opening's change on made-up files.
 `tests/test_rando_seed.py` checks `rando_seed.py`'s file changes and its shuffle on made-up map files;
 `tests/test_rando_shutters.py` checks which chests `rando_shutters.py` marks, on made-up actors.
+`tests/test_rando_ap_export.py` checks the Archipelago list on made-up checks, and that `--ap-export` only reads.
 
 ## Going to a place by its coordinates (the debug tools)
 
