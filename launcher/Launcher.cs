@@ -3740,6 +3740,16 @@ static class RandoLayout {
     // (how far each is tested: Tested unless named here)
     static readonly string[] ShouldWorkKeys = { "rando_ganon_bridge", "rando_bridge_medallions", "rando_hints", "rando_water_gate", "rando_magic", "rando_ageless_items", "rando_ageless_tunics",
         "rando_chest_size", "rando_master_sword", "rando_infinite_ammo", "rando_epona_song", "rando_ocarinas", "rando_any_fish", "rando_skull_kid_fast", "rando_skip_tower", "rando_fairy_prices", "rando_archery_wins", "rando_fast_push", "rando_maps", "rando_boss_keys", "rando_fast_crawl", "rando_pots", "rando_gerudo_card" };   // (rando_low_health: tested, the owner 2026-12-03)
+    // (the stress test, 2026-12-04: with Chests Off the seed tool shuffles nothing at all, and the rows of what is shuffled
+    //  said so here and there. These rows are dimmed and say "Needs Chests" while Chests is Off: every row of what is shuffled,
+    //  the goal and the experimental shuffles, which the seed tool makes only with a placement)
+    public static readonly HashSet<string> NeedsChests = new HashSet<string> {
+        "rando_heart_pieces", "rando_scrubs", "rando_pots", "rando_skulltulas", "rando_skulltulas_day", "rando_quests", "rando_light_arrows",
+        "rando_songs", "rando_ocarinas", "rando_shops", "rando_shop_shelves", "rando_fairy_prices", "rando_major", "rando_sword_shield",
+        "rando_master_sword", "rando_gerudo_card", "rando_magic", "rando_keys", "rando_keyrings", "rando_boss_keys", "rando_maps",
+        "rando_dungeon_rewards", "rando_triforce_hunt", "rando_triforce_need", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle",
+        "rando_no_logic" };
+    public const string NeedsChestsWords = "Needs Chests";
     public static readonly string[] NotYetKeys = { "rando_keys", "rando_dungeon_rewards", "rando_keyrings", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle", "rando_jabu_adult", "rando_no_logic", "rando_triforce_hunt", "rando_triforce_need" };
     public static Color Status(string key) {
         if (Array.IndexOf(NotYetKeys, key) >= 0) return Experimental;
@@ -3834,7 +3844,7 @@ class DuoSelector : Selector {
             var h = HalfR(k); var s = k == 0 ? SA : SB;
             if (!h.Contains(p)) continue;
             if (k == 1 && !BOn) return;
-            if (s.Last == 0) return;
+            if (s.Last == 0 || s.Dimmed) return;
             if (ArrowL(h).Contains(p)) { s.Set(s.Index - 1, true); return; }
             if (ArrowR(h).Contains(p)) { s.Set(s.Index + 1, true); return; }
             s.R = h;   // (the list opens under this half)
@@ -3842,7 +3852,7 @@ class DuoSelector : Selector {
             return;
         }
     }
-    public override string Help { get { return HelpText; } }
+    public override string Help { get { return (SA.Dimmed ? RandoLayout.NeedsChestsWords + ": it does nothing while Chests is Off. " : "") + HelpText; } }
     public override void Paint(Graphics g, LauncherForm ui) {
         float hov = Hover;
         using (var path = Theme.Round(R, 12)) {
@@ -3854,7 +3864,7 @@ class DuoSelector : Selector {
                     StringAlignment.Near, StringAlignment.Center);
         for (int k = 0; k < 2; k++) {
             var h = HalfR(k); var s = k == 0 ? SA : SB; var half = k == 0 ? D.A : D.B;
-            bool on = k == 0 || BOn;
+            bool on = (k == 0 || BOn) && !s.Dimmed;
             bool over = ui.MouseIn(h) && on;
             using (var path = Theme.Round(h, 9)) {
                 using (var br = new SolidBrush(Theme.A(over ? Theme.CardHi : Theme.Bg1, on ? 255 : 120))) g.FillPath(br, path);
@@ -3862,7 +3872,7 @@ class DuoSelector : Selector {
             }
             Theme.Text_(g, half.Caption, Theme.Small, on ? Theme.Dim : Theme.Faint, new RectangleF(h.X + 10, h.Y + 3, h.Width - 70, 16),
                         StringAlignment.Near, StringAlignment.Near);
-            string v = s.Last == 0 ? NotYet : s.Index >= 0 ? s.Items[s.Index] : "";
+            string v = s.Dimmed ? RandoLayout.NeedsChestsWords : s.Last == 0 ? NotYet : s.Index >= 0 ? s.Items[s.Index] : "";
             Theme.Text_(g, v, Theme.Value, on && s.Last > 0 ? Theme.Text : Theme.Faint, new RectangleF(h.X + 10, h.Y + 17, h.Width - 70, 22),
                         StringAlignment.Near, StringAlignment.Near);
             if (on && s.Last > 0) {
@@ -4182,10 +4192,12 @@ class Selector : Widget {
     // made yet, LauncherForm.RandoNotYet: with one choice left the row says so and does nothing)
     public int Limit;
     public Color Status = Color.Empty;   // (Willow Woods: the randomizer's rows, how far tested: RandoLayout.Status)
+    public Func<bool> Off;   // (Willow Woods: true while another setting makes this one mean nothing: dimmed, not changed. RandoLayout.NeedsChests)
+    public bool Dimmed { get { return Off != null && Off(); } }
     public int Last { get { return (Limit > 0 ? Math.Min(Limit, Items.Length) : Items.Length) - 1; } }
     public const string NotYet = "Not available yet";
     float flash;
-    public override string Help { get { return Limit > 0 ? HelpText + (Last == 0 ? " Not available yet." : " " + Items[Last + 1] + " is not available yet.") : HelpText; } }
+    public override string Help { get { return (Dimmed ? RandoLayout.NeedsChestsWords + ": it does nothing while Chests is Off. " : "") + (Limit > 0 ? HelpText + (Last == 0 ? " Not available yet." : " " + Items[Last + 1] + " is not available yet.") : HelpText); } }
     RectangleF Left { get { return new RectangleF(R.Right - 72, R.Y + 14, 30, R.Height - 28); } }
     RectangleF Right { get { return new RectangleF(R.Right - 38, R.Y + 14, 30, R.Height - 28); } }
     public void Set(int i, bool notify) {
@@ -4197,6 +4209,7 @@ class Selector : Widget {
     public int Value { get { return Values[Math.Max(0, Index)]; } }
     public override void Down(PointF p, LauncherForm ui) {
         if (Last == 0) return;   // (not available yet: nothing to choose)
+        if (Dimmed) return;      // (needs another setting: nothing to choose now)
         if (Left.Contains(p)) { Set(Index - 1, true); return; }
         if (Right.Contains(p)) { Set(Index + 1, true); return; }
         ui.ShowList(this);
@@ -4215,7 +4228,8 @@ class Selector : Widget {
         float lx = R.X + 16;
         if (Status != Color.Empty) { using (var b = new SolidBrush(Status)) g.FillEllipse(b, lx, R.Y + 13, 8, 8); lx += 13; }
         Theme.Text_(g, Label.ToUpperInvariant(), Theme.Label, Theme.Dim, new RectangleF(lx, R.Y + 9, R.Width - 90 - (lx - R.X - 16), 18), StringAlignment.Near, StringAlignment.Near);
-        Theme.Text_(g, Last == 0 ? NotYet : Index >= 0 ? Items[Index] : "", Theme.Value, Last == 0 ? Theme.Faint : Theme.Mix(Theme.Text, Color.White, flash),
+        bool dim = Dimmed;
+        Theme.Text_(g, dim ? RandoLayout.NeedsChestsWords : Last == 0 ? NotYet : Index >= 0 ? Items[Index] : "", Theme.Value, Last == 0 || dim ? Theme.Faint : Theme.Mix(Theme.Text, Color.White, flash),
                     new RectangleF(R.X + 16, R.Y + 27, R.Width - 92, 24), StringAlignment.Near, StringAlignment.Near);
         if (Swatches != null && Index >= 0 && Index < Swatches.Length && Swatches[Index] != Color.Empty) {
             float tw = g.MeasureString(Items[Index], Theme.Value).Width;
@@ -4223,8 +4237,8 @@ class Selector : Widget {
             using (var b = new SolidBrush(Swatches[Index])) g.FillEllipse(b, sw);
             using (var pen = new Pen(Theme.A(Color.White, 90))) g.DrawEllipse(pen, sw);
         }
-        Arrow(g, Left, true, Index > 0, ui.MouseIn(Left));
-        Arrow(g, Right, false, Index < Last, ui.MouseIn(Right));
+        Arrow(g, Left, true, Index > 0 && !dim, ui.MouseIn(Left));
+        Arrow(g, Right, false, Index < Last && !dim, ui.MouseIn(Right));
     }
     static void Arrow(Graphics g, RectangleF r, bool left, bool on, bool over) {
         if (over && on) using (var p = Theme.Round(r, 8)) using (var b = new SolidBrush(Theme.A(Theme.Blue, 60))) g.FillPath(b, p);
@@ -5895,6 +5909,16 @@ class LauncherForm : Form {
     float randoScroll, randoHeight;
     float cosmeticScroll, cosmeticHeight;   // (the Cosmetics page's list, the same way)
     bool InView(Widget w, PointF p) { return !w.Scrolls || RandoView.Contains(p); }
+    /// (--page-shot) a page shown with these choices ("key=index"), scrolled: the settings are set here only, never saved
+    public void PageShot(int page, float scroll, string[] sets) {
+        foreach (string one in sets) {
+            int eq = one.IndexOf('=');
+            if (eq > 0 && settings.ContainsKey(one.Substring(0, eq))) settings[one.Substring(0, eq)].Set(int.Parse(one.Substring(eq + 1)), false);
+        }
+        ShowPage(page);
+        if (page == RandoPage) { LayoutRando(); ScrollRando(scroll); }
+        Invalidate();
+    }
     void ScrollRando(float by) {
         randoScroll = Math.Max(0, Math.Min(randoScroll + by, Math.Max(0, randoHeight - RandoView.Height)));
         foreach (var w in widgets) if (w.Scrolls && w.Page == RandoPage) w.R.Y = w.HomeY - randoScroll;
@@ -5937,6 +5961,9 @@ class LauncherForm : Form {
             if (RandoNotYet.ContainsKey(s.Key)) s.Limit = RandoNotYet[s.Key];
             s.Changed = OnSetting; settings[s.Key] = s; widgets.Add(s);
         }
+        // (dimmed while Chests is Off: RandoLayout.NeedsChests)
+        foreach (string key in RandoLayout.NeedsChests)
+            if (settings.ContainsKey(key)) settings[key].Off = () => settings.ContainsKey("rando_chests") && settings["rando_chests"].Value == 0;
         foreach (var section in RandoLayout.Sections) {
             var head = new Heading { Text = section.Title, Sub = section.Sub, Accent = section.Accent, Page = RandoPage, Scrolls = true,
                                      DotKey = randoSections.Count == 0 };
@@ -8147,6 +8174,16 @@ class LauncherForm : Form {
                 f.Rows(which, args.Length > 4 && args[4].Length > 0 ? args[4] : null);
                 if (args.Length > 5) f.Pick(int.Parse(args[5]));   // (and a check clicked: its place in the seed's checks)
                 Application.DoEvents();
+                using (var bmp = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height)); bmp.Save(args[2]); }
+            }
+            return;
+        }
+        if (args.Length >= 4 && args[0] == "--page-shot") {   // (a page as a picture, for a look at a change: <game folder> <png> <page> [scroll] [key=choice...]; nothing is saved)
+            Application.EnableVisualStyles();
+            using (var f = new LauncherForm(Path.GetFullPath(args[1]))) {
+                f.Show(); Application.DoEvents();
+                f.PageShot(int.Parse(args[3]), args.Length > 4 ? float.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture) : 0, args.Length > 5 ? new List<string>(args).GetRange(5, args.Length - 5).ToArray() : new string[0]);
+                for (int i = 0; i < 40; i++) { Application.DoEvents(); Thread.Sleep(25); }   // (the page's fade)
                 using (var bmp = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height)); bmp.Save(args[2]); }
             }
             return;
