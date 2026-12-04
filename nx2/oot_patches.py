@@ -1868,6 +1868,35 @@ def patch_hook_switch(source):
     return source, hooked
 
 
+# (Willow Woods, bug 200, stage 2) Jabu-Jabu as an adult: in Jabu-Jabu's belly, with the seed's setting, a hit of the Bow or
+# of the Hookshot also counts as the Boomerang's where the game asks whether a hit was the Boomerang's
+# (host/hos_main.c hos_oot_jabu_boomerang, which tests the map and the setting and says what each place is). Three
+# functions ask the host first, each at its head: the interrupt's decider (f_80415360: Big Octo's stun), the ordinary hit
+# reaction's step aside (f_82d002a0) and the query of the last damage's type (f_82a35d40: Barinade's first form's AI asks it
+# with the Boomerang's type). Read from the code, share/research-jabu-stage2.md; not seen in play. Each: (the head, which).
+JABU_BOOMERANG_HEADS = (("void f_80415360(Ctx *__restrict A64_NOESC c) {\n", 0), ("void f_82d002a0(Ctx *__restrict A64_NOESC c) {\n", 1),
+                        ("void f_82a35d40(Ctx *__restrict A64_NOESC c) {\n", 2))
+JABU_BOOMERANG_HOOK = "    hos_oot_jabu_boomerang(c, %d);   /* (nx2/oot_patches.py patch_jabu_boomerang) */\n"
+JABU_BOOMERANG_EXTERN = "extern void hos_oot_jabu_boomerang(Ctx *c, int which);\n"
+
+
+def patch_jabu_boomerang(source):
+    """the three functions above ask the host first; (the source, how many of them this file has), or None with none"""
+    hooked = 0
+    for head, which in JABU_BOOMERANG_HEADS:
+        hook = JABU_BOOMERANG_HOOK % which
+        if head + hook in source:   # (made by an earlier run over this file)
+            hooked += 1
+        elif source.count(head) == 1:
+            source = source.replace(head, head + hook)
+            hooked += 1
+    if not hooked:
+        return None
+    if JABU_BOOMERANG_EXTERN not in source:
+        source = source.replace('#include "a64.h"\n', '#include "a64.h"\n' + JABU_BOOMERANG_EXTERN, 1)
+    return source, hooked
+
+
 # (Rekarina's "ringpost", 2026-11-22 survey) The game's lock-free queues: a writer that finds the ring full, or still copies
 # its record when the once-a-frame reader swaps the ring's generation, ends the game with an nn::diag abort (f_8351c280).
 # The console's timing keeps writers out of the reader's way; on a PC a worker can be held up past it (a player's game
@@ -2103,6 +2132,12 @@ def patch_file(s, name, protect_hearts=False):
             lines.append("oot_patches: the Hookshot's hit on a switch that asks for it (%d queries) in %s" % (hook[1], name))
         out = hook[0]
         counts["hook switch queries"] += hook[1]
+    jabu = patch_jabu_boomerang(out)   # (bug 200: Jabu-Jabu as an adult, the Bow's and the Hookshot's hits as the Boomerang's there)
+    if jabu is not None:
+        if jabu[0] != out:
+            lines.append("oot_patches: Jabu-Jabu as an adult, a hit asked of the host (%d places) in %s" % (jabu[1], name))
+        out = jabu[0]
+        counts["jabu boomerang places"] += jabu[1]
     ring = patch_ring_post(out)   # (Rekarina's ringpost: the game's lock-free queues' late writer returns, not aborts)
     if ring is not None:
         if ring[0] != out:
@@ -2368,6 +2403,9 @@ def report_counts(paths, counts, protect_hearts=False):
     if total["hook switch queries"] != len(HOOK_SWITCH_HEADS):   # (bug 91: the Water Temple's gate switch)
         print("oot_patches: WARNING: the damage queries were hooked %d times, not %d: the Water Temple's gate switch does not "
               "take the Hookshot's hit" % (total["hook switch queries"], len(HOOK_SWITCH_HEADS)))
+    if total["jabu boomerang places"] < len(JABU_BOOMERANG_HEADS):   # (bug 200; a copy in code_hot.c is hooked too: at least once each)
+        print("oot_patches: WARNING: Jabu-Jabu as an adult's hit places were hooked %d times, not %d: Big Octo's stun or Barinade's "
+              "first form still takes only the Boomerang" % (total["jabu boomerang places"], len(JABU_BOOMERANG_HEADS)))
     if total["ring post writers"] != len(RING_POST_FUNCS):   # (Rekarina's ringpost: the game's lock-free queues)
         print("oot_patches: WARNING: the queues' writers were made to return %d times, not %d: a late writer still ends the "
               "game" % (total["ring post writers"], len(RING_POST_FUNCS)))

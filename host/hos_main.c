@@ -5835,6 +5835,80 @@ void hos_oot_hook_switch(Ctx *c, int any) {
         recomp_store32(c, dc + 0x2c0, recomp_load32(c, dc + 0x2c0) | (1u << 16));
 }
 
+/* Jabu-Jabu as an adult, stage 2 (the owner, 2026-12-03, in play; bug 200): in Jabu-Jabu's belly, with the seed's setting
+   (oot_jabu_setting), a hit of the Bow (damage type 6, Arrow) or of the Hookshot (16) also counts as the Boomerang's (15)
+   where the game asks whether a hit was the Boomerang's. Nowhere else: the map is tested, and the setting. Three places,
+   each hooked at its head by nx2/oot_patches.py patch_jabu_boomerang (share/research-jabu-stage2.md has how they were read):
+     which 2: QueryGetLastDamageTypeFromExternalDamageCalculator (f_82a35d40), which Barinade's first form's AI asks with
+              type 15: it answers (the mask of the last damage's types, dc + 0x1320) >> type & 1. The Boomerang's bit is
+              set in that mask when the Bow's or the Hookshot's is.
+     which 0: the interrupt's decider (f_80415360, x1 its context: +16 dc, +40 the conditions, +96 InterruptSeqParam). An
+              actor whose InterruptSeqParam says IsInterruptBoomerang (+593; Big Octo, whose stun it is) reacts when the
+              Boomerang condition (bit 7) is on (+340) and, with IsBoomerangTrigOnly, began this frame (+356): both are set
+              when this frame's damage types (dc + 0x2c0) have the Bow's or the Hookshot's.
+     which 1: the ordinary hit reaction's step aside (f_82d002a0, x0 the same context; dc from its first field's +624,
+              +696), which leaves a Boomerang's or a Hookshot's hit to the interrupt: this frame's hit type (dc + 0x2d0) of
+              the Bow or the Hookshot is made the Boomerang's, its bit set, for an actor with IsInterruptBoomerang.
+   NOT SEEN IN PLAY: read from the code, not run. The condition's length (Big Octo's 240 frames) is the component's own to
+   keep: a bit set here may start the stun and not hold it. Each place logs its first hits. HOS_OOT_JABU_BOOMERANG=0 turns
+   all three off (the game's own), or a sum of 1, 2, 4 keeps those of which 0, 1, 2. */
+#define OOT_JABU_HITS ((1u << 6) | (1u << 16))   /* (the Bow's and the Hookshot's damage types) */
+#define OOT_JABU_AS 15u                          /* (the Boomerang's) */
+static int oot_jabu_boomerang_on(void) {
+    static long long next;
+    static int on;
+    const long long now = hos_now_ns();
+    if (now >= __atomic_load_n(&next, __ATOMIC_RELAXED)) {   /* (the map and the seed's file: asked four times a second) */
+        char map[80];
+        const int is = hos_oot_current_map(map, sizeof map) && oot_banc_in_folder(map, OOT_JABU_BELLY) && oot_jabu_setting();
+        __atomic_store_n(&on, is, __ATOMIC_RELAXED);
+        __atomic_store_n(&next, now + 250000000LL, __ATOMIC_RELAXED);
+    }
+    return __atomic_load_n(&on, __ATOMIC_RELAXED);
+}
+void hos_oot_jabu_boomerang(Ctx *c, int which) {
+    static int places = -1;
+    static int said[3];
+    if (places < 0) { const char *e = getenv("HOS_OOT_JABU_BOOMERANG"); places = e && *e ? atoi(e) & 7 : 7; }
+    if (which < 0 || which > 2 || !(places >> which & 1) || !oot_jabu_boomerang_on()) return;
+    if (which == 2) {
+        const uint64_t node = c->x[0], owner = node ? recomp_load64(c, node + 8) : 0, actor = owner ? recomp_load64(c, owner + 8) : 0;
+        const uint64_t holder = actor ? recomp_load64(c, actor + 0x1f0) : 0, parts = holder ? recomp_load64(c, holder + 0x270) : 0;
+        const uint64_t dc = parts ? recomp_load64(c, parts + 0x2b8) : 0, asked = node ? recomp_load64(c, node + 0x20) & ~3ULL : 0;
+        if (!dc || !asked || recomp_load32(c, asked) != OOT_JABU_AS) return;
+        const uint32_t last = recomp_load32(c, dc + 0x1320);
+        if (!(last & OOT_JABU_HITS) || (last & (1u << OOT_JABU_AS))) return;
+        recomp_store32(c, dc + 0x1320, last | (1u << OOT_JABU_AS));
+        if (__atomic_fetch_add(&said[2], 1, __ATOMIC_RELAXED) < 12)
+            hos_log("rando: Jabu-Jabu as an adult: the last hit (types %#x) answers as the Boomerang's to a query of it", last);
+        return;
+    }
+    const uint64_t ctx = which == 0 ? c->x[1] : c->x[0];
+    const uint64_t param = ctx ? recomp_load64(c, ctx + 96) : 0;
+    if (!param || !recomp_load8(c, param + 593)) return;   /* (IsInterruptBoomerang: only what the Boomerang stuns) */
+    if (which == 0) {
+        const uint64_t dc = recomp_load64(c, ctx + 16), cond = recomp_load64(c, ctx + 40);
+        if (!dc || !cond) return;
+        const uint32_t types = recomp_load32(c, dc + 0x2c0), now = recomp_load32(c, cond + 340), began = recomp_load32(c, cond + 356);
+        if (!(types & OOT_JABU_HITS) || ((now & 0x80) && (began & 0x80))) return;
+        recomp_store32(c, cond + 340, now | 0x80);
+        recomp_store32(c, cond + 356, began | 0x80);
+        if (__atomic_fetch_add(&said[0], 1, __ATOMIC_RELAXED) < 12)
+            hos_log("rando: Jabu-Jabu as an adult: a hit (types %#x) begins the Boomerang's condition (conditions %#x, begun %#x before)",
+                    types, now, began);
+        return;
+    }
+    const uint64_t holder = recomp_load64(c, ctx), parts = holder ? recomp_load64(c, holder + 624) : 0;
+    const uint64_t dc = parts ? recomp_load64(c, parts + 696) : 0;
+    if (!dc) return;
+    const uint32_t type = recomp_load8(c, dc + 0x2d0), types = recomp_load32(c, dc + 0x2c0);
+    if ((type != 6 && type != 16) || !(types >> type & 1)) return;
+    recomp_store8(c, dc + 0x2d0, (uint8_t)OOT_JABU_AS);
+    recomp_store32(c, dc + 0x2c0, types | (1u << OOT_JABU_AS));
+    if (__atomic_fetch_add(&said[1], 1, __ATOMIC_RELAXED) < 12)
+        hos_log("rando: Jabu-Jabu as an adult: this frame's hit of type %u is the Boomerang's to the hit reaction (types %#x)", type, types);
+}
+
 void hos_oot_drop_name(Ctx *c, uint64_t self, uint64_t made) {
 #if defined(_WIN32) || defined(__linux__)
     static int on = -1;
