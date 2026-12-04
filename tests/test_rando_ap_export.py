@@ -3,7 +3,8 @@
 Checked: a rule's ways as lists (a plain rule one way, an Either its ways, a way of nothing kept as [], an unknown
 rule null); a check that stays (its own reason, Chests: Overworld leaving a dungeon's, Dungeon keys: Off leaving a
 key) is listed but not shuffled and its item not in the pool; the pool counts the shuffled checks' items; a check's
-may_hold and group; names readable and unique, and the same check named the same; the file is JSON that loads back.
+may_hold and group; names readable and unique: the seed tool's words for a check, else its kind's, and checks
+that would share a name numbered by place (a hash's end for one with no place); the file is JSON that loads back.
 And that the seed tool's option is read only: it sets --dry-run, and its hook comes before the placing.
 
     python -I -B tests/test_rando_ap_export.py
@@ -76,21 +77,24 @@ def main():
     check(by["7777777777000000"]["group"] == "songs" and e["groups"] == [{"name": "songs", "items": ["Item_Melody_TimeSong"]}], "the songs' group is lost")
     check(e["own_dungeon"] == [KEY], "Own dungeon's items are not listed")
     check(e["fixed"] == [{"rule": [["Item_Bomb"]], "item": "Item_Token_Gold"}], "a kept token is not listed as fixed")
-    check(by["1111111111aaaaaa"]["name"] == "Kokiri Forest: Chest (Rupees) [aaaaaa]", "a chest's name: %r" % by["1111111111aaaaaa"]["name"])
-    check(by["4444444444dddddd"]["name"] == "Market: the bombchu game's prize [dddddd]", "a gift's name: %r" % by["4444444444dddddd"]["name"])
-    check(by["5555555555eeeeee"]["name"] == "Kokiri Forest: Gold Skulltula [eeeeee]", "a Gold Skulltula's name")
+    check(by["1111111111aaaaaa"]["name"] == "Kokiri Forest: Chest (Rupees) #1" and by["6666666666ffffff"]["name"] == "Kokiri Forest: Chest (Rupees) #2",
+          "two chests of one name are not numbered by place: %r" % [by[h]["name"] for h in ("1111111111aaaaaa", "6666666666ffffff")])
+    check(by["4444444444dddddd"]["name"] == "Market: the bombchu game's prize", "a gift's name: %r" % by["4444444444dddddd"]["name"])
+    check(by["5555555555eeeeee"]["name"] == "Kokiri Forest: Gold Skulltula" and by["5555555555eeeeee"]["position"] == [4.0, 5.0, 6.0],
+          "a Gold Skulltula's name or place: %r" % by["5555555555eeeeee"])
+    named = ap.build(SPOTS, NEEDS, 3, 1, (), frozenset(), {}, [], {}, [], frozenset(), {}, "", {"KokiriForest": "Kokiri Forest"},
+                     lambda i: i, lambda h, s: "Gold Skulltula, by the Lost Woods exit" if s[4] == "skulltula" else None)
+    check({x["id"]: x["name"] for x in named["locations"]}["5555555555eeeeee"] == "Kokiri Forest: Gold Skulltula, by the Lost Woods exit",
+          "the seed tool's words for a check are not its name")
     check(export(which=1)["locations"] and not {x["id"]: x for x in export(which=1)["locations"]}["2222222222bbbbbb"]["shuffled"],
           "Chests: Overworld shuffles a dungeon's chest")
     off = export(keys_mode=0)
     check(KEY not in off["pool"] and not off["own_dungeon"], "Dungeon keys: Off shuffles a key")
     check([x["name"] for x in export(which=2)["locations"]] == [x["name"] for x in e["locations"]], "a check's name changes with a setting")
-    twin = dict(SPOTS)
-    twin[0x9999999999aaaaaa] = list(SPOTS[0x1111111111aaaaaa])
-    try:
-        ap.build(twin, {}, 3, 1, (), frozenset(), {}, [], {}, [], frozenset(), {}, "", {"KokiriForest": "Kokiri Forest"}, lambda i: "Rupees")
-        check(False, "two checks of one name are let through")
-    except ValueError:
-        pass
+    gifts = {0x9999999999aaaaaa: ["Market", "Item_Rupee", None, None, "gift", "a prize", ""],
+             0x8888888888bbbbbb: ["Market", "Item_Rupee", None, None, "gift", "a prize", ""]}
+    names = sorted(x["name"] for x in ap.build(gifts, {}, 3, 1, (), frozenset(), {}, [], {}, [], frozenset(), {}, "", {}, lambda i: i)["locations"])
+    check(names == ["Market: a prize [aaaaaa]", "Market: a prize [bbbbbb]"], "two places without a place are not told apart by their hashes: %r" % names)
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "ap.json")
         ap.write(path, e)

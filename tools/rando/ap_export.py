@@ -13,7 +13,8 @@ The file is JSON:
   own_dungeon  with Dungeon keys: Own dungeon, the items that stay among their dungeon's own checks
   groups       [{name, items}]: items that go only to their group's spots (a location's group)
   locations    one per check, by the game's hash of its actor (16 hex digits, stable across seeds):
-               id, name, area, area_name, kind, vanilla (what it holds in the game), dungeon (true, false, or null
+               id, name, area, area_name, kind, vanilla (what it holds in the game), position ([x, y, z],
+               or null for a gift), dungeon (true, false, or null
                for a gift), shuffled (false: it keeps its own item, with why), rule (a list of ways; each way a
                list of items, all of them asked for; [] in the list: a way that asks for nothing), may_hold (null:
                anything, else the items it may be given), group (null, or the name of a group of items it shares
@@ -22,7 +23,12 @@ The file is JSON:
   fixed        [{rule, item}]: places that are not checks and keep an item the rules count (a Gold Skulltula that
                keeps its token)
 
-Names are made here for people (area, what it is, the end of its hash); the id is what stays the same.
+Names are for people: "<area>: <what it is>", what it is said as the Tracker says it (rando_seed.check_name: the
+room, the part of the area with a name of its own, or the exit it is by), given by the seed tool's `namer`. Checks
+that would share a name are numbered after it, " #1", " #2"..., by their place (x, then z, then y), as the Tracker
+numbers its rows; one with no place has the end of its hash instead, " [a1b2c3]". A number counts the checks of the
+list, so another setting that takes more or fewer of them part may number them otherwise: the id is what stays the
+same.
 """
 import collections
 import json
@@ -39,12 +45,21 @@ def rule_ways(need):
     return [sorted(way) for way in ways]
 
 
-def location_name(area_name, kind, words, h):
-    """a check's name: "<area>: <what it is> [<the hash's last 6 digits>]" """
-    what = {"skulltula": "Gold Skulltula", "piece": "Piece of Heart", "pot": "Pot", "chest": "Chest"}.get(kind, words or kind)
-    if kind == "chest" and words:
-        what = "Chest (%s)" % words
-    return "%s: %s [%06x]" % (area_name, what, h & 0xFFFFFF)
+def location_name(area_name, kind, words):
+    """a check's name, "<area>: <what it is>": words, else the kind's ("Chest (<item>)" with a chest's item's words)"""
+    what = {"skulltula": "Gold Skulltula", "piece": "Piece of Heart", "pot": "Pot", "chest": "Chest"}.get(kind, kind)
+    return "%s: %s" % (area_name, words or what)
+
+
+def hash_end(h):
+    """what a name shared by two checks has after it when one has no place: the end of the check's hash"""
+    return " [%06x]" % (h & 0xFFFFFF)
+
+
+def place_of(s):
+    """a spot's place (x, y, z) as a list, or None (a gift's sixth field is its name)"""
+    pos = s[5]
+    return [round(float(v), 1) for v in pos] if isinstance(pos, (tuple, list)) and len(pos) == 3 else None
 
 
 def spot_kind(s):
@@ -54,13 +69,13 @@ def spot_kind(s):
 
 
 def build(spots, needs, which, keys_mode, dungeon_items, loose, holds, groups, only, fixed_more, progression,
-          counts_as, settings, area_names, item_words):
+          counts_as, settings, area_names, item_words, namer=None):
     """The export as a dict. spots: {hash: [area, item, dungeon, why it stays, kind or actor file, position or name,
     event]} (rando_seed.main), needs: {hash: rule}, which and keys_mode as place() takes them, holds {hash: items},
-    groups [(name, items, hashes)], only {hash: (items, more items)}, fixed_more [(rule, item)]."""
+    groups [(name, items, hashes)], only {hash: (items, more items)}, fixed_more [(rule, item)]. namer: None, or
+    (hash, spot) -> what the check is in words, or None for the plain words (a gift's own name, "Chest (<item>)")."""
     locations, pool = [], collections.Counter()
     group_of = {h: name for name, _, hashes in groups for h in hashes}
-    names = set()
     for h, s in spots.items():
         area, item, dungeon, why = s[0], s[1], s[2], s[3]
         # (the same spots stay as place() leaves them)
@@ -69,23 +84,37 @@ def build(spots, needs, which, keys_mode, dungeon_items, loose, holds, groups, o
         if not why and keys_mode == 0 and item in dungeon_items and item not in loose:
             why = "a dungeon's key, map or compass (Dungeon keys: Off)"
         kind = spot_kind(s)
-        words = s[5] if kind != "chest" and isinstance(s[5], str) else item_words(item)
+        words = namer(h, s) if namer else None
+        if not words:
+            words = s[5] if kind != "chest" and isinstance(s[5], str) else "Chest (%s)" % item_words(item) if kind == "chest" and item_words(item) else None
         area_name = area_names.get(area, area)
-        name = location_name(area_name, kind, words, h)
-        if name in names:
-            raise ValueError("two checks named %s" % name)
-        names.add(name)
+        name = location_name(area_name, kind, words)
         may = set(holds[h]) if h in holds else None
         if h in only:
             allowed = set(only[h][0]) | set(only[h][1])
             may = allowed if may is None else may & allowed
         locations.append({
             "id": "%016x" % h, "name": name, "area": area, "area_name": area_name, "kind": kind, "vanilla": item,
-            "dungeon": dungeon, "shuffled": not why, "why": why or None, "rule": rule_ways(needs.get(h)),
+            "position": place_of(s), "dungeon": dungeon, "shuffled": not why, "why": why or None, "rule": rule_ways(needs.get(h)),
             "may_hold": sorted(may) if may is not None else None, "group": group_of.get(h),
         })
         if not why:
             pool[item] += 1
+    by_name = collections.defaultdict(list)
+    for x in locations:
+        by_name[x["name"]].append(x)
+    for same in by_name.values():
+        if len(same) < 2:
+            continue
+        if all(x["position"] for x in same):
+            for k, x in enumerate(sorted(same, key=lambda x: (x["position"][0], x["position"][2], x["position"][1], x["id"])), 1):
+                x["name"] += " #%d" % k
+        else:
+            for x in same:
+                x["name"] += hash_end(int(x["id"], 16))
+    twice = [n for n, k in collections.Counter(x["name"] for x in locations).items() if k > 1]
+    if twice:
+        raise ValueError("two checks named %s" % twice[0])
     return {
         "version": AP_EXPORT_VERSION,
         "settings": settings,
