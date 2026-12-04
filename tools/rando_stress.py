@@ -48,6 +48,7 @@ def start_codes():
 
 
 PLAYABLE = 0.6
+PROFILE = "mixed"
 
 
 def draw(rng, rows, starts, fixed):
@@ -60,7 +61,15 @@ def draw(rng, rows, starts, fixed):
             got[key] = 1 if rng.random() < 0.06 else 0   # (mostly with the logic: the logic is what is tested)
         else:
             got[key] = rng.choice(values)
-    if rng.random() < PLAYABLE:   # (a seed of the logic's: every chest and the major items in it, the rest at random)
+    if PROFILE == "max":   # (as much of the game under the logic as the settings allow, each shuffle at one of its fullest)
+        got.update({"rando_chests": 3, "rando_major": 1, "rando_no_logic": 0, "rando_skulltulas": 3, "rando_quests": 1,
+                    "rando_light_arrows": 1, "rando_songs": rng.choice([1, 2, 3]), "rando_heart_pieces": 1, "rando_shops": rng.choice([1, 2, 3]),
+                    "rando_shop_shelves": rng.choice([0, 1]), "rando_scrubs": rng.choice([1, 2]), "rando_dungeon_rewards": rng.choice([1, 2]),
+                    "rando_keys": 2, "rando_magic": 1, "rando_letter": 1, "rando_open_door": rng.choice([1, 2]), "rando_master_sword": 1,
+                    "rando_ocarinas": 1, "rando_gerudo_card": 1, "rando_pots": 1, "rando_maps": 1, "rando_boss_keys": 1,
+                    "rando_sword_shield": 1, "rando_entrances": rng.choice([0, 1, 2, 3]), "rando_boss_shuffle": rng.choice([0, 1])})
+        got["_mix"] = "max"
+    elif rng.random() < PLAYABLE:   # (a seed of the logic's: every chest and the major items in it, the rest at random)
         got.update({"rando_chests": 3, "rando_major": 1, "rando_no_logic": 0})
         got["_mix"] = "playable"
     else:
@@ -131,7 +140,10 @@ def main():
     p.add_argument("--fixed", default="")
     p.add_argument("--timeout", type=int, default=900)
     p.add_argument("--limit", type=int, default=0, help="stop after so many seeds (0: by --hours)")
+    p.add_argument("--profile", default="mixed", choices=("mixed", "max"), help="max: every shuffle on at one of its fullest, the rest at random")
     a = p.parse_args()
+    global PROFILE
+    PROFILE = a.profile
     os.makedirs(a.out, exist_ok=True)
     rows = launcher_settings()
     starts = start_codes()

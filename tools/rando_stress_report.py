@@ -81,7 +81,7 @@ def main():
         by_outcome[o] += len(rs)
     for o, n in by_outcome.most_common():
         print("  %-34s %6d  (%.1f%%)" % (o, n, 100.0 * n / len(rows)))
-    for mix in ("playable", "any"):
+    for mix in ("playable", "any", "max"):
         mine = [r for r in rows if r["settings"].get("_mix") == mix]
         if mine:
             ok = sum(1 for r in mine if outcome(r)[0].startswith("OK"))
