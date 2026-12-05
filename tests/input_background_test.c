@@ -134,6 +134,9 @@ void hos_input_play_start(void) {}   /* (the live "!play": no recorded run here)
 /* host/oot_wheel.c's item wheel: closed here, so the buttons and the stick pass through as it gives them then */
 uint64_t hos_wheel_input(uint64_t buttons, int32_t stick[4]) { (void)stick; return buttons; }
 
+/* (oot-remake-multiplayer, host/coop_bridge.c: no co-op module, so its chat box never has the keys) */
+int hos_coop_keys_taken(void) { return 0; }
+volatile uint64_t hos_coop_pad;
 #include "input_actual.inc"
 
 static void packet(uint64_t buttons, int32_t lx, int32_t ly, int32_t rx) {

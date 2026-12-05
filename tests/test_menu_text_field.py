@@ -132,6 +132,7 @@ bool pad(int button) { return (pad_press >> button & 1) != 0; }
 int held_key = 0;
 int GetAsyncKeyState(int vk) { return vk == held_key ? 0x8000 : 0; }
 int rx_option(int id, int otherwise) { return id == 1 ? open_now.load() : otherwise; }
+int hos_coop_keys_taken() { return 0; }   // (oot-remake-multiplayer's chat box: no co-op module here)
 @@GAME_KEY@@
 int64_t now = 100000000LL;
 int64_t prof_now() { return now; }
@@ -661,7 +662,9 @@ def main():
     sdl = (ROOT / "host/posix/display_sdl.c").read_text(encoding="utf-8")
     need(sdl, r"case HOS_SDL_EV_TEXT:\s*hos_text_put_utf8\(e\.text, 0\);", "display_sdl.c: SDL's text input does not reach the field")
     need(sdl, r"if \(hos_text_focus\(\)\) text_key\(&e\);", "display_sdl.c: the editing keys do not reach the field")
-    need(sdl, r"if \(hos_text_focus\(\) != text_on\) hos_sdl_text_input\(window, text_on = hos_text_focus\(\)\);",
+    need(sdl, r"if \(hos_text_focus\(\) != text_on\) hos_sdl_text_input\(window, text_on = hos_text_focus\(\)\);|"
+              r"const int text_wanted = hos_text_focus\(\) \|\| hos_coop_keys_taken\(\);\s*"   # (or co-op's chat box: oot-remake-multiplayer)
+              r"if \(text_wanted != text_on\) hos_sdl_text_input\(window, text_on = text_wanted\);",
          "display_sdl.c: SDL's text input is not on only while a field has the keyboard")
     sdl_lib = (ROOT / "host/hos_sdl.c").read_text(encoding="utf-8")
     if len(re.findall(r"case 0x303:", sdl_lib)) != 2 or "HOS_SDL_EV_TEXT" not in sdl_lib:

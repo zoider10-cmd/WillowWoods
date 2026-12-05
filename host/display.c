@@ -447,11 +447,21 @@ void hos_display_paste(void) {
     if (hwnd) PostMessageA(hwnd, WM_APP + 12, 0, 0);
 }
 
+/* (oot-remake-multiplayer) the cursor for co-op's cheats panel first (coop_bridge.c), while no menu has the mouse:
+   at (client pixels) as a fraction of the client area; 1 = taken */
+static int coop_mouse(HWND w, POINT at, int event) {
+    extern int hos_coop_mouse(float fx, float fy, int event);
+    RECT rc;
+    if (menu_open || game_menu_open || !GetClientRect(w, &rc) || rc.right <= 0 || rc.bottom <= 0) return 0;
+    return hos_coop_mouse((float)at.x / (float)rc.right, (float)at.y / (float)rc.bottom, event);
+}
+
 static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_MOUSEMOVE: {
         if (mouse_captured) return 0;
         gm_mouse_moved(w);
+        coop_mouse(w, (POINT){(short)LOWORD(lp), (short)HIWORD(lp)}, 0);   /* (oot-remake-multiplayer: the row under the cursor) */
         if (!pointer_tracking) {
             TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE, w, 0};
             pointer_tracking = TrackMouseEvent(&t) != 0;
@@ -463,7 +473,11 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         pointer_tracking = 0;
         pointer_update(w, 0, 0);
         return 0;
-    case WM_MOUSEWHEEL:
+    case WM_MOUSEWHEEL: {   /* (oot-remake-multiplayer: the cheats panel's wheel first) */
+        POINT at = {(short)LOWORD(lp), (short)HIWORD(lp)};
+        ScreenToClient(w, &at);
+        if (coop_mouse(w, at, GET_WHEEL_DELTA_WPARAM(wp) > 0 ? 2 : 3)) return 0;
+    }
         if (menu_open || game_menu_open) pointer_update(w, 0, GET_WHEEL_DELTA_WPARAM(wp));   /* (hidden or not) */
         else if ((LONG64)hos_now_ns() - InterlockedCompareExchange64(&play_wheel_ns, 0, 0) < 200000000LL)
             InterlockedExchangeAdd(&play_wheel, GET_WHEEL_DELTA_WPARAM(wp));   /* (a screen that takes the wheel only) */
@@ -543,11 +557,18 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return DefWindowProcA(w, msg, wp, lp);
     }
     case WM_LBUTTONDOWN:
-        if (menu_open) menu_press(w, lp, HOS_MOUSE_LEFT);
+        if (coop_mouse(w, (POINT){(short)LOWORD(lp), (short)HIWORD(lp)}, 1)) {}   /* (oot-remake-multiplayer: taken by co-op's panel) */
+        else if (menu_open) menu_press(w, lp, HOS_MOUSE_LEFT);
         else if (game_menu_open) game_menu_press(lp, HOS_MOUSE_LEFT);
         else if (renderer && !mouse_captured) mouse_capture(w, 1);
         return 0;
     case WM_KEYDOWN: {
+        extern int hos_coop_key(unsigned key, int repeat);   /* (oot-remake-multiplayer: the chat box's keys first) */
+        if (hos_coop_key((unsigned)wp, (lp & (1 << 30)) != 0)) {
+            extern int hos_coop_keys_taken(void);   /* (the chat box or cheats opened: the cursor back, for clicks) */
+            if (mouse_captured && hos_coop_keys_taken()) mouse_capture(w, 0);
+            return 0;
+        }
         extern void hos_vk_note_key_press(unsigned key);
         if (!(lp & (1 << 30))) hos_vk_note_key_press((unsigned)wp);
         if (wp == VK_ESCAPE) {   /* (it may open the Insert menu too: a capture let go here comes back) */
@@ -573,6 +594,8 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
                          takes; a double-byte character's two (a lead byte, then its trail) are left out together */
         static int trail;
         const BYTE c = (BYTE)wp;
+        extern int hos_coop_char(unsigned ch);   /* (oot-remake-multiplayer: co-op's chat box first, coop_bridge.c) */
+        if (!trail && hos_coop_char((unsigned)wp)) return 0;
         if (trail) trail = 0;
         else if (IsDBCSLeadByte(c)) trail = 1;
         else if (c >= 0x20 && c != 0x7F) hos_text_put(c);   /* (Backspace, Enter, Esc and Ctrl+letters: WM_KEYDOWN above) */

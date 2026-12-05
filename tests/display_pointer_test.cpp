@@ -91,6 +91,7 @@ static int show(BOOL){return 0;}
 #define GetCapture capture
 #define WindowFromPoint under_cursor
 int rx_option(int, int otherwise) { return otherwise; }   // (the menu's options: defaults; mouse_capture asks Mouse camera, 6)
+[[maybe_unused]] static int coop_mouse(HWND, POINT, int) { return 0; }   // (oot-remake-multiplayer's panel: none here, the cursor goes on)
 /* ACTUAL_WINDOWS */
 /* ACTUAL_MOVE */
 /* ACTUAL_WHEEL */
@@ -117,6 +118,7 @@ namespace sdl {
 [[maybe_unused]] static uint32_t ptr_held;
 static int menu_open=1, renderer;
 static void mouse_capture(int on){mouse_captured=on;}
+[[maybe_unused]] static int coop_mouse(float, float, int) { return 0; }   // (oot-remake-multiplayer's panel: none here)
 [[maybe_unused]] static LONG ptr_x, ptr_y, ptr_pressed, ptr_wheel;
 [[maybe_unused]] static void* window = (void*)(uintptr_t)1;
 [[maybe_unused]] static int ww = 1280, wh = 720, pw = 1280, ph = 720;

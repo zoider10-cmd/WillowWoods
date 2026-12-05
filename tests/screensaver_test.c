@@ -167,6 +167,13 @@ static int hos_fullscreen_refuses_command(int in_fullscreen, int framed, int min
     (void)in_fullscreen; (void)framed; (void)minimized; (void)command; unexpected(); return 0;
 }
 
+/* (oot-remake-multiplayer's co-op module: none loaded, so its panel, keys and characters take nothing) */
+static int coop_mouse(HWND w, POINT at, int event) { (void)w; (void)at; (void)event; return 0; }
+static BOOL ScreenToClient(HWND w, POINT *p) { (void)w; (void)p; return TRUE; }
+int hos_coop_key(unsigned key, int repeat) { (void)key; (void)repeat; return 0; }
+int hos_coop_keys_taken(void) { return 0; }
+int hos_coop_char(unsigned ch) { (void)ch; return 0; }
+
 /* ACTUAL_WNDPROC */
 
 static void reset(void) {
