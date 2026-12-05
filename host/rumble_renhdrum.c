@@ -1,4 +1,4 @@
-/* (Longshot 819a5967, by Stellarznith with YG and HumanBean; a8b2d8cd and 9046a8d7, by HumanBean) RenHDrum's backends: host/rumble_renhdrum.h says what they are and who calls what. */
+/* (Longshot 819a5967, by Stellarznith with YG and HumanBean; a8b2d8cd, 9046a8d7 and ca830e89, by HumanBean) RenHDrum's backends: host/rumble_renhdrum.h says what they are and who calls what. */
 #include "hos.h"
 #include "rumble_renhdrum.h"
 #include "hos_sdl.h"
@@ -46,7 +46,10 @@
     X(RenHdcXboxRumble *, xbox_rumble_create, (bool))                                                                  \
     X(void, xbox_rumble_destroy, (RenHdcXboxRumble *))                                                                 \
     X(int32_t, xbox_rumble_push_half_sample, (RenHdcXboxRumble *, int64_t, bool, float, float, float, float))         \
-    X(int32_t, xbox_rumble_tick, (RenHdcXboxRumble *, int64_t, uint16_t *))
+    X(int32_t, xbox_rumble_tick, (RenHdcXboxRumble *, int64_t, uint16_t *))                                            \
+    X(RenHdcStore *, store_create, (void))                                                                             \
+    X(int32_t, store_set, (RenHdcStore *, const char *, int32_t))                                                      \
+    X(float, store_shape_amplitude, (const RenHdcStore *, float))
 static struct {
 #define X(ret, name, args) ret(*name) args;
     RH_FUNCS(X)
@@ -54,6 +57,12 @@ static struct {
 } rh;
 static int rh_tried, rh_ok;
 static char rh_reason[256];
+/* (Longshot ca830e89, by HumanBean) RenHDrum's own shaping of the game's values (lk: not thread-safe). store: "Lift weak
+   rumble" (low_boost, HOS_RUMBLE_LIFT 0 to 100, 0 the default: as before), for every pad RenHDrum plays. loud: the same
+   with RenHDrum's Intensity at the Rumble strength, for a Bluetooth DualSense and a Steam Controller above 100 %, whose
+   own volume stops at 100 */
+static RenHdcStore *store, *loud;
+static int low_boost;
 
 static void why(const char *fmt, ...) {
     va_list ap;
@@ -121,6 +130,18 @@ int rh_load(void) {
         FreeLibrary(m);
         return 0;
     }
+    store = rh.store_create(), loud = rh.store_create();
+    if (!store || !loud) {   /* (never freed: the library stays loaded for the game's life) */
+        why("it made no settings store: the plain rumble only");
+        FreeLibrary(m);
+        return 0;
+    }
+    const char *lift = getenv("HOS_RUMBLE_LIFT");
+    low_boost = lift && *lift ? atoi(lift) : 0;
+    low_boost = low_boost < 0 ? 0 : low_boost > 100 ? 100 : low_boost;
+    rh.store_set(store, "low_boost", low_boost);
+    rh.store_set(loud, "low_boost", low_boost);
+    if (low_boost) hos_log("vibration: weak rumble lifted by %d (HOS_RUMBLE_LIFT)", low_boost);
     rh.set_nx2_mode(2);   /* (a Switch 2 game: RenHDrum's Mode 2 curves, for every pad it plays) */
     hos_log("vibration: RenHDrum %u.%u.%u loaded", (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
     rh_reason[0] = 0;
@@ -159,10 +180,14 @@ static int64_t now_us(void) { return hos_now_ns() / 1000; }
 static void feed(int side, float al, float fl, float ah, float fh) {   /* (lk held) */
     const bool right = side == 1;
     const int64_t us = now_us();
+    const float ll = rh.store_shape_amplitude(loud, al), lh = rh.store_shape_amplitude(loud, ah);   /* (see loud) */
+    if (low_boost > 0) al = rh.store_shape_amplitude(store, al), ah = rh.store_shape_amplitude(store, ah);
+    const int over = gain_percent > 100;
+    const float vl = over ? ll : al, vh = over ? lh : ah;   /* (for a DualSense over Bluetooth and a Steam Controller) */
     last[side][0] = al, last[side][1] = fl, last[side][2] = ah, last[side][3] = fh, fed[side]++;
     if (usb_dsp) rh.dualsense_dsp_set_half_target(usb_dsp, right, al, fl, ah, fh);
-    if (bt_dsp) rh.dualsense_dsp_set_half_target(bt_dsp, right, al, fl, ah, fh);
-    if (sv_dsp) rh.dualsense_dsp_set_half_target(sv_dsp, right, al, fl, ah, fh);
+    if (bt_dsp) rh.dualsense_dsp_set_half_target(bt_dsp, right, vl, fl, vh, fh);
+    if (sv_dsp) rh.dualsense_dsp_set_half_target(sv_dsp, right, vl, fl, vh, fh);
     for (int i = 0; i < RH_PADS; i++) {
         if (pads[i].xbox) rh.xbox_rumble_push_half_sample(pads[i].xbox, us, right, al, fl, ah, fh);
     }
@@ -187,6 +212,7 @@ void rh_tick(int64_t now, int test, int percent, int hd) {
     const int was_percent = (int)InterlockedExchange(&gain_percent, percent);
     const int was_hd = (int)InterlockedExchange(&hd_on, hd != 0);
     AcquireSRWLockExclusive(&lk);
+    rh.store_set(loud, "gain", percent);   /* (RenHDrum's Intensity, 25 to 1000: only read above 100) */
     if (test) {   /* (the Test vibration row, or a strength just changed: both bands, half the game's top) */
         testing = 1;
         for (int s = 0; s < 2; s++) feed(s, RH_TEST_AMP, 180.0f, RH_TEST_AMP, RH_FREQ_HIGH), quiet[s] = 0, at[s] = now;
@@ -481,7 +507,7 @@ static DWORD WINAPI bt_main(LPVOID unused) {
 }
 static void recreate_bt_dsp(int percent) {
     /* (Bluetooth's samples, and a Steam Controller's, are made inside the report: the strength is the DSP's own volume, 10
-       to 100 %, which RenHDrum sets only when one is made. Above 100 % stays at 100 %) */
+       to 100 %, which RenHDrum sets only when one is made. Above 100 % the values carry the rest: loud) */
     const int v = percent < 10 ? 10 : percent > 100 ? 100 : percent;
     AcquireSRWLockExclusive(&life);
     if (sv_dsp) {

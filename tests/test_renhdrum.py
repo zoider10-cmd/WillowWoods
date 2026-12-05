@@ -235,6 +235,20 @@ class Ships(unittest.TestCase):
         self.assertIn("#define RENHDRUM_ABI_COMPATIBLE(v)", read("third_party/renhdrum/include/renhdrum.h"))
         self.assertIn("if ((v >> 16) != (RH_ABI >> 16) || v < RH_ABI) {", read("host/rumble_renhdrum.c"))
 
+    def test_strength_past_100_and_the_lift(self):
+        # (Longshot ca830e89: a Bluetooth DualSense's and a Steam Controller's own volume stops at 100 %, so above it the
+        # values carry RenHDrum's Intensity; the cable's samples get the strength after the DSP, never both)
+        module = read("host/rumble_renhdrum.c")
+        self.assertIn('rh.store_set(loud, "gain", percent);', module)
+        self.assertIn("const float vl = over ? ll : al, vh = over ? lh : ah;", module)
+        self.assertIn("if (usb_dsp) rh.dualsense_dsp_set_half_target(usb_dsp, right, al, fl, ah, fh);", module)
+        self.assertIn("if (bt_dsp) rh.dualsense_dsp_set_half_target(bt_dsp, right, vl, fl, vh, fh);", module)
+        self.assertIn("if (sv_dsp) rh.dualsense_dsp_set_half_target(sv_dsp, right, vl, fl, vh, fh);", module)
+        # ("Lift weak rumble": off unless HOS_RUMBLE_LIFT asks, and kept to RenHDrum's 0 to 100)
+        self.assertIn('getenv("HOS_RUMBLE_LIFT")', module)
+        self.assertIn("low_boost = low_boost < 0 ? 0 : low_boost > 100 ? 100 : low_boost;", module)
+        self.assertIn("HOS_RUMBLE_LIFT", read("docs/development.md"))
+
     def test_loaded_safely(self):
         module = read("host/rumble_renhdrum.c")
         # (its own folder, by full path: no PATH or current folder; a bad file fails quietly, without a Bad Image box)
