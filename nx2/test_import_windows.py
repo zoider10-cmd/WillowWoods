@@ -37,6 +37,7 @@ def main():
 #include <deque>
 #include <map>
 #include <mutex>
+#include <set>
 #include <vector>
 #include "gpu/vk/import_reach.h"
 #define CHECK(x) do { if(!(x)){std::fprintf(stderr,"FAIL:%d %s\\n",__LINE__,#x);std::exit(1);} }while(0)
@@ -56,12 +57,21 @@ void bg_start() { bg_starts++; } // Recording spy: no thread or GPU import is st
 void logf(const char*,...){} void bg_drain(){}
 void guest_pages_set(uint64_t,uint64_t,uint64_t){}
 void retire_pool(std::map<uint64_t,Pool>::iterator it) { imported_take(it);last_pool=nullptr;std::fill(std::begin(pool_cache),std::end(pool_cache),nullptr);retires++; }
-enum { VK_SUCCESS = 0 };
+enum { VK_SUCCESS = 0, VK_ERROR_OUT_OF_HOST_MEMORY = -1, VK_ERROR_OUT_OF_DEVICE_MEMORY = -2, VK_ERROR_INVALID_EXTERNAL_HANDLE = -1000072003 };
+uint64_t retired_emergency_free(uint64_t) { return 0; }   // (a refused import's give-back: nothing retired here)
 thread_local bool import_cooling = false;
 thread_local int import_result = 0;
 bool import_on_hold(uint64_t, uint64_t) { import_cooling = false; return false; }
 void import_remember_failure(uint64_t, uint64_t) {}
+void import_forget_failure(uint64_t, uint64_t) {}
+int64_t st_emergency_ok = 0;
 bool mirror_on() { return true; } // (import_chunk's default: 4 MB with VRAM mirrors, 16 without)
+// (deferred imports, gpu/vk/vk_memory.cpp's import_defer_on: off here, so pool_lookup imports on demand as before)
+thread_local int tl_import_defer = 0;
+bool import_defer_on() { return false; }
+std::set<uint64_t> deferred_once;
+int64_t st_defer_sent=0,st_defer_copies=0,st_defer_done=0,st_defer_dropped=0;
+thread_local const char* tl_bind_site = "";
 '''+guard+'''
     p.lo=lo;p.hi=hi;imports++;return true;
 }

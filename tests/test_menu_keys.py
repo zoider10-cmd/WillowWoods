@@ -37,6 +37,7 @@ FIXTURE = r'''#include "gpu/vk/vk_menu_keys.h"
 #include <cstdlib>
 #include <cstring>
 #include <cctype>
+#include <cerrno>
 #include <initializer_list>
 #include <string>
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "FAIL:%d %s\n", __LINE__, #x); std::exit(1); } } while (0)
