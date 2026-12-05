@@ -53,6 +53,18 @@ def read_local():
         return {}
 
 
+def kept_list(key):
+    """data/lists/<key>.json: a list made with the world (ap_setup.py packs its player's own), or None"""
+    try:
+        raw = pkgutil.get_data(__name__, "data/lists/%s.json" % key)
+    except (OSError, ValueError):
+        raw = None
+    try:
+        return json.loads(raw.decode("utf-8")) if raw else None
+    except ValueError:
+        return None
+
+
 CATALOG = read_catalog()
 LOCAL = read_local()
 ITEM_IDS, LOCATION_IDS = logic.tables(CATALOG) if CATALOG else ({}, {})
@@ -110,7 +122,7 @@ class WillowWoodsWorld(World):
             data = logic.load(path)
         elif settings:
             try:
-                data = logic.list_from_settings(LOCAL, settings, self.player_name)
+                data = logic.list_from_settings(LOCAL, settings, self.player_name, kept_list)
             except ValueError as e:
                 raise Exception("%s, player %s: %s" % (self.game, self.player_name, e))
         else:
