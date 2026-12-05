@@ -122,10 +122,14 @@ def setup(game, name, run=subprocess.run, fds=()):
     return None if done.returncode == 0 else (done.stdout or "").strip()[-900:] or "it stopped without saying why"
 
 
-SETUP_WORDS = ("Your files for Archipelago are made, in the game folder's archipelago folder:\n\n"
-               "willow_woods.apworld: open it with Archipelago (2. in HOW-TO-PLAY.txt). It holds names read from your game: keep "
-               "it on this PC.\n%s.yaml: your name and settings, for whoever makes the room (they need Willow Woods too).\n\n"
-               "HOW-TO-PLAY.txt has every step. Keep your Randomizer settings as they are until the room is over.")
+SETUP_WORDS = ("Done! Your Archipelago files are ready. They are in the \"archipelago\" folder inside your game folder.\n\n"
+               "• willow_woods.apworld: open this with Archipelago once, so it knows Willow Woods. Don't share it: it is made "
+               "from your copy of the game.\n\n"
+               "• %s.yaml: your entry for a room, just your name and settings. Send it to whoever makes the room (they need "
+               "Willow Woods too), or keep it if you make the room yourself.\n\n"
+               "• HOW-TO-PLAY.txt: all the steps, in order.\n\n"
+               "Don't change your Randomizer settings until you have finished playing the room: it is made from the settings you "
+               "have now.")   # (Launcher.cs ApSetupWords says the same)
 
 
 def pick_file(which=shutil.which, run=subprocess.run):

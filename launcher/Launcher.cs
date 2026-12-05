@@ -6963,6 +6963,15 @@ class LauncherForm : Form {
     }
     // (Set up: the player's files for Archipelago, made from this game by rando_seed.py --ap-setup (tools/rando/ap_setup.py)
     //  in <game folder>\archipelago: willow_woods.apworld, <name>.yaml, HOW-TO-PLAY.txt. Reads the game; writes only there)
+    // (the words after Set up: plain, the owner's ask 2026-12-04; builder/linux/willow_ap.py SETUP_WORDS says the same)
+    internal static string ApSetupWords(string name) {
+        return "Done! Your Archipelago files are ready. They are in the \"archipelago\" folder inside your game folder, which opens when you press OK.\n\n" +
+               "• willow_woods.apworld: open this with Archipelago once, so it knows Willow Woods. Don't share it: it is made from your copy of the game.\n\n" +
+               "• " + name + ".yaml: your entry for a room, just your name and settings. Send it to whoever makes the room (they need Willow Woods too), " +
+               "or keep it if you make the room yourself.\n\n" +
+               "• HOW-TO-PLAY.txt: all the steps, in order.\n\n" +
+               "Don't change your Randomizer settings until you have finished playing the room: it is made from the settings you have now.";
+    }
     internal static readonly Regex ApNameOk = new Regex("^[A-Za-z0-9 _\\-]{1,16}$");
     void OnApSetup() {
         if (atPlay) return;
@@ -7005,11 +7014,7 @@ class LauncherForm : Form {
             MessageBox.Show(this, "Your Archipelago files could not be made:\n\n" + problem, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        MessageBox.Show(this, "Your files for Archipelago are made, in the game folder's archipelago folder:\n\n" +
-                        "willow_woods.apworld: open it with Archipelago (2. in HOW-TO-PLAY.txt). It holds names read from your game: keep it on this PC.\n" +
-                        name + ".yaml: your name and settings, for whoever makes the room (they need Willow Woods too).\n\n" +
-                        "HOW-TO-PLAY.txt has every step. Keep your Randomizer settings as they are until the room is over.",
-                        Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(this, ApSetupWords(name), Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
         try { Process.Start("explorer.exe", "\"" + outDir + "\""); } catch { }
     }
     void OnApLeave() {
