@@ -59,6 +59,8 @@ Each player keeps their own save file. Voice chat is not part of Willow Woods' c
   takes it.
 - **One game per PC.** Two games on one PC need more graphics memory than most cards have, and only one launcher
   opens at a time.
+- **The Tracker:** a pot another player breaks doesn't tick on your Tracker. Chests they open should tick; that hasn't
+  been tried yet.
 - **Not with Master Quest**, and **not with Archipelago** in the same game. Neither has been tried.
 
 ## Please don't
