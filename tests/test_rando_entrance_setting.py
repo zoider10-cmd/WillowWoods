@@ -99,7 +99,7 @@ for line in ("door_access = {door: door_needs[door] if door in door_needs else e
              "skull_asks = lambda h, at=None: behind_door(h, at or skulls[h][0], skull_fixed(h, at))",
              "heart_asks = lambda h: behind_door(h, lying[h][0], heart_fixed(h))"):
     check(line in block, "the rules' step lacks: %s" % line)
-check(main.index("    for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):") < main.index("kept_tokens = [(skull_asks(h, every_skull[h][0]), TOKEN)") < main.index("gives, stays, spheres = place("),
+check(main.index("    for group in () if mixed else ENTRANCE_POOLS.get(a.entrances, ()):") < main.index("kept_tokens = [(skull_asks(h, every_skull[h][0]), TOKEN)") < main.index("gives, stays, spheres = ap_made or place("),
       "the rules' step is not before the tokens kept and the placement")
 check("if cap is not None and d in door_of:" in main and "caps[t] = cap | min(through if isinstance(through, Either) else (through,)" in main, "a moved dungeon's Boss Key's cap")
 check('if os.environ.get("RANDO_TEST_ENTRANCES") or door_of:' in main and "entrance_files(behind," in main, "the files are not moved for the setting")
