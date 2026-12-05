@@ -1,0 +1,66 @@
+# Co-op: playing Willow Woods together (coming soon)
+
+> **Not in a release yet.** Co-op is being built and tested now. This page says how it will work, so you know what
+> to expect. Steps you can follow will be added when it ships. Until then, no Willow Woods download includes co-op.
+
+Co-op lets two or more people play the same randomizer seed at the same time, each on their own PC. You see each
+other's Link running around Hyrule, and progress like opened chests is shared.
+
+Co-op in Willow Woods is a port of **[Squadala!](https://github.com/daurosk/oot-remake-multiplayer)** by **daurosk**
+and its contributors (GPL-3.0). Most of what co-op does is their work.
+
+## How it differs from Archipelago
+
+| | Co-op | [Archipelago](archipelago.md) |
+|---|---|---|
+| Who you play with | Others in **the same** Willow Woods seed | Players in any games Archipelago supports, each in their own world |
+| See each other | Yes, the other Links appear in your game | No |
+| Items | Shared progress in one world | Your items can be in their games, and theirs in yours |
+| Available | Coming soon | Now (v0.1.14 and newer) |
+
+## What you'll need
+
+- Willow Woods on every player's PC, all on the **same version**, each built from **that player's own copy** of the
+  game.
+- **The same seed:** every player makes it in their own launcher with the same seed number and the same Randomizer
+  settings. Copy the seed's ID from the launcher and share it. Nobody sends seed files or game files, ever.
+- One player runs a small **co-op server** program, and everyone else connects to it.
+
+## How it will work
+
+1. **Agree on a seed.** One player makes a seed and shares its **seed ID** (the launcher's copy button). Everyone else
+   pastes it in their launcher (**Paste seed ID**). The same ID makes the same seed.
+2. **Start the server.** One player starts the co-op server and picks a join password.
+   - On one home network it works as is.
+   - Over the internet the host opens the server's port on their router (UDP), or the group uses a VPN.
+3. **Join.** Each player enters the server's address, their name and the join password. This is a setting file now,
+   and an easier way in the launcher is planned. Then they press **Play** as usual.
+4. **Play.** The first player to join is the host. Everyone follows the host's save.
+
+If someone's seed doesn't match the host's, the server turns them away. Making the host's seed again in the launcher
+fixes it.
+
+## What's shared
+
+- **Each other's Link**, in each player's own tunic colour.
+- **The world:** opened chests, keys, Gold Skulltulas, one-time pickups and many story scenes.
+- **Item counts** such as hearts and keys.
+- **Enemies and objects** in the map you're in together.
+
+Each player keeps their own save file. Voice chat is not part of Willow Woods' co-op.
+
+## Known limits (for now)
+
+- **Tested with 2 players.** Squadala! allows up to 16.
+- **Opening the same chest at the same moment** can give its item to both players, so it counts twice. A fix is
+  planned.
+- **One game per PC.** Two games on one PC need more graphics memory than most cards have.
+- **Not with Master Quest**, and **not with Archipelago** in the same game. Neither has been tried.
+
+## Please don't
+
+- **Send anyone your game files, seed files or anything built from your game.** Every player builds their own.
+- **Share the join password in public.**
+- **Mix Willow Woods versions or seed settings** in one group.
+
+Questions or want to help test? Ask in the [Willow Woods Discord](https://discord.gg/NvrtcfgACm).
