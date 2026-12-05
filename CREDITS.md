@@ -56,6 +56,12 @@ project and its release author can be named.
   tentacle bars, the movie frame count, the query ring, the render-target cap, lifted floats, descriptor reuse and
   capture spares. Its releases are squashed (authored by ruckus7382sfgsgdf), so who made each change isn't recorded.
 
+### [Squadala!](https://github.com/daurosk/oot-remake-multiplayer) (GPL-3.0)
+
+- **daurosk**: online co-op, the co-op bridge and puppet guard (being brought in now, from its v0.13.2, b836a2a8), with
+  **StarAppeal** (Linux exports). Squadala!'s other contributors: DrHammer79, cirnoice9, TheProjectNavi, snaildev99,
+  Scrunt123, SrAjoloteuwu, bmitch87, Waso2101, randellhansenbg-ctrl and the others in its README.
+
 ### Others
 
 - **[Reborn](https://github.com/misterrageguy-cyber/OoT2026-PC-Recomp)** (GPL-3.0-or-later), by **misterrageguy-cyber**:
