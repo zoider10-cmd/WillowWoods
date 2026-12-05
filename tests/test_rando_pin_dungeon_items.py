@@ -118,7 +118,8 @@ def main():
           list(plain["Components"][1]) == ["PhysicsRef"] and plain["$parent"][1] == S.ACTOR_REF % "Item_K" and
           files[S.POT_FALL_DEATH] == b"dies as a rupee",
           "a pick-up's own actor is not made from its item with its parts and the dropped items' death: %r" % list(own_comps))
-    check('drop_actor(files, item, name, [("PhysicsRef", ("string", "?" + POT_FALL_PHYSICS))], death=body[POT_FALL_DEATH])' in script and
+    check('parts, own = [("PhysicsRef", ("string", "?" + POT_FALL_PHYSICS))], []' in script and
+          'drop_actor(files, item, name, parts, death=body[POT_FALL_DEATH])' in script and
           'drop_actor(files, item, name, [("PouchContentRef", ("string", "?" + OWN_POUCH % name))], death=death)' in script and
           script.count('("DeathRef", ("string", "?" + POT_FALL_DEATH))') == 1,
           "a falling pick-up or a dungeon's own writes its actor, or its death, in a place of its own again")
