@@ -148,6 +148,7 @@ static size_t hos_log_redact(char *out, size_t cap, const char *line) { snprintf
 /* HOS_FATAL */
 void rx_close_asked(void) {}
 void hos_fs_wait_writes(void) {}
+void hos_sdl_vibration_shutdown(void) {}   /* (host/pad_sdl.c: the controllers' vibration let go at the close) */
 /* CLOSE_FINISH */
 /* CONTROL_QUIT */
 static int relaunch_asked = 1;

@@ -366,7 +366,8 @@ class HdRumbleTests(unittest.TestCase):
         self.assertIn("hd_rumble_encode(felt[1], strength, side[1])", poll)
         self.assertIn("hd_rumble_merge(felt[0], felt[1], felt[2])", poll)   # (a single Joy-Con: both sides merged)
         self.assertIn("hd_rumble_encode(felt[2], strength, side[2])", poll)
-        self.assertLess(poll.index("if (hd_poll(i, side, now)) continue;"), poll.index("rumble_due("))
+        # (Longshot 819a5967: host/vibration.h chooses what plays each pad; HD rumble when it is a Switch pad's)
+        self.assertLess(poll.index("if (pads[i].vib == VIB_HD && hd_poll(i, side, now)) continue;"), poll.index("rumble_due("))
         self.assertIn('getenv("HOS_HD_RUMBLE")', function(PAD, "static void hd_open"))
         self.assertIn("hos_sdl_rumble_hd(dev, v);", function(HID, "static void vibration_send"))
 
