@@ -28,17 +28,18 @@ and its contributors (GPL-3.0). Most of what co-op does is their work.
 
 ## How it will work
 
-1. **Agree on a seed.** One player makes a seed and shares its **seed ID** (the launcher's copy button). Everyone else
-   pastes it in their launcher (**Paste seed ID**). The same ID makes the same seed.
-2. **Start the server.** One player starts the co-op server and picks a join password.
-   - On one home network it works as is.
-   - Over the internet the host opens the server's port on their router (UDP), or the group uses a VPN.
-3. **Join.** Each player enters the server's address, their name and the join password. This is a setting file now,
-   and an easier way in the launcher is planned. Then they press **Play** as usual.
-4. **Play.** The first player to join is the host. Everyone follows the host's save.
+Everything is on the launcher's **Co-op** page.
 
-If someone's seed doesn't match the host's, the server turns them away. Making the host's seed again in the launcher
-fixes it.
+1. **Host.** One player makes the seed they want to play, picks a join password, and presses **Copy invite**. The invite
+   is one line holding their address, the password and the seed ID. They send it to the others.
+   - On one home network it works as is.
+   - Over the internet the host opens the co-op port on their router (UDP, 27570), or the group uses a VPN.
+2. **Join.** Each other player presses **Paste invite**. Their launcher switches to joining the host and takes the
+   host's seed (it asks first if they had another seed chosen).
+3. **Play.** Everyone presses **Play** as usual. The first player to join is the host, and everyone follows the
+   host's save.
+
+If someone's seed doesn't match the host's, the server turns them away. Pasting the invite again fixes it.
 
 ## What's shared
 
@@ -56,7 +57,8 @@ Each player keeps their own save file. Voice chat is not part of Willow Woods' c
 - **Opening the same chest, or buying from the same shelf, at the same moment** gave the item to both players. A fix
   is now working in testing: the chest shows as open, or the shelf as empty, for everyone else as soon as one player
   takes it.
-- **One game per PC.** Two games on one PC need more graphics memory than most cards have.
+- **One game per PC.** Two games on one PC need more graphics memory than most cards have, and only one launcher
+  opens at a time.
 - **Not with Master Quest**, and **not with Archipelago** in the same game. Neither has been tried.
 
 ## Please don't
