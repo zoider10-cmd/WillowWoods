@@ -4509,6 +4509,28 @@ static void oot_ap_guard(Ctx *c) {
             f ? "" : " (ap_save.txt NOT written)");
 }
 
+/* (Archipelago: Ganon's goal, the owner 2026-12-04) The last Ganon's fall moves the quest Defeat_Ganon to Complete (its
+   flow's InsideGanonCastle_Dungeon_BossDie_2, step 27, on the way that is not the dream world's rematch), and the save
+   keeps it. Each second, a save begun with this room's seed (oot_ap_guard) whose quest is Complete has the game write
+   <game>/rando/ap_goal.txt, "seed <the room's seed> ganon", once; the client tells the room the game is won when its goal
+   is Ganon's (a Triforce Hunt's is its pieces: archipelago/willow_woods/client.py). The file stays: a client started later
+   still sees it. (The event's name, read by the run's stats as "Defeat_Ganon", is no event of the game's: its flow's) */
+#define OOT_AP_GANON_DONE 1275749364u   /* (murmur3 "Complete": the quest's last step) */
+static void oot_ap_goal(Ctx *c) {
+    static char said[sizeof oot_ap.room];
+    if (!oot_ap.room[0] || !strcmp(said, oot_ap.room) || !__atomic_load_n(&oot_ap_save_ok, __ATOMIC_ACQUIRE)) return;
+    uint32_t step = 0;
+    if (!oot_gamedata_enum(c, OOT_STEP_DEFEAT_GANON, &step, 0) || step != OOT_AP_GANON_DONE) return;
+    char path[MAX_PATH + 48];
+    FILE *f = oot_game_file(path, sizeof path, "rando/ap_goal.txt") ? fopen(path, "w") : NULL;
+    if (f) {
+        fprintf(f, "seed %s ganon\n", oot_ap.room);
+        fclose(f);
+        snprintf(said, sizeof said, "%s", oot_ap.room);
+    }
+    hos_log("rando: Archipelago: Ganon is beaten in a save of this room: %s", f ? "ap_goal.txt written, for the client to tell the room" : "ap_goal.txt NOT written");
+}
+
 static const char *oot_progressive_give(Ctx *c, const char *name);   /* (below) */
 static void oot_ap_mailbox(Ctx *c, int64_t now, uint64_t actor) {
     static int64_t next_at, asked_at, calm_since, quiet_until;
@@ -4553,6 +4575,7 @@ static void oot_ap_mailbox(Ctx *c, int64_t now, uint64_t actor) {
     if (now < next_at) return;
     next_at = now + 1000000000LL;   /* (each second) */
     oot_ap_lists();
+    oot_ap_goal(c);
     if (!oot_ap.room[0] || !oot_ap.count_hash || !oot_ap.n) return;
     if (oot_ap.room_hash && !__atomic_load_n(&oot_ap_save_ok, __ATOMIC_ACQUIRE)) return;   /* (another seed's save: oot_ap_guard) */
     int32_t given = 0;

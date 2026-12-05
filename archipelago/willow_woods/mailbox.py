@@ -10,6 +10,8 @@ Read from the game folder:
   is not this one's: nothing counts from it.
 - rando/ap_save.txt, the game's word on the save being played: "seed <the room's seed> ok" when it was begun with this
   room's seed, "... other" when not (save_ok). Nothing is sent without "ok".
+- rando/ap_goal.txt, the game's word that Ganon was beaten in a save of this room: "seed <the room's seed> ganon"
+  (ganon_beaten); the goal of a seed that is no Triforce Hunt.
 - mods/rando-seed/triforce.txt (Triforce Hunt): "<pieces required> <pieces in the seed>"; with checks.txt, whose
   eighth field is the item a check gives, the pieces found are counted as the game counts them (hos_oot_triforce).
 
@@ -29,6 +31,7 @@ TRIFORCE = "mods/rando-seed/triforce.txt"
 RECORD = "rando/collected.txt"
 INBOX = "rando/ap_inbox.txt"
 SAVE = "rando/ap_save.txt"
+GOAL = "rando/ap_goal.txt"
 PIECE = "Item_TriforcePiece"
 LOCATION_BITS = 52   # (logic.LOCATION_BITS: a check's id is its hash's low bits)
 
@@ -78,6 +81,13 @@ def save_ok(game, room):
     save of another seed has the Tracker mark what that save found, and a check sent cannot be taken back"""
     lines = _lines(game, SAVE)
     return bool(lines) and lines[0].split() == ["seed", str(room), "ok"]
+
+
+def ganon_beaten(game, room):
+    """whether the game says Ganon was beaten in a save of this room (rando/ap_goal.txt, "seed <the room's seed> ganon":
+    host/hos_main.c oot_ap_goal, written only for a save begun with the room's seed)"""
+    lines = _lines(game, GOAL)
+    return bool(lines) and lines[0].split() == ["seed", str(room), "ganon"]
 
 
 def collected(game, first):

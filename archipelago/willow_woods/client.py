@@ -4,8 +4,8 @@ It reads the folder's files, as the game writes them, once a second (mailbox.py)
 (rando/collected.txt) has collected is sent to the room, by the table the seed tool wrote beside the seed
 (archipelago_checks.txt); every item the room sends this player is written to the mailbox, rando/ap_inbox.txt, for the
 game to give (host/hos_main.c oot_ap_mailbox: one at a time, by a count kept in the save). A Triforce Hunt is won when
-the pieces of the checks found and those other worlds sent are the number it asks for, as the game counts them; Ganon's
-goal is still to come.
+the pieces of the checks found and those other worlds sent are the number it asks for, as the game counts them; any other
+seed when the game says Ganon was beaten in a save of this room (rando/ap_goal.txt).
 
 It sends nothing when the folder plays no Archipelago game, or another room's (the seed's stamp names the room's seed:
 rando_seed.py ap_mark), and nothing from a record of another seed. The slot's name is the game file's
@@ -137,6 +137,10 @@ class WillowContext(CommonContext):
                 await self.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
                 self.finished_game = True
                 logger.info("Triforce Hunt won: %d of %d pieces. The room is told." % won)
+            elif won is None and not self.finished_game and mailbox.ganon_beaten(self.folder, seed):   # (Ganon's goal)
+                await self.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
+                self.finished_game = True
+                logger.info("Ganon is beaten: the game is won. The room is told.")
         if len(self.items_received) != self.inbox_count:
             items = [(self.receive.get(self.item_names.lookup_in_game(it.item, GAME)), self.player_names.get(it.player, str(it.player)),
                       self.item_names.lookup_in_game(it.item, GAME)) for it in self.items_received]

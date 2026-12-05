@@ -173,6 +173,10 @@ def main():
     check("if (oot_ap.room_hash && !__atomic_load_n(&oot_ap_save_ok, __ATOMIC_ACQUIRE)) return;" in host and
           '__atomic_store_n(&oot_ap_new_game, 1, __ATOMIC_RELEASE);' in host and 'static const char opening[] = "Opening_Introduction";' in host,
           "another seed's save is given items, or a new game's save is not marked")
+    goal = host[host.index("static void oot_ap_goal(Ctx *c) {"):host.index("static void oot_ap_goal(Ctx *c) {") + 1200]
+    check('"%s"' % mailbox.GOAL in goal and "oot_ap_save_ok" in goal and "OOT_STEP_DEFEAT_GANON" in goal and
+          "#define OOT_AP_GANON_DONE %du" % S.murmur3(b"Complete") in host and "    oot_ap_goal(c);" in host,
+          "Ganon's goal is not written from the quest's Complete step, for a save of this room, each second")
     check("if (!oot_holder_giving && !ap) {" in host, "an item another world sent marks a check on the Tracker")
     check("return have + __atomic_load_n(&oot_ap_pieces, __ATOMIC_ACQUIRE);" in host, "a Triforce Piece sent is not counted with those found")
     hook = host[host.index("    int ap = 0;"):host.index("    int ap = 0;") + 1800]

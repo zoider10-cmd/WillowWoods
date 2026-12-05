@@ -47,6 +47,11 @@ def main():
         ids = mailbox.table(game)
         check(ids == {i: logic.location_id("%016x" % h) for i, h in enumerate(hashes)}, "the table's ids are not the world's: %r" % ids)
         check(mailbox.collected(game, first) is None, "a missing record counts")
+        # (Ganon's goal: the game's word, for this room only)
+        check(not mailbox.ganon_beaten(game, "363"), "a game that has said nothing is taken as won")
+        for word, won in (("seed 364 ganon", False), ("seed 363 other", False), ("seed 363 ganon", True)):
+            put(game, mailbox.GOAL, word + "\n")
+            check(mailbox.ganon_beaten(game, "363") is won, "the game's word %r on Ganon is read as %s" % (word, not won))
         # (the game's word on the save being played: nothing is sent without "ok" for this room)
         check(not mailbox.save_ok(game, "36354179391299068864"), "a game that has said nothing of its save is sent from")
         for word, ok in (("seed 36354179391299068864 other", False), ("seed 111 ok", False), ("", False), ("seed 36354179391299068864 ok", True)):
@@ -75,6 +80,8 @@ def main():
     world = open(os.path.join(ROOT, "archipelago", "willow_woods", "__init__.py"), encoding="utf-8").read()
     check("ours = mailbox.save_ok(self.folder, seed)" in src and "done = mailbox.collected(self.folder, first) if ours else None" in src and
           "ours = ours and mailbox.save_ok(self.folder, seed)" in src, "the client sends from a save the game has not said is this room's")
+    check("elif won is None and not self.finished_game and mailbox.ganon_beaten(self.folder, seed):" in src,
+          "Ganon's goal is not told to the room, or is told for a Triforce Hunt")
     check("items_handling = 0b101" in src and 'GAME_FILE = "rando/%s"' % S.AP_GAME_FILE in src, "the client asks for other items, or reads another game file")
     check('Component("Willow Woods Client", func=launch_client' in world, "the client is not in Archipelago's Launcher")
     print("ok: the Willow Woods client's files")

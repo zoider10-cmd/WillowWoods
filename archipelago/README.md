@@ -49,7 +49,7 @@ its window). It connects as the game file's slot and looks at the game folder on
   `rando/ap_inbox.txt`: `<n>|<the game's item>|<who sent it>|<its name>`, a key with its dungeon (`@FireTemple`).
   The game gives them (below).
 - **Goal:** a Triforce Hunt is won when the pieces of the checks found and those other worlds sent are the number asked
-  for (as the game counts them); Ganon's goal is still to come.
+  for (as the game counts them); any other seed when Ganon is beaten (below).
 
 `willow_woods/mailbox.py` reads and writes those files without Archipelago (`tests/test_ap_mailbox.py`). Tried
 2026-12-04 on this PC with a local room (Archipelago's MultiServer, the owner's settings and ChecksFinder) and a
@@ -81,6 +81,15 @@ key ring (counted there), a red rupee, an unknown item (passed over), a Triforce
 and the Water Temple's Boss Key; the save that run made, loaded again, said "given 6" of the six it had then and was
 given nothing. Not tried: a real room with the game open, a map change in the middle of a give, who sent an item said on
 the screen (only the log says it), Ganon's goal. Not in the owner's game.
+
+## Ganon's goal (2026-12-04)
+
+The last Ganon's fall moves the game's quest Defeat_Ganon to Complete (the dream world's rematch does not), and the save
+keeps it. In a save begun with the room's seed, the game then writes `rando/ap_goal.txt`, `seed <the room's seed>
+ganon`, and the client tells the room the game is won (a Triforce Hunt's goal stays its pieces). The file stays, so a
+client started later still sees it. Seen without a window on the test copy: a new game with the quest set to Complete by
+a test switch (`HOS_OOT_SETENUM=746f47c0=4c0a63f4`) wrote the file. Not seen: Ganon beaten by play, and the client
+telling a room (the test room's seed is a Triforce Hunt; the client's part is in `tests/test_ap_mailbox.py`).
 
 ## Who sent it, on the screen (2026-12-04)
 
