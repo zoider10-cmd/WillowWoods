@@ -11948,6 +11948,13 @@ def ap_lines(foreign):
 # settings FlowchartEvent_WithSmallObject (AP_GET_SETTING_FROM). SEEN then: Link holds the Hookshot up, "You were given
 # the Hookshot!", its words, the add, the game's autosave.
 AP_RECEIVED = "WillowApReceived"
+# (2026-12-04, a real room on the test copy: a save of ANOTHER seed loaded with an Archipelago seed had the Tracker mark that
+#  save's shelves and chests, and the client sent 63 checks nobody found; a sent check cannot be taken back. So a second
+#  saved number, AP_ROOM, is given the room's mark (ap_room_value) by the game's side as a new game of the seed begins
+#  (host/hos_main.c oot_ap_guard): a save begun with another seed has another number or 0, the game's side says which in
+#  rando/ap_save.txt, and the client sends nothing without it. It starts at 0 and NOT at the mark: a save from before the
+#  number was there is read with the list's starting value, seen without a window 2026-12-04 (an old save "had" the mark))
+AP_ROOM = "WillowApRoom"
 AP_GET = "WillowApGet"
 AP_GET_FLOW = "Event/EventFlow/%s.bfevfl.zs" % AP_GET
 AP_GET_FROM = ("Dm_SY_GetInEvent", "GetInEvent_NotTurn_NotNpc")
@@ -12126,10 +12133,16 @@ def ap_get_rows(data, analyzed, events):
     return byml_build(("array", rows), version)
 
 
-def ap_event_lines(events):
-    """AP_EVENTS' lines: the count's name, then <item>|<its event>"""
-    return (["# Archipelago: the saved count of items given from rando/ap_inbox.txt, then each item's event (host/hos_main.c oot_ap_mailbox)",
-             "count %s" % AP_RECEIVED] + ["%s|%s" % (item, event) for item, event in sorted(events.items())])
+def ap_room_value(mark):
+    """the number a save begun with an Archipelago seed has in AP_ROOM: the stamp's mark (ap_mark) hashed, 1 to 2147483647"""
+    return murmur3(mark.encode()) & 0x7fffffff or 1
+
+
+def ap_event_lines(events, room=None):
+    """AP_EVENTS' lines: the count's name, the room's mark's name and number (room: ap_room_value), then <item>|<its event>"""
+    return (["# Archipelago: the saved count of items given from rando/ap_inbox.txt, the save's mark of its room, then each item's event (host/hos_main.c oot_ap_mailbox)",
+             "count %s" % AP_RECEIVED] + (["room %s %d" % (AP_ROOM, room)] if room else []) +
+            ["%s|%s" % (item, event) for item, event in sorted(events.items())])
 
 
 def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart=(), holds=None, counted=False, fixed_more=(), loose=frozenset(), even=frozenset(), only_misses=False):
@@ -13993,6 +14006,7 @@ def main():
                 new = enum_default(new)   # (the same file: the mask salesman's trade done, MASK_TRADE)
                 if a.ap_placements:   # (the same file: Archipelago's count of items given, kept in the save: AP_RECEIVED)
                     new = gamedata_add_int(new, AP_RECEIVED)
+                    new = gamedata_add_int(new, AP_ROOM)   # (the save's mark of its room: 0, written by the game's side as a new game begins)
             except Exception as e:
                 sys.exit("%s: %s. Nothing written." % (n, e))
             flag_files[FLAG_LIST + "/" + n] = new
@@ -15728,7 +15742,7 @@ def main():
         with open(os.path.join(mod, AP_FILE), "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(ap_lines(ap_foreign)) + "\n")
         with open(os.path.join(mod, AP_EVENTS), "w", encoding="utf-8", newline="\n") as f:
-            f.write("\n".join(ap_event_lines(ap_events)) + "\n")
+            f.write("\n".join(ap_event_lines(ap_events, ap_room_value(ap_mark(a.ap_placements)))) + "\n")
     with open(os.path.join(mod, CHECKS), "w", encoding="utf-8", newline="\n") as f:   # (for the Tracker tab's Go there)
         skull_need = skull_asks
         line_ids = []

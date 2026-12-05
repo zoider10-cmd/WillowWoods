@@ -114,7 +114,15 @@ class WillowContext(CommonContext):
             self.say_once(("other", seed), "The game folder plays another room's game (%s, this room is %s): nothing is sent." % (seed, self.server_seed_name))
             return
         ids = mailbox.table(self.folder)
-        done = mailbox.collected(self.folder, first)
+        # (the game's word on the save, read before the record and again after: a save of another seed is never sent from)
+        ours = mailbox.save_ok(self.folder, seed)
+        done = mailbox.collected(self.folder, first) if ours else None
+        ours = ours and mailbox.save_ok(self.folder, seed)
+        if not ours:
+            done = None
+            self.say_once(("save", seed, bool(mailbox._lines(self.folder, mailbox.SAVE))),
+                          "Waiting for the game: nothing is sent until it plays a save begun with this room's seed "
+                          "(start a new game with this seed; an older save's finds are never sent).")
         if ids is None:
             self.say_once(("table", first), "The seed has no table of its checks (archipelago_checks.txt): Play once with this seed tool.")
         elif done is not None:

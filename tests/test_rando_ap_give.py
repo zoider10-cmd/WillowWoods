@@ -121,6 +121,10 @@ def main():
     except ValueError:
         pass
     events = {"Item_Hookshot": S.AP_GET + "001", "Item_Bottle": S.AP_GET + "000"}
+    check(1 <= S.ap_room_value("363-abc") <= 0x7fffffff and S.ap_room_value("363-abc") != S.ap_room_value("364-abc") and
+          S.ap_event_lines(events, 77)[1:3] == ["count " + S.AP_RECEIVED, "room %s 77" % S.AP_ROOM], "the room's mark, or its line for the game's side")
+    two = S.gamedata_add_int(new, S.AP_ROOM)   # (the save's mark of its room: a second number, starting at 0, never at the mark)
+    check(S.flag_defaults(two, {S.AP_ROOM: 0, S.AP_RECEIVED: 0}, "Int") is None and meta(two)[1] == was[1] + 16, "the room's mark is not a second saved number at 0")
     check(S.ap_event_lines(events)[1:] == ["count " + S.AP_RECEIVED, "Item_Bottle|%s000" % S.AP_GET, "Item_Hookshot|%s001" % S.AP_GET],
           "the game's list of events: %r" % S.ap_event_lines(events))
     # ---- the events' rows ----
@@ -163,6 +167,12 @@ def main():
           "the game's side reads other files or events than the seed tool and the client write")
     check('strstr(oot_checks_seed, " archipelago ")' in host and '" archipelago " + ap_mark(' in src, "the room's seed is not read from the stamp's mark")
     check("oot_triforce_hunt(c, now, actor);\n    oot_ap_mailbox(c, now, actor);" in host, "the mailbox is not looked at with Link's update")
+    check("new = gamedata_add_int(new, AP_ROOM)   #" in src, "the room's mark starts a save at another value than 0 (an old save would read as this room's)")
+    check('"%s"' % mailbox.SAVE in host and "oot_ap_guard(c);   /* (before the Tracker reads the save's marks) */\n    oot_tracker_refresh(c, now, actor);" in host,
+          "the game's word on the save is not written before the Tracker reads the save's marks")
+    check("if (oot_ap.room_hash && !__atomic_load_n(&oot_ap_save_ok, __ATOMIC_ACQUIRE)) return;" in host and
+          '__atomic_store_n(&oot_ap_new_game, 1, __ATOMIC_RELEASE);' in host and 'static const char opening[] = "Opening_Introduction";' in host,
+          "another seed's save is given items, or a new game's save is not marked")
     check("if (!oot_holder_giving && !ap) {" in host, "an item another world sent marks a check on the Tracker")
     check("return have + __atomic_load_n(&oot_ap_pieces, __ATOMIC_ACQUIRE);" in host, "a Triforce Piece sent is not counted with those found")
     hook = host[host.index("    int ap = 0;"):host.index("    int ap = 0;") + 1800]

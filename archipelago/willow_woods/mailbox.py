@@ -8,6 +8,8 @@ Read from the game folder:
 - rando/collected.txt, the game's record (host/hos_main.c oot_tracker_save): "seed <the stamp's first line>", then a
   Tracker line's number for each check collected ("<n>", or "<n>:<progress>" for a pot). The record of another seed
   is not this one's: nothing counts from it.
+- rando/ap_save.txt, the game's word on the save being played: "seed <the room's seed> ok" when it was begun with this
+  room's seed, "... other" when not (save_ok). Nothing is sent without "ok".
 - mods/rando-seed/triforce.txt (Triforce Hunt): "<pieces required> <pieces in the seed>"; with checks.txt, whose
   eighth field is the item a check gives, the pieces found are counted as the game counts them (hos_oot_triforce).
 
@@ -26,6 +28,7 @@ TABLE = "mods/rando-seed/archipelago_checks.txt"
 TRIFORCE = "mods/rando-seed/triforce.txt"
 RECORD = "rando/collected.txt"
 INBOX = "rando/ap_inbox.txt"
+SAVE = "rando/ap_save.txt"
 PIECE = "Item_TriforcePiece"
 LOCATION_BITS = 52   # (logic.LOCATION_BITS: a check's id is its hash's low bits)
 
@@ -67,6 +70,14 @@ def table(game):
         if h.strip() != "-":
             out[int(n)] = int(h, 16) & ((1 << LOCATION_BITS) - 1)
     return out
+
+
+def save_ok(game, room):
+    """whether the game says the save being played was begun with this room's seed (rando/ap_save.txt, "seed <the room's
+    seed> ok": host/hos_main.c oot_ap_guard). Not there, another room's or "other": False, and nothing is to be sent: a
+    save of another seed has the Tracker mark what that save found, and a check sent cannot be taken back"""
+    lines = _lines(game, SAVE)
+    return bool(lines) and lines[0].split() == ["seed", str(room), "ok"]
 
 
 def collected(game, first):

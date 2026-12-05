@@ -4307,6 +4307,8 @@ static struct {
     char seed_of[sizeof oot_checks_seed];   /* (the stamp the lists below were read for) */
     char room[48];                          /* (the room's seed, from the stamp; "" a plain seed) */
     uint32_t count_hash;                    /* (the saved count's name, hashed; 0: the seed has none) */
+    uint32_t room_hash;                     /* (the saved mark of the room: its name hashed, 0 none; and the number a save of this room has) */
+    int32_t room_value;
     int n;
     struct { char item[48], event[24]; } events[OOT_AP_EVENTS];
 } oot_ap;
@@ -4385,7 +4387,7 @@ static void oot_triforce_hunt(Ctx *c, int64_t now, uint64_t actor) {
 static void oot_ap_lists(void) {
     if (!strcmp(oot_ap.seed_of, oot_checks_seed)) return;
     snprintf(oot_ap.seed_of, sizeof oot_ap.seed_of, "%s", oot_checks_seed);
-    oot_ap.room[0] = 0, oot_ap.count_hash = 0, oot_ap.n = 0;
+    oot_ap.room[0] = 0, oot_ap.count_hash = 0, oot_ap.n = 0, oot_ap.room_hash = 0, oot_ap.room_value = 0;
     __atomic_store_n(&oot_ap_pieces, 0, __ATOMIC_RELEASE);
     const char *mark = strstr(oot_checks_seed, " archipelago ");
     if (!mark) return;
@@ -4399,6 +4401,11 @@ static void oot_ap_lists(void) {
         line[strcspn(line, "\r\n")] = 0;
         char *bar = strchr(line, '|');
         if (!strncmp(line, "count ", 6) && line[6]) oot_ap.count_hash = oot_flag_hash(line + 6);
+        else if (!strncmp(line, "room ", 5) && strchr(line + 5, ' ')) {
+            char *value = strchr(line + 5, ' ');
+            *value++ = 0;
+            oot_ap.room_hash = oot_flag_hash(line + 5), oot_ap.room_value = (int32_t)strtol(value, NULL, 10);
+        }
         else if (line[0] != '#' && bar && oot_ap.n < OOT_AP_EVENTS) {
             *bar = 0;
             snprintf(oot_ap.events[oot_ap.n].item, sizeof oot_ap.events[0].item, "%s", line);
@@ -4454,6 +4461,54 @@ static int oot_ap_inbox(int want, char *item, size_t item_size, char *tag, size_
     return found;
 }
 
+/* (Archipelago: the save being played is this room's or not, said to the client in <game>/rando/ap_save.txt, "seed <the
+   room's seed> ok" or "... other". Found with a real room, 2026-12-04: a save of another seed loaded with an Archipelago
+   seed had the Tracker mark that save's shelves and chests, and the client sent them; a sent check cannot be taken back. A
+   save has a number of the seed's own, AP_ROOM, which starts at 0; when a new game begins (its opening is asked for:
+   hos_oot_opening) it is given the room's mark (ap_events.txt's "room" line, tools/rando/rando_seed.py ap_room_value),
+   and the game's saves keep it; any other save has 0 or another number. (The mark is not the number's starting value: a
+   save from before the number was there is read with the starting value, seen without a window 2026-12-04.) Looked at with every update of Link's and
+   BEFORE the Tracker reads the save's marks, so the file says "other" before the record can hold another save's; the file
+   is taken away once at the game's start, so none is left from the last time. The client sends nothing without "ok"
+   (archipelago/willow_woods/mailbox.py save_ok), and the mailbox's items are given to no other save.) */
+static volatile int oot_ap_save_ok;   /* (1: the save played is this room's) */
+static volatile int oot_ap_new_game;  /* (a new game's opening was asked for: the game Link plays next is a new one) */
+static void oot_ap_guard(Ctx *c) {
+    static int cleared, said = -1;
+    static char said_room[sizeof oot_ap.room];
+    char path[MAX_PATH + 48];
+    if (!cleared) {
+        cleared = 1;
+        if (oot_game_file(path, sizeof path, "rando/ap_save.txt")) remove(path);
+    }
+    if (oot_check_count <= 0) return;
+    oot_ap_lists();
+    if (!oot_ap.room[0] || !oot_ap.room_hash) {
+        __atomic_store_n(&oot_ap_save_ok, 0, __ATOMIC_RELEASE);
+        return;
+    }
+    int32_t mark = 0;
+    int found = oot_gamedata_int(c, oot_ap.room_hash, &mark, 0);
+    if (__atomic_exchange_n(&oot_ap_new_game, 0, __ATOMIC_ACQ_REL) && found && !mark) {   /* (a new game of the seed: its mark) */
+        mark = oot_ap.room_value;
+        found = oot_gamedata_int(c, oot_ap.room_hash, &mark, 1);
+        hos_log("rando: Archipelago: a new game of the seed: its save is marked with the room's %d%s", (int)oot_ap.room_value, found ? "" : " (NOT SET)");
+    }
+    const int ok = found && mark == oot_ap.room_value;
+    __atomic_store_n(&oot_ap_save_ok, ok, __ATOMIC_RELEASE);
+    if (ok == said && !strcmp(said_room, oot_ap.room)) return;
+    said = ok;
+    snprintf(said_room, sizeof said_room, "%s", oot_ap.room);
+    FILE *f = oot_game_file(path, sizeof path, "rando/ap_save.txt") ? fopen(path, "w") : NULL;
+    if (f) {
+        fprintf(f, "seed %s %s\n", oot_ap.room, ok ? "ok" : "other");
+        fclose(f);
+    }
+    hos_log("rando: Archipelago: the save being played %s (its mark %d, the room's %d)%s", ok ? "was begun with this room's seed" :
+            "was NOT begun with this room's seed: no item is given to it, and the client sends nothing from it", (int)mark, (int)oot_ap.room_value,
+            f ? "" : " (ap_save.txt NOT written)");
+}
+
 static const char *oot_progressive_give(Ctx *c, const char *name);   /* (below) */
 static void oot_ap_mailbox(Ctx *c, int64_t now, uint64_t actor) {
     static int64_t next_at, asked_at, calm_since, quiet_until;
@@ -4492,6 +4547,7 @@ static void oot_ap_mailbox(Ctx *c, int64_t now, uint64_t actor) {
     next_at = now + 1000000000LL;   /* (each second) */
     oot_ap_lists();
     if (!oot_ap.room[0] || !oot_ap.count_hash || !oot_ap.n) return;
+    if (oot_ap.room_hash && !__atomic_load_n(&oot_ap_save_ok, __ATOMIC_ACQUIRE)) return;   /* (another seed's save: oot_ap_guard) */
     int32_t given = 0;
     if (!oot_gamedata_int(c, oot_ap.count_hash, &given, 0) || given < 0) {
         if (!said_none) hos_log("rando: Archipelago: the save has no count of the items given: nothing is given"), said_none = 1;
@@ -5274,6 +5330,7 @@ static void oot_update_player_cheats(Ctx *c, uint64_t actor, uint64_t components
     oot_teleport_followup(c);
     oot_piece_heal(c, now, recomp_load64(c, components + 800) - 0x1d50);   /* (Link's own actor: hos_oot_lift_player) */
     oot_inventory_refresh(c, now);
+    oot_ap_guard(c);   /* (before the Tracker reads the save's marks) */
     oot_tracker_refresh(c, now, actor);
     oot_time_door(c, now, actor);
     oot_ganon_bridge(c, now);
@@ -7216,6 +7273,15 @@ int hos_oot_pouch_add(Ctx *c) {
    2 the skip query (return 1: x0 is 1), 3 Link is updating and no event is playing (the opening has let him go). */
 int hos_oot_opening(Ctx *c, int mode) {
     int rx_option(int id, int otherwise);
+#if defined(_WIN32) || defined(__linux__)
+    if (c && mode == 0 && c->x[1]) {   /* (Archipelago: a new game's opening asked for, with Skip opening or without: oot_ap_guard) */
+        const uint64_t text = recomp_load64(c, c->x[1] + 6800);
+        static const char opening[] = "Opening_Introduction";
+        size_t i = 0;
+        while (text && i < sizeof opening && (char)recomp_load8(c, text + i) == opening[i]) i++;
+        if (i == sizeof opening) __atomic_store_n(&oot_ap_new_game, 1, __ATOMIC_RELEASE);
+    }
+#endif
     static int armed;
     static char logged[64];
     char name[80];

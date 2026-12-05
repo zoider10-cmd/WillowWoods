@@ -47,6 +47,7 @@ typedef struct { uint64_t x[32]; } Ctx;
 static uint8_t mem[0x4000];
 static char said[2048];
 static int opt;
+static volatile int oot_ap_new_game;   /* (Archipelago: a new game's opening was asked for, host/hos_main.c oot_ap_guard) */
 enum { HOS_OPT_SKIP_OPENING = %d };
 static uint64_t recomp_load8(Ctx *c, uint64_t a) { (void)c; return mem[a]; }
 static uint64_t recomp_load64(Ctx *c, uint64_t a) {
@@ -78,6 +79,11 @@ int main(void) {
     c.x[1] = 0x1000; put64(0x1000 + 6800, 0x100);
     CHECK(hos_oot_opening(&c, 0) == 0);
     CHECK(said[0] == 0);
+    CHECK(oot_ap_new_game == 1);   /* (a new game's opening, with Skip opening off too: its save gets the room's mark) */
+    oot_ap_new_game = 0;
+    c.x[1] = 0x1000; put64(0x1000 + 6800, 0x200);
+    CHECK(hos_oot_opening(&c, 0) == 0);
+    CHECK(oot_ap_new_game == 0);   /* (another event is no new game) */
     c.x[0] = 0x500; c.x[1] = 0x400; put64(0x400, 0x280); mem[0x500 + 0xf25] = 0xff;
     CHECK(hos_oot_opening(&c, 1) == 0);
     CHECK(mem[0x500 + 0xf25] == 0xff);

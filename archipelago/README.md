@@ -82,6 +82,23 @@ and the Water Temple's Boss Key; the save that run made, loaded again, said "giv
 given nothing. Not tried: a real room with the game open, a map change in the middle of a give, who sent an item said on
 the screen (only the log says it), Ganon's goal. Not in the owner's game.
 
+## Only a save begun with the room's seed counts (2026-12-04)
+
+Found with a real local room (the test copy, the game open, the client and ChecksFinder connected: all 25 items sent
+were given, 69 checks went out): the save loaded was an older one of another seed, the Tracker marked that save's shop
+shelves and chests, and 63 of the 69 checks sent were ones nobody found. A check sent cannot be taken back.
+
+So the seed has a second saved number, `WillowApRoom`, starting at 0. When a new game begins (its opening is asked for)
+the game writes the room's mark into it (`ap_events.txt`'s `room` line), and the game's saves keep it. With every update
+of Link's, before the Tracker reads the save, the game writes `rando/ap_save.txt`: `seed <the room's seed> ok`, or
+`... other` for any other save; the file is taken away at the game's start. The client sends nothing without `ok`, and
+the game gives the mailbox's items to no other save.
+
+Seen without a window on the test copy: the older save was refused ("other", no item given); a new game was marked, said
+"ok" and was given the mailbox's items; its save loaded again said "ok". (The mark is not the number's starting value: a
+save from before the number existed is read with the starting value, and so passed for the room's in a first try.)
+Not tried: the client itself against these files with a room (its part is in `tests/test_ap_mailbox.py`).
+
 ## How it gets its checks
 
 Archipelago needs every name and id before it reads a player's settings. Two files give them, both made by the seed

@@ -47,6 +47,11 @@ def main():
         ids = mailbox.table(game)
         check(ids == {i: logic.location_id("%016x" % h) for i, h in enumerate(hashes)}, "the table's ids are not the world's: %r" % ids)
         check(mailbox.collected(game, first) is None, "a missing record counts")
+        # (the game's word on the save being played: nothing is sent without "ok" for this room)
+        check(not mailbox.save_ok(game, "36354179391299068864"), "a game that has said nothing of its save is sent from")
+        for word, ok in (("seed 36354179391299068864 other", False), ("seed 111 ok", False), ("", False), ("seed 36354179391299068864 ok", True)):
+            put(game, mailbox.SAVE, word + "\n")
+            check(mailbox.save_ok(game, "36354179391299068864") is ok, "the game's word %r on its save is read as %s" % (word, not ok))
         put(game, mailbox.RECORD, "seed placement 61 seed 1 chests 3\n0\n2\n")
         check(mailbox.collected(game, first) is None, "a record of another seed counts")
         put(game, mailbox.RECORD, "seed %s\n0\n2:17\n" % first)
@@ -68,6 +73,8 @@ def main():
         check(not os.path.exists(os.path.join(game, mailbox.INBOX + ".new")), "the mailbox's new file is left behind")
     src = open(os.path.join(ROOT, "archipelago", "willow_woods", "client.py"), encoding="utf-8").read()
     world = open(os.path.join(ROOT, "archipelago", "willow_woods", "__init__.py"), encoding="utf-8").read()
+    check("ours = mailbox.save_ok(self.folder, seed)" in src and "done = mailbox.collected(self.folder, first) if ours else None" in src and
+          "ours = ours and mailbox.save_ok(self.folder, seed)" in src, "the client sends from a save the game has not said is this room's")
     check("items_handling = 0b101" in src and 'GAME_FILE = "rando/%s"' % S.AP_GAME_FILE in src, "the client asks for other items, or reads another game file")
     check('Component("Willow Woods Client", func=launch_client' in world, "the client is not in Archipelago's Launcher")
     print("ok: the Willow Woods client's files")
