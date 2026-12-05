@@ -43,6 +43,7 @@ fixes it.
 ## What's shared
 
 - **Each other's Link**, in each player's own tunic colour.
+- **Where everyone is:** each player shows as a coloured dot on the minimap and the Map page (in testing now).
 - **The world:** opened chests, keys, Gold Skulltulas, one-time pickups and many story scenes.
 - **Item counts** such as hearts and keys.
 - **Enemies and objects** in the map you're in together.
