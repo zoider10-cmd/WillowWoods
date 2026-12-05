@@ -52,8 +52,9 @@ Each player keeps their own save file. Voice chat is not part of Willow Woods' c
 ## Known limits (for now)
 
 - **Tested with 2 players.** Squadala! allows up to 16.
-- **Opening the same chest at the same moment** can give its item to both players, so it counts twice. A fix is
-  planned.
+- **Opening the same chest, or buying from the same shelf, at the same moment** gave the item to both players. A fix
+  is now working in testing: the chest shows as open, or the shelf as empty, for everyone else as soon as one player
+  takes it.
 - **One game per PC.** Two games on one PC need more graphics memory than most cards have.
 - **Not with Master Quest**, and **not with Archipelago** in the same game. Neither has been tried.
 
