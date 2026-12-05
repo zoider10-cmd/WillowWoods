@@ -2194,6 +2194,8 @@ class SaveNameForm : Form {
     public string Value;
     readonly TextBox name = new TextBox();
 
+    readonly bool plain;   // (TextAsk: the words as typed, not cleaned as a save's name)
+    public SaveNameForm(string title, string asks, string start, string go, bool plain) : this(title, asks, start, go) { this.plain = plain; }
     SaveNameForm(string title, string asks, string start, string go) {
         Text = title;
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
@@ -2212,7 +2214,7 @@ class SaveNameForm : Form {
         ok.SetBounds(158, 100, 110, 30); cancel.SetBounds(274, 100, 110, 30); ok.BackColor = Theme.Blue;
         Controls.AddRange(new Control[] { top, name, ok, cancel });
         AcceptButton = ok; CancelButton = cancel;
-        ok.Click += (o, e) => { Value = SaveCopies.Clean(name.Text); DialogResult = DialogResult.OK; Close(); };
+        ok.Click += (o, e) => { Value = plain ? name.Text.Trim() : SaveCopies.Clean(name.Text); DialogResult = DialogResult.OK; Close(); };
     }
 
     // A save's new name, asked and given (the Rename buttons). false: the player turned back or typed none.
@@ -2244,6 +2246,17 @@ class SaveNameForm : Form {
                 if (error == null) { name = f.Value; return true; }
                 MessageBox.Show(owner, error, "Saves", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+        }
+    }
+}
+
+// (SaveNameForm for any short text: the words typed, trimmed, or null when the player turned back. The Archipelago bar's
+//  Set up asks the player's name with it)
+static class TextAsk {
+    public static string Ask(IWin32Window owner, string title, string asks, string start, string go) {
+        using (var f = new SaveNameForm(title, asks, start, go, true)) {
+            if (f.ShowDialog(owner) != DialogResult.OK) return null;
+            return f.Value;
         }
     }
 }
@@ -3967,9 +3980,9 @@ class ApBar : Widget {
         }
         Theme.Text_(g, "ARCHIPELAGO", Theme.Label, Theme.Dim, new RectangleF(R.X + 14, R.Y, 110, R.Height), StringAlignment.Near, StringAlignment.Center);
         Theme.Text_(g, now ?? "Not playing one", Theme.Small,
-                    now != null ? Color.White : Theme.Faint, new RectangleF(R.X + 124, R.Y, R.Width - 124 - 246, R.Height), StringAlignment.Near, StringAlignment.Center);
+                    now != null ? Color.White : Theme.Faint, new RectangleF(R.X + 124, R.Y, R.Width - 124 - 340, R.Height), StringAlignment.Near, StringAlignment.Center);
     }
-    public override string Help { get { return "Archipelago: a game shared with other players, each in their own game. Choose the .apww.json file Archipelago made for you; Play builds your seed from it."; } }
+    public override string Help { get { return "Archipelago: a game shared with other players, each in their own game. Set up makes your files for Archipelago from your game and settings; Choose game file takes the .apww.json the room made for you, and Play builds your seed from it."; } }
 }
 
 // (Willow Woods) the first start's guide: three steps
@@ -5794,6 +5807,8 @@ class LauncherForm : Form {
         //  AP_GAME_FILE): a bar over the seed's buttons, what it plays and its two buttons. The seed tool builds from the file at
         //  every Play while it is there; Leave sets it aside)
         widgets.Add(new ApBar { R = new RectangleF(cx, ApBarTop, cw, 40), Page = RandoPage, Status = () => ApStatus() });
+        widgets.Add(new Btn { Text = "Set up...", R = new RectangleF(cx + cw - 330, ApBarTop + 5, 88, 30), Page = RandoPage, Font = Theme.Label,
+                              Click = OnApSetup });
         widgets.Add(new Btn { Text = "Choose game file...", R = new RectangleF(cx + cw - 236, ApBarTop + 5, 150, 30), Page = RandoPage, Font = Theme.Label,
                               Click = OnApChoose });
         apLeave = new Btn { Text = "Leave", R = new RectangleF(cx + cw - 80, ApBarTop + 5, 74, 30), Page = RandoPage, Font = Theme.Label, Click = OnApLeave };
@@ -6942,8 +6957,60 @@ class LauncherForm : Form {
         apRead = null;
         Invalidate();
         MessageBox.Show(this, ApStatus() + ".\n\nPlay now builds your seed from it: its items where Archipelago put them, and another player's item where " +
-                        "theirs is. Keep the Randomizer settings as they were when your list for Archipelago was made: changed, Play says so and " +
-                        "doesn't start.\n\nNothing is sent to the other players yet.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        "theirs is. Keep the Randomizer settings as they were when your files for Archipelago were made: changed, Play says so and " +
+                        "doesn't start.\n\nThen start Archipelago's \"Willow Woods Client\", connect it to the room, and START A NEW GAME: " +
+                        "an older save never sends or gets items.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+    // (Set up: the player's files for Archipelago, made from this game by rando_seed.py --ap-setup (tools/rando/ap_setup.py)
+    //  in <game folder>\archipelago: willow_woods.apworld, <name>.yaml, HOW-TO-PLAY.txt. Reads the game; writes only there)
+    internal static readonly Regex ApNameOk = new Regex("^[A-Za-z0-9 _\\-]{1,16}$");
+    void OnApSetup() {
+        if (atPlay) return;
+        string script = Path.Combine(dir, "rando", "rando_seed.py"), romfs = Path.Combine(dir, "romfs"), outDir = Path.Combine(dir, "archipelago");
+        if (!File.Exists(script) || !Directory.Exists(romfs)) {
+            MessageBox.Show(this, "This game folder has no randomizer to make Archipelago files with. Build the game first.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (!settings.ContainsKey("rando_on") || settings["rando_on"].Value == 0) {
+            MessageBox.Show(this, "Turn the Randomizer on and choose your settings first: your Archipelago files carry them.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        string name = "";
+        while (true) {
+            name = TextAsk.Ask(this, "Archipelago", "Your name in the Archipelago room (up to 16 letters, digits, spaces, - or _):", name, "Make files");
+            if (name == null) return;
+            if (ApNameOk.IsMatch(name)) break;
+            MessageBox.Show(this, "Use 1 to 16 letters, digits, spaces, - or _.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        SaveOptions();   // (the settings as shown are the ones the files carry)
+        string said = "", problem = null;
+        Cursor = Cursors.WaitCursor; Enabled = false;
+        try {
+            foreach (string python in new[] { "python", "py" }) {
+                try {
+                    var psi = new ProcessStartInfo(python, "-I \"" + script + "\" \"" + romfs + "\" --game \"" + dir + "\" --ap-setup \"" + outDir + "\" --ap-name \"" + name + "\"") {
+                        WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                    using (var p = Process.Start(psi)) {
+                        var err = p.StandardError.ReadToEndAsync();
+                        var output = p.StandardOutput.ReadToEndAsync();
+                        while (!p.WaitForExit(50)) Application.DoEvents();   // (about ten seconds: the window keeps answering Windows)
+                        said = (output.Result + err.Result).Trim();
+                        problem = p.ExitCode == 0 ? null : (said.Length > 900 ? said.Substring(said.Length - 900) : said);
+                    }
+                    break;
+                } catch (System.ComponentModel.Win32Exception) { problem = "Python was not found."; }
+            }
+        } finally { Enabled = true; Cursor = Cursors.Default; }
+        if (problem != null) {
+            MessageBox.Show(this, "Your Archipelago files could not be made:\n\n" + problem, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        MessageBox.Show(this, "Your files for Archipelago are made, in the game folder's archipelago folder:\n\n" +
+                        "willow_woods.apworld: open it with Archipelago (2. in HOW-TO-PLAY.txt). It holds names read from your game: keep it on this PC.\n" +
+                        name + ".yaml: your name and settings, for whoever makes the room (they need Willow Woods too).\n\n" +
+                        "HOW-TO-PLAY.txt has every step. Keep your Randomizer settings as they are until the room is over.",
+                        Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        try { Process.Start("explorer.exe", "\"" + outDir + "\""); } catch { }
     }
     void OnApLeave() {
         if (atPlay || ApStatus() == null) return;
