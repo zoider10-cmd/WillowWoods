@@ -12556,6 +12556,10 @@ def main():
                    "it is copied to <game>\\rando\\%s and every run, Play's too, builds from it as --ap-placements does" % AP_GAME_FILE)
     p.add_argument("--ap-leave", action="store_true", help="this game folder plays no Archipelago game any more: rando\\%s is set aside "
                    "(as %s.left) and the seed is shuffled as the settings say" % (AP_GAME_FILE, AP_GAME_FILE))
+    p.add_argument("--ap-setup", metavar="FOLDER", help="make this player's Archipelago files in FOLDER, from this game (ap_setup.py): "
+                   "willow_woods.apworld (the world with its catalog: it stays on this PC), <name>.yaml (the name and these settings) "
+                   "and HOW-TO-PLAY.txt; nothing of the game folder is written")
+    p.add_argument("--ap-name", metavar="NAME", default="Player", help="with --ap-setup: the player's name in Archipelago (1 to 16 letters)")
     p.add_argument("--wait", action="store_true", help="only wait until no other run of this tool is writing this game's seed, then end: "
                    "nothing read or written (the launchers, before they copy the seed there is)")
     a = p.parse_args()
@@ -12572,6 +12576,21 @@ def main():
     romfs = os.path.abspath(a.romfs)
     game = os.path.abspath(a.game) if a.game else os.path.dirname(romfs)
     mod = os.path.join(game, "mods", MOD)
+    if a.ap_setup:   # (only reads the game: its files go to the folder named)
+        here = os.path.dirname(os.path.abspath(__file__))
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import ap_setup
+        try:
+            written, checks = ap_setup.setup(sys.executable, os.path.abspath(__file__), romfs, game, os.path.abspath(a.ap_setup), a.ap_name,
+                                             os.path.join(game, "hookshot_options.ini"),
+                                             ap_setup.min_ap_version(os.path.join(here, "archipelago", ap_setup.WORLD)))
+        except (OSError, ValueError, RuntimeError) as e:
+            sys.exit("Archipelago: the files could not be made: %s. Nothing written." % e)
+        print("Archipelago: %s's files made from this game (%d checks in the catalog):" % (a.ap_name, checks))
+        for path in written:
+            print("  " + path)
+        return
     if a.ap_leave and not a.dry_run:
         print("Archipelago: %s" % ("left: rando\\%s set aside (%s.left)" % (AP_GAME_FILE, AP_GAME_FILE) if ap_leave(game) else "no Archipelago game was played here"))
     if a.ap_use:

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from BaseClasses import Item, ItemClassification, Location, Region
 from Fill import fill_restrictive
-from Options import FreeText, PerGameCommonOptions
+from Options import FreeText, OptionDict, PerGameCommonOptions
 from worlds.AutoWorld import World
 
 from worlds.LauncherComponents import Component, Type, components, launch as launch_component
@@ -41,7 +41,20 @@ def read_catalog():
     return json.loads(raw.decode("utf-8")) if raw else None
 
 
+def read_local():
+    """data/local.json: the PC that made this world (ap_setup.py): its seed tool, Python, romfs and game folder; {} without"""
+    try:
+        raw = pkgutil.get_data(__name__, "data/local.json")
+    except (OSError, ValueError):
+        raw = None
+    try:
+        return json.loads(raw.decode("utf-8")) if raw else {}
+    except ValueError:
+        return {}
+
+
 CATALOG = read_catalog()
+LOCAL = read_local()
 ITEM_IDS, LOCATION_IDS = logic.tables(CATALOG) if CATALOG else ({}, {})
 CLASSES = {"progression": ItemClassification.progression, "useful": ItemClassification.useful,
            "filler": ItemClassification.filler}
@@ -53,9 +66,17 @@ class ListFile(FreeText):
     default = ""
 
 
+class Settings(OptionDict):
+    """The player's Randomizer settings (the launcher writes them in their options file): the room's generator makes
+    their list from them with its own Willow Woods."""
+    display_name = "Settings"
+    default = {}
+
+
 @dataclass
 class WillowWoodsOptions(PerGameCommonOptions):
     list_file: ListFile
+    settings: Settings
 
 
 class WillowWoodsItem(Item):
@@ -81,10 +102,24 @@ class WillowWoodsWorld(World):
         if not CATALOG:
             raise Exception("%s: this world has no catalog (data/catalog.json): see tools/rando/archipelago/README.md" % self.game)
         path = str(self.options.list_file.value or "")
-        if not path or not os.path.isfile(path):
-            raise Exception("%s, player %s: list_file names no file (%r): write it with rando_seed.py --ap-export" % (
-                self.game, self.player_name, path))
-        self.list = logic.Player(logic.load(path), CATALOG)
+        settings = dict(self.options.settings.value or {})
+        if path:
+            if not os.path.isfile(path):
+                raise Exception("%s, player %s: list_file names no file (%r): write it with rando_seed.py --ap-export" % (
+                    self.game, self.player_name, path))
+            data = logic.load(path)
+        elif settings:
+            try:
+                data = logic.list_from_settings(LOCAL, settings, self.player_name)
+            except ValueError as e:
+                raise Exception("%s, player %s: %s" % (self.game, self.player_name, e))
+        else:
+            raise Exception("%s, player %s: the options name no settings: make the options file with the Willow Woods launcher "
+                            "(Randomizer page, Archipelago bar, Set up)" % (self.game, self.player_name))
+        try:
+            self.list = logic.Player(data, CATALOG)
+        except ValueError as e:
+            raise Exception("%s, player %s: %s" % (self.game, self.player_name, e))
         unknown = sorted({self.list.name(i) for i, _ in self.list.pool()} - set(ITEM_IDS))
         if unknown:
             raise Exception("%s: items not in the world's catalog (%s): make the catalog again" % (self.game, ", ".join(unknown[:5])))

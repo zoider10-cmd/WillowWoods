@@ -171,9 +171,20 @@ async def watch(ctx: WillowContext):
             pass
 
 
+def own_game():
+    """the game folder of the PC that made this world (data/local.json, ap_setup.py), or None"""
+    try:
+        import pkgutil
+        raw = pkgutil.get_data(__package__ or "worlds.willow_woods", "data/local.json")
+        game = json.loads(raw.decode("utf-8")).get("game") if raw else None
+    except (OSError, ValueError, ImportError):
+        game = None
+    return game if game and os.path.isdir(game) else None
+
+
 def launch(*args: str):
     async def main(a):
-        ctx = WillowContext(a.connect, a.password, a.game)
+        ctx = WillowContext(a.connect, a.password, a.game or own_game())
         if a.name:
             ctx.auth = a.name
         ctx.server_task = asyncio.create_task(server_loop(ctx), name="server loop")
