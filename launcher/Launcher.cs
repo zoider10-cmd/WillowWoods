@@ -8479,6 +8479,9 @@ class LauncherForm : Form {
     // What it said is kept in rando\last_coop.txt)
     bool RunCoop() {
         if (!File.Exists(Path.Combine(dir, "hookshot_coop.dll"))) return true;
+        // (co-op Off, the Co-op page's default: nothing of co-op runs at Play. The co-op module ships in every game folder since
+        // co-op came in the release, and a player alone gets the seed as the randomizer made it)
+        if (coop == null || coop.Mode == "off") return true;
         string problem = RunAtPlay("coop_prepare.py", "rando-seed", true, "last_coop.txt", "");
         return problem == null || Anyway("The game could not be made ready for co-op (the other players may show as fairies, or a join be refused)", problem);
     }

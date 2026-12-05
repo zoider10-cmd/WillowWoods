@@ -89,6 +89,33 @@ static void at_exit(void) {
     if (__atomic_load_n(&state, __ATOMIC_ACQUIRE) == 2 && coop_stop) coop_stop();
 }
 
+/* (Willow Woods) Whether coop.ini (the module's settings, beside the game: the launcher's Co-op page writes it) names a
+   server: a line "server = <something>". The release puts the module in every game folder; with the Co-op page Off (its
+   default) the file names none, and the module is not loaded at all: alone, its own solo steps (split screen, New Game+,
+   the story and map mends, its save folder) would run in every player's game. HOS_COOP=1 (or on) loads it anyway. */
+static int coop_ini_names_server(const char *text) {
+    for (const char *line = text; line && *line; line = strchr(line, '\n'), line = line ? line + 1 : NULL) {
+        const char *c = line;
+        while (*c == ' ' || *c == '\t') c++;
+        if (strncmp(c, "server", 6)) continue;
+        c += 6;
+        while (*c == ' ' || *c == '\t') c++;
+        if (*c != '=') continue;
+        c++;
+        while (*c == ' ' || *c == '\t') c++;
+        if (*c && *c != '\r' && *c != '\n' && *c != '#' && *c != ';') return 1;
+    }
+    return 0;
+}
+static int coop_wanted(FILE *ini) {
+    char text[8192];
+    if (!ini) return 0;
+    const size_t n = fread(text, 1, sizeof text - 1, ini);
+    fclose(ini);
+    text[n] = 0;
+    return coop_ini_names_server(text);
+}
+
 static void load(void) {
     const char *e = getenv("HOS_COOP");
     if (e && (!strcmp(e, "0") || !strcmp(e, "off") || !strcmp(e, "no") || !strcmp(e, "false") || !strcmp(e, "OFF"))) {
@@ -96,6 +123,7 @@ static void load(void) {
         __atomic_store_n(&state, 3, __ATOMIC_RELEASE);
         return;
     }
+    const int forced = e && (!strcmp(e, "1") || !strcmp(e, "on") || !strcmp(e, "ON") || !strcmp(e, "yes") || !strcmp(e, "true"));
     char path[MAX_PATH * 3];   /* (UTF-8: the module's folder for the module, and for the log) */
 #ifdef _WIN32
     /* Wide calls, so a game folder whose name has characters outside the ANSI code page still loads the module. */
@@ -117,6 +145,16 @@ static void load(void) {
         __atomic_store_n(&state, 3, __ATOMIC_RELEASE);
         return;
     }
+    if (!forced) {
+        wchar_t wini[MAX_PATH + 16];
+        memcpy(wini, wpath, (size_t)(wslash + 1 - wpath) * sizeof(wchar_t));
+        wcscpy(wini + (wslash + 1 - wpath), L"coop.ini");
+        if (!coop_wanted(_wfopen(wini, L"rb"))) {
+            hos_log("coop: off (coop.ini names no server: the launcher's Co-op page is Off); the module is not loaded");
+            __atomic_store_n(&state, 3, __ATOMIC_RELEASE);
+            return;
+        }
+    }
     HMODULE m = LoadLibraryW(wpath);
 #else
     const DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH);
@@ -127,6 +165,15 @@ static void load(void) {
     }
     *slash = 0;
     snprintf(game_dir, sizeof game_dir, "%s", path);
+    if (!forced) {
+        char ini[MAX_PATH * 3 + 16];
+        snprintf(ini, sizeof ini, "%s/coop.ini", game_dir);
+        if (!coop_wanted(fopen(ini, "rb"))) {
+            hos_log("coop: off (coop.ini names no server: the launcher's Co-op page is Off); the module is not loaded");
+            __atomic_store_n(&state, 3, __ATOMIC_RELEASE);
+            return;
+        }
+    }
     memcpy(slash, "/" COOP_DLL, sizeof "/" COOP_DLL);
     HMODULE m = LoadLibraryA(path);
 #endif
