@@ -190,6 +190,9 @@ static void relaunch(void) {
 void hos_close_finish(void) {
     void hos_fs_wait_writes(void);   /* (nn_fs.c: a file the game is writing, up to 3 s) */
     hos_fs_wait_writes();
+    /* (Longshot 9046a8d7) the controllers' vibration let go: a DualSense's triggers and speaker, an Xbox pad's motors */
+    void hos_sdl_vibration_shutdown(void);
+    hos_sdl_vibration_shutdown();
     hos_log("stop: close work done (a file the game was writing waited for, at most 3 s)");
     hos_log_flush();
     void hos_crash_clean_end(void);
