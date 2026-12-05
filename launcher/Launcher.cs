@@ -8223,6 +8223,7 @@ class LauncherForm : Form {
             if (!start) return;
         }
         if (!RunCosmetics()) return;
+        if (!masterQuest && !RunCoop()) return;
         if (StopForUpdate()) return;   // (and once more)
         try { Directory.CreateDirectory(Path.GetDirectoryName(PlayedFile)); File.WriteAllText(PlayedFile, PlayStamp()); } catch { }   // (what Continue compares with: PlayStamp)
         try {
@@ -8254,6 +8255,16 @@ class LauncherForm : Form {
         foreach (var s in cosmetics.Values) on |= s.Value != 0;
         string problem = RunAtPlay("rando_cosmetics.py", "cosmetics", on, "last_cosmetics.txt");
         return problem == null || Anyway("The cosmetic colours could not be written", problem);
+    }
+
+    // (co-op, Squadala!'s module (hookshot_coop.dll beside the game, https://github.com/daurosk/oot-remake-multiplayer by daurosk and
+    // others): <game folder>\rando\coop_prepare.py (tools/coop in the source) names the seed for the co-op's seed gate and joins the
+    // co-op pack's rows into the seed's tables, after the seed and the cosmetics are written. Without the module it is not run.
+    // What it said is kept in rando\last_coop.txt)
+    bool RunCoop() {
+        if (!File.Exists(Path.Combine(dir, "hookshot_coop.dll"))) return true;
+        string problem = RunAtPlay("coop_prepare.py", "rando-seed", true, "last_coop.txt", "");
+        return problem == null || Anyway("The game could not be made ready for co-op (the other players may show as fairies, or a join be refused)", problem);
     }
 
     // (PlaySeed's questions: the answer, "" for none. A default that changes nothing)
