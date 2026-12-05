@@ -524,10 +524,10 @@ class Saves(unittest.TestCase):
         chosen = self.ap_file()
         before = self.tree()
         with mock.patch.object(menu.ap, "pick_file", lambda: chosen):
-            self.assertTrue(menu.menu(self.game, self.answers("archipelago", "yes"), None, self.made))
+            self.assertTrue(menu.menu(self.game, self.answers("archipelago", "other", "yes"), None, self.made))
         self.assertEqual("Save 1", menu.saves(self.game)[0], "the Archipelago seed is a new game's")
-        self.assertIn('"Save 3" is kept as it is', self.asked[1][1])
-        self.assertEqual("no", self.asked[1][2][0][0], "Cancel is the first choice")
+        self.assertIn('"Save 3" is kept as it is', self.asked[2][1])
+        self.assertEqual("no", self.asked[2][2][0][0], "Cancel is the first choice")
         self.assertEqual(self.read("elsewhere/game.apww.json"), self.read("rando/archipelago.apww.json"))
         self.assertFalse((self.dir / "rando/archipelago.apww.json.before").exists())
         self.assertEqual("Playing Owner's Archipelago game, seed 694998...", menu.ap.status(self.game))
@@ -544,7 +544,7 @@ class Saves(unittest.TestCase):
             with self.subTest(problem=problem):
                 before = self.tree()
                 with mock.patch.object(menu.ap, "pick_file", lambda: chosen):
-                    self.assertFalse(menu.menu(self.game, self.answers("archipelago", "yes", None), None, lambda *a: problem))
+                    self.assertFalse(menu.menu(self.game, self.answers("archipelago", "other", "yes", None), None, lambda *a: problem))
                 self.assertEqual(before, self.tree())
                 self.assertIn(words, self.told[-1])
                 self.assertIn('"Save 3" is the save played, as before', self.told[-1])
@@ -553,7 +553,7 @@ class Saves(unittest.TestCase):
         self.put("elsewhere/x.apww.json", '{"format": "something else"}')
         before = self.tree()
         with mock.patch.object(menu.ap, "pick_file", lambda: str(self.dir / "elsewhere/x.apww.json")):
-            self.assertFalse(menu.menu(self.game, self.answers("archipelago", None), None, self.made))
+            self.assertFalse(menu.menu(self.game, self.answers("archipelago", "other", None), None, self.made))
         self.assertEqual(before, self.tree())
         self.assertIn("not a Willow Woods file from Archipelago", self.told[-1])
 
@@ -567,6 +567,15 @@ class Saves(unittest.TestCase):
         self.assertFalse((self.dir / "rando/archipelago.apww.json").exists())
         self.assertTrue((self.dir / "rando/archipelago.apww.json.left").exists())
         self.assertIsNone(menu.ap.status(self.game))
+
+    def test_make_my_files_asks_a_name_and_runs_the_seed_tool(self):
+        ran, typed = [], iter(["a:b", " Link ", None])
+        with mock.patch.object(menu.ap, "setup", lambda game, name, *a, **k: ran.append(name)), \
+             mock.patch.object(menu, "inform", lambda *a: None), mock.patch.object(menu, "notice", lambda *a: None):
+            self.assertFalse(menu.menu(self.game, self.answers("archipelago", "setup", None), lambda *a: next(typed), self.made))
+        self.assertEqual(["Link"], ran)
+        self.assertIn("1 to 16 letters", self.told[-1])
+        self.assertIn(("setup", "Make my files for Archipelago…"), self.asked[1][2])
 
     def read_ap(self, path):
         return Path(path).read_text(encoding="utf-8")

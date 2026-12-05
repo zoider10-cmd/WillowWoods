@@ -554,15 +554,44 @@ def settings(game, ask, window, tool):
     return make_new(game, ask, random.SystemRandom().randint(1, ids.SEED_MAX - 1), values, tool, start)
 
 
-def archipelago(game, ask, tool, pick=None):
-    """The Archipelago entry (willow_ap.py): with a game played, leave it or choose another file; without, choose one. A file
-    chosen is put in place and its seed made in a new, empty save, played next: an Archipelago game is a new game of its seed.
-    Whether that save is ready to be played"""
+def ap_setup(game, text, run=None):
+    """Make my files: the player's name asked, then their files for Archipelago made from this game (willow_ap.setup)"""
+    name = ""
+    while True:
+        name = text("Archipelago", "Your name in the Archipelago room (up to 16 letters, digits, spaces, - or _):", name)
+        if not name:
+            return
+        name = name.strip()
+        if ap.NAME_OK.match(name):
+            break
+        play.tell("Use 1 to 16 letters, digits, spaces, - or _.")
+    notice("Making your files for Archipelago. This takes about ten seconds.")
+    fds = () if play.LOCK is None else (play.LOCK,)
+    problem = ap.setup(game, name, run, fds) if run else ap.setup(game, name, fds=fds)
+    if problem:
+        play.tell("Your Archipelago files could not be made:\n\n" + problem)
+    else:
+        inform("Archipelago", ap.SETUP_WORDS % name + "\n\nThe folder: " + os.path.join(game, ap.SETUP_FOLDER))
+
+
+def archipelago(game, ask, tool, pick=None, text=None):
+    """The Archipelago entry (willow_ap.py): make the player's files; with a game played, leave it or choose another file;
+    without, choose one. A file chosen is put in place and its seed made in a new, empty save, played next: an Archipelago
+    game is a new game of its seed. Whether that save is ready to be played"""
     playing = ap.status(game)
+    setup = [("setup", "Make my files for Archipelago…")]
     if playing:
         picked = ask("Archipelago", playing + ".\n\nIts seed is built from the game's file Archipelago made for you, in the save "
                      "made when it was chosen. Items other players send come in through the Willow Woods client.",
-                     [("back", "Back"), ("leave", "Leave the Archipelago game"), ("other", "Choose another game file…")])
+                     [("back", "Back"), ("leave", "Leave the Archipelago game"), ("other", "Choose another game file…")] + setup)
+    else:
+        picked = ask("Archipelago", "Archipelago: a game shared with other players, each in their own game.\n\nMake your files "
+                     "first (HOW-TO-PLAY.txt there says the rest), then choose the game file the room made for you.",
+                     [("back", "Back"), ("other", "Choose game file…")] + setup)
+    if picked == "setup":
+        ap_setup(game, text or ask_text)
+        return False
+    if playing:
         if picked == "leave":
             if ask("Leave Archipelago", "Leave the Archipelago game?\n\nThe next seed is shuffled from your settings again. The "
                    "game's file is kept beside it, as %s in the rando folder." % (os.path.basename(ap.FILE) + ap.LEFT),
@@ -573,6 +602,8 @@ def archipelago(game, ask, tool, pick=None):
             return False
         if picked != "other":
             return False
+    elif picked != "other":
+        return False
     chosen = (pick or ap.pick_file)()
     if chosen is None:
         return False
@@ -671,7 +702,7 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
             elif picked == "cosmetics":
                 cosmetics(game, cosmetics_page)
             elif picked == "archipelago":
-                if archipelago(game, ask, tool):
+                if archipelago(game, ask, tool, text=text):
                     return True
             elif picked == "other":
                 if others():

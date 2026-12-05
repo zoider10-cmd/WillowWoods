@@ -11,8 +11,10 @@ Python's standard library only, and no fcntl: its checks run on Windows too (tes
 """
 import json
 import os
+import re
 import shutil
 import subprocess
+import sys
 
 FILE = os.path.join("rando", "archipelago.apww.json")   # (rando_seed.py AP_GAME_FILE, in the game's rando folder)
 FORMAT = "willow-woods-archipelago"                       # (rando_seed.py AP_FORMAT)
@@ -100,6 +102,30 @@ def settings_changed(problem):
 SETTINGS_WORDS = ("Your Archipelago game was made with other Randomizer settings than the ones set now, so its seed can't be "
                   "built.\n\nPut the settings back as they were when your list for Archipelago was made, or choose Archipelago "
                   "in the menu and leave the game to play without it.\n\nThe game was not started.")
+
+
+NAME_OK = re.compile(r"^[A-Za-z0-9 _\-]{1,16}$")   # (tools/rando/ap_setup.py NAME_OK, Launcher.cs ApNameOk)
+SETUP_FOLDER = "archipelago"   # (the player's files, in the game folder: Launcher.cs OnApSetup)
+
+
+def setup(game, name, run=subprocess.run, fds=()):
+    """the player's files for Archipelago made from this game (rando_seed.py --ap-setup, tools/rando/ap_setup.py) in
+    <game>/archipelago: None when made, else what went wrong (its last 900 letters)"""
+    tool, romfs = os.path.join(game, "rando", "rando_seed.py"), os.path.join(game, "romfs")
+    if not os.path.isfile(tool) or not os.path.isdir(romfs):
+        return "This game folder has no randomizer to make Archipelago files with."
+    try:
+        done = run([sys.executable, "-I", tool, romfs, "--game", game, "--ap-setup", os.path.join(game, SETUP_FOLDER), "--ap-name", name],
+                   cwd=game, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", pass_fds=fds)
+    except OSError as e:
+        return str(e)
+    return None if done.returncode == 0 else (done.stdout or "").strip()[-900:] or "it stopped without saying why"
+
+
+SETUP_WORDS = ("Your files for Archipelago are made, in the game folder's archipelago folder:\n\n"
+               "willow_woods.apworld: open it with Archipelago (2. in HOW-TO-PLAY.txt). It holds names read from your game: keep "
+               "it on this PC.\n%s.yaml: your name and settings, for whoever makes the room (they need Willow Woods too).\n\n"
+               "HOW-TO-PLAY.txt has every step. Keep your Randomizer settings as they are until the room is over.")
 
 
 def pick_file(which=shutil.which, run=subprocess.run):

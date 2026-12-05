@@ -65,12 +65,36 @@ def main():
           and not ap.settings_changed(None), "the settings' failure is not told from another")
     menu = (ROOT / "builder" / "linux" / "willow_menu.py").read_text(encoding="utf-8")
     play = (ROOT / "builder" / "linux" / "willow_play.py").read_text(encoding="utf-8")
-    check('("archipelago", "Archipelago: " + playing if playing else "Archipelago…")' in menu and "if archipelago(game, ask, tool):" in menu,
+    check('("archipelago", "Archipelago: " + playing if playing else "Archipelago…")' in menu and "if archipelago(game, ask, tool, text=text):" in menu,
           "the menu has no Archipelago entry")
     check("problem = new_save(game, name, new_lines(game, some_seed()), tool)" in menu and "ap.restore(game, before)" in menu,
           "an Archipelago game is not made in a new save, or not put back when it fails")
     check("elif willow_ap.settings_changed(problem):" in play and "tell(willow_ap.SETTINGS_WORDS)" in play, "Play does not say an Archipelago game's settings changed")
-    print("ok: Linux's menu: the Archipelago game a folder plays")
+    # (Make my files: rando_seed.py --ap-setup into <game>/archipelago, the name as typed; the lock passed on as at Play)
+    with tempfile.TemporaryDirectory() as tmp:
+        game = os.path.join(tmp, "game")
+        check(ap.setup(game, "Link") == "This game folder has no randomizer to make Archipelago files with.", "a folder without the tool is not said")
+        os.makedirs(os.path.join(game, "rando")), os.makedirs(os.path.join(game, "romfs"))
+        open(os.path.join(game, "rando", "rando_seed.py"), "w").close()
+        ran = []
+
+        class Done:
+            def __init__(self, code, out):
+                self.returncode, self.stdout = code, out
+
+        def run(command, **kw):
+            ran.append((command, kw))
+            return Done(0, "made")
+        check(ap.setup(game, "Link 2", run, (7,)) is None, "a tool that ended well is said to have failed")
+        command, kw = ran[-1]
+        check(command[1:3] == ["-I", os.path.join(game, "rando", "rando_seed.py")] and command[-4:] == ["--ap-setup", os.path.join(game, "archipelago"), "--ap-name", "Link 2"]
+              and command[command.index("--game") + 1] == game and kw.get("pass_fds") == (7,) and kw.get("cwd") == game, "the tool is run as %r %r" % (command, kw))
+        check(ap.setup(game, "Link", lambda c, **k: Done(1, "x" * 1000 + "the end")).endswith("the end"), "a failure's words are not kept")
+    check(all(ap.NAME_OK.match(n) for n in ("Link", "a b-c_1")) and not any(ap.NAME_OK.match(n) for n in ("", "x" * 17, "a:b")), "the names allowed")
+    seed_tool_setup = (ROOT / "tools" / "rando" / "ap_setup.py").read_text(encoding="utf-8")
+    check(ap.NAME_OK.pattern in seed_tool_setup and "ApNameOk" in launcher, "the menu's names are not the seed tool's and the launcher's")
+    check('("setup", "Make my files for Archipelago…")' in menu and "ap_setup(game, text or ask_text)" in menu, "the menu cannot make the player's files")
+    print("ok: Linux's menu: the Archipelago game a folder plays, and the player's files")
 
 
 if __name__ == "__main__":
