@@ -44,6 +44,8 @@ Updates: the launcher and the builder check this repository's releases.
   rupees, Gold Skulltulas by day, Gossip Stone hints, either age's swords, ammo and rupee pick-ups.
 - **The Tracker** (the in-game menu): every check, what is in logic, what is collected, "Go there" and junk marks.
 - **Seed IDs:** copy a seed's ID from the launcher and share it: the same ID makes the same seed.
+- **Archipelago:** play in a shared multiworld with other players and other games. How to set it up, step by step:
+  [docs/archipelago.md](docs/archipelago.md).
 
 ## What you need
 
