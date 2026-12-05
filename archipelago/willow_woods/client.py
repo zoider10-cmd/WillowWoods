@@ -3,8 +3,9 @@
 It reads the folder's files, as the game writes them, once a second (mailbox.py): every check the game's record
 (rando/collected.txt) has collected is sent to the room, by the table the seed tool wrote beside the seed
 (archipelago_checks.txt); every item the room sends this player is written to the mailbox, rando/ap_inbox.txt, for the
-game to give (the game's side of that is still to come). A Triforce Hunt is won when the record holds the pieces it
-asks for, as the game counts them; Ganon's goal waits for the game's side.
+game to give (host/hos_main.c oot_ap_mailbox: one at a time, by a count kept in the save). A Triforce Hunt is won when
+the pieces of the checks found and those other worlds sent are the number it asks for, as the game counts them; Ganon's
+goal is still to come.
 
 It sends nothing when the folder plays no Archipelago game, or another room's (the seed's stamp names the room's seed:
 rando_seed.py ap_mark), and nothing from a record of another seed. The slot's name is the game file's
@@ -121,7 +122,9 @@ class WillowContext(CommonContext):
             if new:
                 self.sent += len(new)
                 logger.info("Sent %d check(s) found in the game." % len(new))
-            won = mailbox.pieces(self.folder, done)
+            sent = sum(1 for it in self.items_received
+                       if (self.receive.get(self.item_names.lookup_in_game(it.item, GAME)) or "").split("@")[0] == mailbox.PIECE)
+            won = mailbox.pieces(self.folder, done, sent)
             if won and won[0] >= won[1] and not self.finished_game:
                 await self.send_msgs([{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}])
                 self.finished_game = True

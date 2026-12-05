@@ -161,7 +161,7 @@ def main():
         host, "static int oot_pot_fall(char *name) {") + "\n" + block(
         host, "int hos_oot_pickup_room(Ctx *c) {")
     add = block(host, "int hos_oot_pouch_add(Ctx *c) {")
-    if "if (!oot_holder_giving) {" not in add:
+    if "if (!oot_holder_giving && !ap) {" not in add:   # (ap: an item another world sent, no check's either)
         raise SystemExit("hos_main.c: a holder given for a Skulltula's bundle would be marked as a check")
     sys.path.insert(0, str(ROOT / "nx2"))
     import oot_patches as P   # noqa: E402

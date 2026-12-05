@@ -13,7 +13,7 @@ Read from the game folder:
 
 Written: rando/ap_inbox.txt, the mailbox: every item the room has sent this player, in the room's order, written whole
 each time (a new file put in place: the game never reads half of one). The game gives the ones past the count its save
-keeps (the game's side is still to come):
+keeps, one at a time (host/hos_main.c oot_ap_mailbox):
     # <a line of words>
     seed <the room's seed> <the slot's name>
     <n>|<the game's item, or "-": none known>|<who sent it>|<its name in Archipelago>
@@ -82,15 +82,16 @@ def collected(game, first):
     return out
 
 
-def pieces(game, done):
-    """(the Triforce Pieces found, how many win) of a Triforce Hunt seed, done: collected(); None for another goal"""
+def pieces(game, done, sent=0):
+    """(the Triforce Pieces Link has, how many win) of a Triforce Hunt seed: those of the checks found (done: collected())
+    and those other worlds sent (`sent`: the game gives the mailbox's and counts them too); None for another goal"""
     need = _lines(game, TRIFORCE)
     checks = _lines(game, CHECKS)
     if not need or checks is None:
         return None
     rows = [line.split("|") for line in checks if not line.startswith("#")]
     have = sum(1 for n in done if n < len(rows) and len(rows[n]) > 7 and rows[n][7] == PIECE)
-    return have, int(need[0].split()[0])
+    return have + sent, int(need[0].split()[0])
 
 
 def inbox_lines(seed, slot, items):

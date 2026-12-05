@@ -3,7 +3,7 @@
 The room's seed is read from the stamp's mark as rando_seed.py writes it (ap_mark), none from a plain seed's; the table
 gives each Tracker line its check's id as the world numbers them (logic.location_id); the record counts only when it
 is of this seed, pots' "<n>:<progress>" lines too; a Triforce Hunt's pieces are counted from the checks the record
-holds; the mailbox is written whole, and not again when nothing changed. The client registers in Archipelago's Launcher
+holds and the pieces other worlds sent; the mailbox is written whole, and not again when nothing changed. The client registers in Archipelago's Launcher
 and asks for the other worlds' items and the starting items.
 
     python -I -B tests/test_ap_mailbox.py
@@ -58,6 +58,7 @@ def main():
         put(game, mailbox.CHECKS, "# kinds\n%s\n%s\n%s\n" % (row(mailbox.PIECE), row(mailbox.PIECE), row("Item_Bottle")))
         check(mailbox.pieces(game, done) == (1, 2), "the pieces found: %r" % (mailbox.pieces(game, done),))
         check(mailbox.pieces(game, {0, 1}) == (2, 2), "two pieces of two do not win")
+        check(mailbox.pieces(game, {2}, 2) == (2, 2), "the pieces other worlds sent are not counted with those found")
         items = [("Item_Hookshot", "Finder", "Hookshot"), (None, "Fin|der", "Some\nthing")]
         check(mailbox.write_inbox(game, "363", "Owner", items) == 1, "the mailbox was not written")
         with open(os.path.join(game, mailbox.INBOX), encoding="utf-8") as f:

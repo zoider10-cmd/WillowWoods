@@ -1554,6 +1554,23 @@ static int oot_event_playing(Ctx *c) {
     return events && recomp_load64(c, events + 104);
 }
 
+/* (the name of the event that is playing, as oot_skip_cutscene reads it: the event table's row. 0 and "" when none is) */
+static int oot_event_name(Ctx *c, char *name, size_t size) {
+    name[0] = 0;
+    const uint64_t events = oot_singleton(c, OOT_EVENTMGR_SLOT);
+    const uint64_t event = events ? recomp_load64(c, events + 104) : 0;
+    if (!event) return 0;
+    const uint64_t list = recomp_load64(c, event + 3768);
+    const uint32_t count = recomp_load32(c, event + 3760), at = recomp_load32(c, event + 3864);
+    const uint64_t player = list && at < count ? recomp_load64(c, list + 8ULL * at) : 0;
+    const uint64_t text = player ? recomp_load64(c, player + 8) : 0;
+    for (size_t n = 0; text && n + 1 < size; n++) {
+        name[n] = (char)recomp_load8(c, text + n), name[n + 1] = 0;
+        if (!name[n]) break;
+    }
+    return name[0] != 0;
+}
+
 static struct {
     int64_t requested_at, check_at;
     unsigned destination;
@@ -4270,6 +4287,35 @@ static void oot_gerudo_card(Ctx *c, int64_t now, uint64_t actor) {
             OOT_CARD_EVENT, oot_event_request(c, actor, OOT_CARD_EVENT) ? "asked for" : "NOT SENT");
 }
 
+/* Archipelago: the items another world sends (the owner, 2026-12-04; share/design-archipelago-research.md). The Willow
+   Woods client writes every item the room sent this player to <game>/rando/ap_inbox.txt, whole and in the room's order
+   ("seed <the room's seed> <slot>", then "<n>|<item>|<who sent it>|<its name>": archipelago/willow_woods/mailbox.py). A
+   seed of an Archipelago game (its stamp ends " archipelago <the room's seed>-<hash>") has a whole number of its own in
+   the save, the count of those items given so far, and an event for each item that may come, which plays the game's own
+   "You got" scene with it (<mod>/ap_events.txt: "count <the number's name>", then "<item>|<event>";
+   tools/rando/rando_seed.py AP_EVENTS, ap_get_flow). So the game gives the mailbox's item of the save's count, one at a
+   time: its event asked for once no event has played and no map has loaded for two seconds (as the Gerudo's Card's), and
+   the count raised in the save at the item's add (hos_oot_pouch_add), so a save loaded again is given what it lacks and
+   nothing twice. That add is no check's: the Tracker marks nothing for it. A dungeon's key or map comes with its dungeon
+   ("Item_Dungeon_SmallKey@FireTemple") and is counted there. A family's item is given as any found one is (the family's
+   next, and its event is that one's). A Triforce Piece sent counts with the ones found (hos_oot_triforce). An item with no event ("-", or one the seed
+   does not know) is passed over, and so is one whose scene ended with nothing added: both said in the log. SEEN without a
+   window 2026-12-04 (the test copy): the event alone, then a mailbox of four. */
+#define OOT_AP_EVENTS 160
+#define OOT_AP_EVENT_HEAD "WillowApGet"
+static struct {
+    char seed_of[sizeof oot_checks_seed];   /* (the stamp the lists below were read for) */
+    char room[48];                          /* (the room's seed, from the stamp; "" a plain seed) */
+    uint32_t count_hash;                    /* (the saved count's name, hashed; 0: the seed has none) */
+    int n;
+    struct { char item[48], event[24]; } events[OOT_AP_EVENTS];
+} oot_ap;
+static volatile int oot_ap_state;    /* (0 nothing asked for, 1 an item's event asked for, 2 it plays) */
+static volatile int oot_ap_added;    /* (the event's item was added: the count is raised) */
+static volatile int oot_ap_pieces;   /* (the Triforce Pieces among the items given so far) */
+static int oot_ap_index;             /* (the item asked for: its place in the mailbox) */
+static char oot_ap_event[24], oot_ap_tag[24];   /* (its event; its dungeon, "" when it is no dungeon's) */
+
 /* Triforce Hunt (the owner, 2026-12-03; share/design-triforce-hunt.md): a seed with <mod>/triforce.txt ("<required> <in the
    seed>", tools/rando/rando_seed.py TRIFORCE_FILE) is won by its Triforce Pieces, not by Ganon. The pouch keeps no item of
    the seed's own (three pieces given, "Link has 0": seen without a window), so the pieces Link has are the collected checks
@@ -4299,7 +4345,7 @@ int hos_oot_triforce(int *need, int *total) {   /* (the pieces Link has, for the
     for (int i = 0; i < oot_check_count; i++)
         if (oot_checks[i].done > 0 && !strcmp(oot_checks[i].item, OOT_TRIFORCE_ITEM)) have++;
     ReleaseSRWLockShared(&oot_checks_lock);
-    return have;
+    return have + __atomic_load_n(&oot_ap_pieces, __ATOMIC_ACQUIRE);   /* (and those another world sent: oot_ap_mailbox) */
 }
 static void oot_triforce_hunt(Ctx *c, int64_t now, uint64_t actor) {
     static int64_t next_at, asked_at, calm_since;
@@ -4333,6 +4379,163 @@ static void oot_triforce_hunt(Ctx *c, int64_t now, uint64_t actor) {
     asked_at = now;
     hos_log("rando: Triforce Hunt: the last piece required: the event %s %s", OOT_TRIFORCE_EVENT,
             oot_event_request(c, actor, OOT_TRIFORCE_EVENT) ? "asked for" : "NOT SENT");
+}
+
+/* (the seed's lists for the mailbox, read again when the seed is another: the room's seed from the stamp, ap_events.txt) */
+static void oot_ap_lists(void) {
+    if (!strcmp(oot_ap.seed_of, oot_checks_seed)) return;
+    snprintf(oot_ap.seed_of, sizeof oot_ap.seed_of, "%s", oot_checks_seed);
+    oot_ap.room[0] = 0, oot_ap.count_hash = 0, oot_ap.n = 0;
+    __atomic_store_n(&oot_ap_pieces, 0, __ATOMIC_RELEASE);
+    const char *mark = strstr(oot_checks_seed, " archipelago ");
+    if (!mark) return;
+    mark += strlen(" archipelago ");
+    size_t n = 0;
+    for (; mark[n] && mark[n] != '-' && mark[n] != ' ' && n + 1 < sizeof oot_ap.room; n++) oot_ap.room[n] = mark[n];
+    oot_ap.room[n] = 0;
+    char path[MAX_PATH + 96], line[160];
+    FILE *f = oot_game_file(path, sizeof path, "mods/rando-seed/ap_events.txt") ? fopen(path, "r") : NULL;
+    while (f && fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        char *bar = strchr(line, '|');
+        if (!strncmp(line, "count ", 6) && line[6]) oot_ap.count_hash = oot_flag_hash(line + 6);
+        else if (line[0] != '#' && bar && oot_ap.n < OOT_AP_EVENTS) {
+            *bar = 0;
+            snprintf(oot_ap.events[oot_ap.n].item, sizeof oot_ap.events[0].item, "%s", line);
+            snprintf(oot_ap.events[oot_ap.n].event, sizeof oot_ap.events[0].event, "%s", bar + 1);
+            oot_ap.n++;
+        }
+    }
+    if (f) fclose(f);
+    hos_log("rando: Archipelago: the room %s: %d items have an event to be given by%s", oot_ap.room, oot_ap.n,
+            oot_ap.count_hash && oot_ap.n ? "" : " (NO mailbox: the seed has no ap_events.txt)");
+}
+
+/* The mailbox's item number `want` (0 the first): 1 with its item (without its dungeon), its dungeon ("" none), who sent
+   it and its name; 0 when the mailbox has not that many; -1 no mailbox, or another room's. *total: how many it holds;
+   *pieces: the Triforce Pieces among those before `want`. */
+static int oot_ap_inbox(int want, char *item, size_t item_size, char *tag, size_t tag_size, char *from, size_t from_size,
+                        char *what, size_t what_size, int *total, int *pieces) {
+    char path[MAX_PATH + 48], line[320];
+    FILE *f = oot_game_file(path, sizeof path, "rando/ap_inbox.txt") ? fopen(path, "r") : NULL;
+    if (!f) return -1;
+    int found = 0, ours = 0, most = 0, triforce = 0;
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strncmp(line, "seed ", 5)) {
+            const size_t n = strlen(oot_ap.room);
+            ours = n && !strncmp(line + 5, oot_ap.room, n) && (line[5 + n] == ' ' || !line[5 + n]);
+            continue;
+        }
+        if (line[0] == '#' || !ours) continue;
+        char *bar = strchr(line, '|');
+        if (!bar || bar == line) continue;
+        *bar = 0;
+        const int at = atoi(line);
+        char *name = bar + 1, *sender = strchr(name, '|');
+        if (sender) *sender++ = 0;
+        char *said = sender ? strchr(sender, '|') : NULL;
+        if (said) *said++ = 0;
+        char *dungeon = strchr(name, '@');
+        if (dungeon) *dungeon++ = 0;
+        if (at + 1 > most) most = at + 1;
+        if (at < want && !strcmp(name, OOT_TRIFORCE_ITEM)) triforce++;
+        if (at != want || found) continue;
+        found = 1;
+        snprintf(item, item_size, "%s", name);
+        snprintf(tag, tag_size, "%s", dungeon ? dungeon : "");
+        snprintf(from, from_size, "%s", sender ? sender : "");
+        snprintf(what, what_size, "%s", said ? said : "");
+    }
+    fclose(f);
+    if (!ours) return -1;
+    if (total) *total = most;
+    if (pieces) *pieces = triforce;
+    return found;
+}
+
+static const char *oot_progressive_give(Ctx *c, const char *name);   /* (below) */
+static void oot_ap_mailbox(Ctx *c, int64_t now, uint64_t actor) {
+    static int64_t next_at, asked_at, calm_since, quiet_until;
+    static int tries, said_given = -1, said_total = -1, said_none;
+    if (oot_check_count <= 0) return;
+    const int state = __atomic_load_n(&oot_ap_state, __ATOMIC_ACQUIRE);
+    if (state) {   /* (an item's event asked for or playing: looked at every update) */
+        char name[64];
+        const int playing = oot_event_playing(c);
+        oot_event_name(c, name, sizeof name);
+        const int ours = playing && !strcmp(name, oot_ap_event);
+        if (state == 1) {
+            if (ours) __atomic_store_n(&oot_ap_state, 2, __ATOMIC_RELEASE);
+            else if (now - asked_at > 4000000000LL) {   /* (it did not begin: asked for again, a while later after five tries) */
+                __atomic_store_n(&oot_ap_state, 0, __ATOMIC_RELEASE);
+                calm_since = 0;
+                if (++tries >= 5) {
+                    hos_log("rando: Archipelago: item %d's event %s did not begin in five asks: asked for again in half a minute", oot_ap_index, oot_ap_event);
+                    tries = 0, quiet_until = now + 30000000000LL;
+                }
+            }
+            return;
+        }
+        if (ours || (playing && !name[0])) return;   /* (it plays) */
+        if (!__atomic_load_n(&oot_ap_added, __ATOMIC_ACQUIRE)) {   /* (its scene ended and nothing was added: passed over, not asked for for ever) */
+            int32_t given = oot_ap_index + 1;
+            const int ok = oot_gamedata_int(c, oot_ap.count_hash, &given, 1);
+            hos_log("rando: Archipelago: item %d's event %s ended with nothing added: passed over (the save's count %d%s)", oot_ap_index, oot_ap_event,
+                    oot_ap_index + 1, ok ? "" : ", NOT SET");
+        }
+        __atomic_store_n(&oot_ap_state, 0, __ATOMIC_RELEASE);
+        tries = 0, calm_since = 0;
+        return;
+    }
+    if (now < next_at) return;
+    next_at = now + 1000000000LL;   /* (each second) */
+    oot_ap_lists();
+    if (!oot_ap.room[0] || !oot_ap.count_hash || !oot_ap.n) return;
+    int32_t given = 0;
+    if (!oot_gamedata_int(c, oot_ap.count_hash, &given, 0) || given < 0) {
+        if (!said_none) hos_log("rando: Archipelago: the save has no count of the items given: nothing is given"), said_none = 1;
+        return;
+    }
+    char item[64], tag[24], from[64], what[96];
+    int total = 0, pieces = 0;
+    const int got = oot_ap_inbox(given, item, sizeof item, tag, sizeof tag, from, sizeof from, what, sizeof what, &total, &pieces);
+    if (got < 0) return;   /* (no mailbox yet, or another room's) */
+    __atomic_store_n(&oot_ap_pieces, pieces, __ATOMIC_RELEASE);
+    if (given != said_given || total != said_total) {
+        hos_log("rando: Archipelago: the mailbox holds %d items, the save has been given %d", total, given);
+        said_given = given, said_total = total;
+    }
+    if (got == 0) return;
+    int loading = 0;
+    oot_gamedata_bool(c, 0xef2b60c2u, &loading);   /* Sequence_IsLoadingBanc */
+    if (loading || oot_event_playing(c)) { calm_since = 0; return; }
+    if (!calm_since) calm_since = now;
+    if (now - calm_since < 2000000000LL || now < quiet_until) return;
+    const char *event = NULL;
+    for (int i = 0; i < oot_ap.n && !event; i++)
+        if (!strcmp(oot_ap.events[i].item, item)) event = oot_ap.events[i].event;
+    /* (a family's item: the event of the one Link will get, the family's next, so its window names that one. Seen without a
+       window 2026-12-04: a second Hookshot's window said "Hookshot" and the add gave the Longshot. The add makes it the
+       family's next all the same, whichever is named) */
+    const char *next = event && hos_rando_progressive() ? oot_progressive_give(c, item) : NULL;
+    for (int i = 0; next && strcmp(next, item) && i < oot_ap.n; i++)
+        if (!strcmp(oot_ap.events[i].item, next)) { event = oot_ap.events[i].event; break; }
+    if (!event) {   /* (nothing of this game's, or an item the seed has no event for: passed over) */
+        int32_t next = given + 1;
+        const int ok = oot_gamedata_int(c, oot_ap.count_hash, &next, 1);
+        hos_log("rando: Archipelago: item %d, %s from %s (%s), has no event in this seed: passed over%s", given, what, from, item, ok ? "" : " (the count NOT SET)");
+        return;
+    }
+    oot_ap_index = given;
+    snprintf(oot_ap_event, sizeof oot_ap_event, "%s", event);
+    snprintf(oot_ap_tag, sizeof oot_ap_tag, "%s", tag);
+    __atomic_store_n(&oot_ap_added, 0, __ATOMIC_RELEASE);
+    asked_at = now;
+    const int sent = oot_event_request(c, actor, event);
+    if (sent) __atomic_store_n(&oot_ap_state, 1, __ATOMIC_RELEASE);
+    hos_log("rando: Archipelago: item %d of %d, %s from %s (%s%s%s): the event %s %s", given, total, what, from, item, tag[0] ? " of " : "", tag, event,
+            sent ? "asked for" : "NOT SENT");
 }
 
 /* (Jabu-Jabu as an adult, rando_jabu_adult: the seed leaves mods/rando-seed/jabu_adult.txt when the setting is on,
@@ -5078,6 +5281,7 @@ static void oot_update_player_cheats(Ctx *c, uint64_t actor, uint64_t components
     oot_bottle_got(c, now);
     oot_gerudo_card(c, now, actor);
     oot_triforce_hunt(c, now, actor);
+    oot_ap_mailbox(c, now, actor);
     oot_player_speed(c, components);
     oot_map_refresh(c, now);
     {   /* (a test's: HOS_OOT_CLOCK_LOG=1 logs the world's clock every 5 seconds: the object at the world manager's +0x510,
@@ -6854,6 +7058,30 @@ int hos_oot_pouch_add(Ctx *c) {
         hos_log("rando: the Bomb Bag the game gives with bombs is not given");
         return 1;
     }
+    /* (Archipelago: the add of an item another world sent, oot_ap_mailbox: an event of the seed's own, OOT_AP_EVENT_HEAD,
+       plays. The save's count is raised here, with the add; the Tracker marks no check for it; a dungeon's item is its
+       dungeon's by the mailbox's word. One that is not the event asked for (asked twice, played twice) adds nothing) */
+    int ap = 0;
+    if (c->x[30] == 0x828d50acULL && (int32_t)c->x[3] > 0 && !oot_fill_quiet) {
+        char playing[64];
+        if (oot_event_name(c, playing, sizeof playing) && !strncmp(playing, OOT_AP_EVENT_HEAD, strlen(OOT_AP_EVENT_HEAD))) {
+            if (!__atomic_load_n(&oot_ap_state, __ATOMIC_ACQUIRE) || strcmp(playing, oot_ap_event)) {
+                hos_log("rando: Archipelago: %s from the event %s, which is not the one asked for: nothing is added", name, playing);
+                return 1;
+            }
+            ap = 1;
+            if (!__atomic_load_n(&oot_ap_added, __ATOMIC_ACQUIRE)) {
+                int32_t given = oot_ap_index + 1;
+                const int ok = oot_gamedata_int(c, oot_ap.count_hash, &given, 1);
+                __atomic_store_n(&oot_ap_added, 1, __ATOMIC_RELEASE);
+                hos_log("rando: Archipelago: item %d is given (%s): the save's count %d%s", oot_ap_index, name, oot_ap_index + 1, ok ? "" : ", NOT SET");
+                if (!strcmp(name, OOT_TRIFORCE_ITEM)) {   /* (a piece sent counts with the pieces found: hos_oot_triforce) */
+                    __atomic_add_fetch(&oot_ap_pieces, 1, __ATOMIC_RELEASE);
+                    __atomic_store_n(&oot_triforce_gave, hos_now_ns(), __ATOMIC_RELEASE);
+                }
+            }
+        }
+    }
     /* (an item given: the tracker's record. Not the pouch as a save is loaded (from 0x8112d4b8), an add inside another (a bag
        filled, a bundle's own: from 0x8112f998 and 0x8112e19c), nor the debug inventory's (x4 9)) */
     static int debug_counts = -1;   /* (a test's: HOS_OOT_TRACK_DEBUG=1 has the debug inventory's adds marked too) */
@@ -6906,7 +7134,7 @@ int hos_oot_pouch_add(Ctx *c) {
         }
         oot_pot_chosen = -1;
         if (c->x[30] != 0x828d50acULL && oot_pot_again(c, name)) return 1;   /* (Pots: a pot back after a day gives nothing again; before the record) */
-        if (!oot_holder_giving) {   /* (a holder given for a Skulltula's bundle is no check's: bug 87) */
+        if (!oot_holder_giving && !ap) {   /* (a holder given for a Skulltula's bundle is no check's: bug 87; nor is an item another world sent) */
             const int shop = c->x[30] == 0x828d50acULL && (uint32_t)c->x[4] == 5;   /* (a shop's sale: oot_tracker_item) */
             int32_t price = -1;
             if (shop && !oot_gamedata_int(c, 0x07a1b798u, &price, 0)) price = -1;   /* Shop_SelectItemPrice */
@@ -6919,7 +7147,8 @@ int hos_oot_pouch_add(Ctx *c) {
 #define OOT_RUTO_GOT 0x170b5df2u   /* IsGet.Item_Bottle_Letter */
     if (!strcmp(name, "Item_Bottle_Letter") && oot_gamedata_set_bool(c, OOT_RUTO_GOT, 1))
         hos_log("rando: Ruto's Letter got: IsGet.Item_Bottle_Letter set");
-    if (oot_dungeon_item(c, name)) return 1;   /* (a dungeon's map or compass got in another place: its dungeon's flag) */
+    if (ap) snprintf(oot_pickup_folder, sizeof oot_pickup_folder, "%s", oot_ap_tag);   /* (sent with its dungeon: counted there) */
+    if ((!ap || oot_pickup_folder[0]) && oot_dungeon_item(c, name)) return 1;   /* (a dungeon's map or compass got in another place: its dungeon's flag) */
     /* (bug 42: with no Bomb Bag, the bombs that follow the bag the game is not let give made the inventory's bombs at
        0/0, a slot that can't be used: a bomb added while Link has no bag adds nothing. Here, after the tracker's record
        and a piece's or a container's item named: a check that gave bombs is still a check got) */

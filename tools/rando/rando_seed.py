@@ -11930,6 +11930,208 @@ def ap_lines(foreign):
         for h, (name, player, stand, prog, area) in sorted(foreign.items())]
 
 
+# ---- Archipelago: the items another world sends (the game's side gives them: host/hos_main.c oot_ap_mailbox) ----
+# The client writes every item the room sent this player to rando/ap_inbox.txt (archipelago/willow_woods/mailbox.py). The
+# game gives the ones past a count it keeps IN THE SAVE, so a save loaded again gets back what it lacks and nothing twice:
+# a whole number of our own, AP_RECEIVED, added to the game's list of flags (gamedata_add_int: an entry copied from one of
+# the game's saved numbers, and the save's sizes raised by its 8 bytes, as OotrR (Mozencaz, MIT) found for a truth value
+# of its own, tracking_metadata.add_saved_flags; only the fact is taken). Each item is given by an event of our own
+# (AP_GET_FLOW: one entry point per item, its one step the game's own get scene, Dm_SY_GetInEvent's
+# GetInEvent_NotTurn_NotNpc called with the item's name, as a scene with Link alone calls it; a character's gift names
+# chest contents such as TBox_Rupee_Red the same way), listed in the event tables as Pierre's is (ap_get_rows). AP_EVENTS
+# in the mod tells the game's side the count's name and each item's event. Only in a seed of an Archipelago game.
+# FOUND without a window 2026-12-04 (the test copy, HOS_OOT_TEST_EVENT, the Hookshot's event): the event began and gave
+# nothing, with no word in the log, until its analyzed row listed EVERY flow file the call can reach (AP_GET_SUBFLOWS:
+# NaviEventCommon was the one missing; bowling_out_rows found the same of another event). What it has beside, each as the
+# game's own scenes that hand an item over have it and not tried apart: the entry lists its call
+# (_sub_flow_event_indices), the flow has the get scene's members (AP_GET_MEMBERS), the settings' row has the list of
+# settings FlowchartEvent_WithSmallObject (AP_GET_SETTING_FROM). SEEN then: Link holds the Hookshot up, "You were given
+# the Hookshot!", its words, the add, the game's autosave.
+AP_RECEIVED = "WillowApReceived"
+AP_GET = "WillowApGet"
+AP_GET_FLOW = "Event/EventFlow/%s.bfevfl.zs" % AP_GET
+AP_GET_FROM = ("Dm_SY_GetInEvent", "GetInEvent_NotTurn_NotNpc")
+AP_GET_SUBFLOWS = ("ActionGuide", "Dm_SY_Get", "Dm_SY_GetInEvent", "GetPouchContent", "NaviEventCommon")   # (every flow file the call can reach)
+AP_GET_SETTING_FROM = "Npc_SkullKid_Child_PlayOcarinaSequence"   # (a row whose event hands over an item this way: its settings' list)
+AP_GET_MEMBERS = ("Player_Event", "EventCamera", "EventSystemActor", "SoundSystemActor", "Npc_Navi", "EventEffectEmitter",
+                  "UISystemActor", "PouchSystemActor", "GameSystemActor", "GameDataActor", "PostProcessingActor")
+AP_EVENTS = "ap_events.txt"
+AP_FAMILIES = SHELF_FAMILIES + (("Item_FairyBless_MP", "Item_FairyBless_MPDouble"),)   # (the game's side gives a family's next: oot_progressive_give)
+
+
+def gamedata_add_int(data, name, default=0):
+    """The game's list of flags (GameDataList, a big-endian BYML) with a saved whole number of our own, `name`, starting
+    at `default`: a copy of the first of the list's numbers kept in the save file (SaveFileIndex 0, ResetTypeValue 8) with
+    its Hash and DefaultValue changed, put at the file's end with a new list of the numbers that ends with it; the old
+    list is left unused. The save's sizes (MetaData: SaveDataSize and SaveDataOffsetPos of save file 0, AllDataSaveSize and
+    AllDataSaveOffset) are raised by its 8 bytes. ValueError: not the file, or a flag of that hash there already."""
+    if data[:2] != b"BY":
+        raise ValueError("not a big-endian BYML (%r)" % data[:4])
+    key_at, _, root = struct.unpack_from(">III", data, 4)
+    count = lambda at: int.from_bytes(data[at + 1:at + 4], "big")
+    u32 = lambda at: struct.unpack_from(">I", data, at)[0]
+    keys = []
+    for k in range(count(key_at)):
+        at = key_at + u32(key_at + 4 + 4 * k)
+        keys.append(data[at:data.index(b"\0", at)].decode("utf-8", "replace"))
+
+    def fields(at):
+        if data[at] != 0xC1:
+            raise ValueError("no dictionary at %#x" % at)
+        return {keys[int.from_bytes(data[e:e + 3], "big")]: (data[e + 3], u32(e + 4), e + 4) for e in (at + 4 + 8 * k for k in range(count(at)))}
+
+    top = fields(root)
+    if "Data" not in top or "MetaData" not in top:
+        raise ValueError("the list has no Data or MetaData")
+    kinds = fields(top["Data"][1])
+    if "Int" not in kinds or data[kinds["Int"][1]] != 0xC0:
+        raise ValueError("the list has no Data.Int")
+    want = flag_hash(name)
+    template = None
+    for kind, (t, arr, _) in kinds.items():
+        if t != 0xC0 or data[arr] != 0xC0:
+            continue
+        n = count(arr)
+        vals = arr + 4 + (n + 3 & ~3)
+        for i in range(n):
+            if data[arr + 4 + i] != 0xC1:
+                continue
+            f = fields(u32(vals + 4 * i))
+            if f.get("Hash", (0, None))[1] == want:
+                raise ValueError("the list has a flag of %s's hash already (%s)" % (name, kind))
+            if (kind == "Int" and template is None and set(f) == {"DefaultValue", "Hash", "ResetTypeValue", "SaveFileIndex"} and
+                    f["SaveFileIndex"][1] == 0 and f["ResetTypeValue"][1] == 8):
+                template = u32(vals + 4 * i)
+    if template is None:
+        raise ValueError("the list has no saved whole number to copy")
+    ints, int_at = kinds["Int"][1], kinds["Int"][2]
+    n = count(ints)
+    out = bytearray(data)
+    out += b"\0" * (-len(out) % 4)
+    entry = bytearray(data[template:template + 4 + 8 * count(template)])
+    for k in range(count(template)):
+        key = keys[int.from_bytes(entry[4 + 8 * k:7 + 8 * k], "big")]
+        if key == "Hash":
+            struct.pack_into(">I", entry, 8 + 8 * k, want)
+        elif key == "DefaultValue":
+            struct.pack_into(">i", entry, 8 + 8 * k, default)
+    entry_at = len(out)
+    out += entry
+    array_at = len(out)
+    types = bytes(data[ints + 4:ints + 4 + n]) + b"\xC1"
+    out += b"\xC0" + (n + 1).to_bytes(3, "big") + types + b"\0" * (-len(types) % 4)
+    out += data[ints + 4 + (n + 3 & ~3):ints + 4 + (n + 3 & ~3) + 4 * n] + struct.pack(">I", entry_at)
+    struct.pack_into(">I", out, int_at, array_at)
+    meta = fields(top["MetaData"][1])
+    for key in ("AllDataSaveOffset", "AllDataSaveSize"):
+        if key not in meta or meta[key][0] != 0xD1:
+            raise ValueError("the list's MetaData has no number %s" % key)
+        struct.pack_into(">I", out, meta[key][2], meta[key][1] + 8)
+    for key in ("SaveDataOffsetPos", "SaveDataSize"):
+        if key not in meta or data[meta[key][1]] != 0xC0 or not count(meta[key][1]):
+            raise ValueError("the list's MetaData has no list %s" % key)
+        arr = meta[key][1]
+        first = arr + 4 + (count(arr) + 3 & ~3)
+        struct.pack_into(">I", out, first, u32(first) + 8)
+    return bytes(out)
+
+
+def ap_get_items(receive):
+    """the items the game may be sent ({Archipelago's name: our item}, the game file's "receive"): each without a key's tag
+    (its dungeon: the game's side credits it), with every tier of a family one of them is in (the game's side gives the
+    family's next), sorted; another player's item and nothing never"""
+    items = {item.split("@")[0] for item in receive.values() if item}
+    for family in AP_FAMILIES:
+        if items & set(family):
+            items |= set(family)
+    items.discard(AP_ITEM)
+    return sorted(items)
+
+
+def ap_get_flow(song_raw, items, get_raw):
+    """(AP_GET's flow as bytes, {item: its event}), made in a copy of the game's EPONA_SONG_FLOW unpacked (its file's
+    settings): an entry point per item, AP_GET and a number, its one step a call of AP_GET_FROM naming the item. Its
+    members are the get scene's own (get_raw: AP_GET_FROM's file unpacked; those of the whole flow, AP_GET_MEMBERS): a flow
+    calling it with none started and gave nothing (seen without a window 2026-12-04). ValueError: not those files, or no item"""
+    import copy
+    import io
+    if not items:
+        raise ValueError("no item to give")
+    evfl = evfl_module()
+    own = evfl.EventFlow()
+    own.read(song_raw)
+    f = own.flowchart
+    if f is None or f.name != "Dm_SY_Ocarina_EponaSong":
+        raise ValueError("not the game's Epona's Song flow")
+    get = evfl.EventFlow()
+    get.read(get_raw)
+    if get.flowchart is None or get.flowchart.name != AP_GET_FROM[0]:
+        raise ValueError("not the game's %s flow" % AP_GET_FROM[0])
+    members = [copy.deepcopy(m) for m in get.flowchart.actors if not m.identifier.sub_name and m.identifier.name in AP_GET_MEMBERS]
+    if sorted(m.identifier.name for m in members) != sorted(AP_GET_MEMBERS):
+        raise ValueError("%s's flow lacks some of %s" % (AP_GET_FROM[0], ", ".join(AP_GET_MEMBERS)))
+    own.name = f.name = AP_GET
+    f.actors, f.events, f.entry_points = members, [], []
+    events = {}
+    for k, item in enumerate(items):
+        name = "%s%03d" % (AP_GET, k)
+        step = evfl.Event()
+        step.name = name + "_0"
+        step.data = evfl.event.SubFlowEvent()
+        step.data.res_flowchart_name, step.data.entry_point_name = AP_GET_FROM
+        c = evfl.Container()
+        c.data.update(ActorName=OCARINA_HELD.get(item, item), IsNpcEventStarter=False)   # (an ocarina: its held item, as a gift's: bug 162)
+        step.data.params = c
+        step.data.nxt.v = None
+        f.events.append(step)
+        entry = evfl.EntryPoint(name)
+        entry.main_event.v = step
+        entry._sub_flow_event_indices.append(k)   # (the calls an entry makes are listed in it: without, the call did nothing)
+        f.entry_points.append(entry)
+        events[item] = name
+    out = io.BytesIO()
+    own.write(out)
+    return out.getvalue(), events
+
+
+def ap_get_rows(data, analyzed, events):
+    """An event table (EVENT_TABLES: analyzed False the settings', True the analyzed one's) with a row for each event of
+    `events` ({item: event}), copied from EPONA_TEMPLATE's as own_event_rows makes one: AP_GET's file and the event's entry
+    point; in the analyzed table the flows its step calls (AP_GET_SUBFLOWS). The new bytes. ValueError: no such row, or an
+    event there already"""
+    tree, version = byml_parse(data)
+    if tree is None or tree[0] != "array":
+        raise ValueError("an event table that is not a list of rows")
+    by = {r[1]["__RowId"][1]: r for r in tree[1] if r[0] == "dict" and "__RowId" in r[1]}
+    if EPONA_TEMPLATE not in by or set(events.values()) & set(by):
+        raise ValueError("the table has no row of %s, or one of %s's events already" % (EPONA_TEMPLATE, AP_GET))
+    if not analyzed and "EventSettingComponentList" not in by.get(AP_GET_SETTING_FROM, ("", {}))[1]:
+        raise ValueError("the table has no settings' list of %s" % AP_GET_SETTING_FROM)
+    rows = list(tree[1])
+    for name in sorted(events.values()):
+        row = collections.OrderedDict(by[EPONA_TEMPLATE][1])
+        row["__RowId"] = ("string", name)
+        if analyzed:
+            row["SubFlowList"] = ("array", [("string", s) for s in AP_GET_SUBFLOWS])
+        else:
+            row["FlowchartFileName"] = ("string", "Work/Event/EventFlow/%s.evfc" % AP_GET)
+            row["EntryPointName"] = ("string", name)
+            if "Dm_SY_Ocarina" in by and "EventBaseSetting" in by["Dm_SY_Ocarina"][1]:
+                row["EventBaseSetting"] = by["Dm_SY_Ocarina"][1]["EventBaseSetting"]
+            # (FlowchartEvent_WithSmallObject: the event may make the item Link holds up; with the plain FlowchartEvent
+            #  the call started and nothing was shown or given, seen without a window 2026-12-04)
+            row["EventSettingComponentList"] = by[AP_GET_SETTING_FROM][1]["EventSettingComponentList"]
+        rows.append(("dict", row))
+    rows.sort(key=lambda r: r[1]["__RowId"][1])
+    return byml_build(("array", rows), version)
+
+
+def ap_event_lines(events):
+    """AP_EVENTS' lines: the count's name, then <item>|<its event>"""
+    return (["# Archipelago: the saved count of items given from rando/ap_inbox.txt, then each item's event (host/hos_main.c oot_ap_mailbox)",
+             "count %s" % AP_RECEIVED] + ["%s|%s" % (item, event) for item, event in sorted(events.items())])
+
+
 def place(rng, spots, which, keys_mode, needs=None, bound=None, only=None, apart=(), holds=None, counted=False, fixed_more=(), loose=frozenset(), even=frozenset(), only_misses=False):
     """What each chest holds. spots: {hash: (area, item, is a dungeon's chest, why it stays or None)}, in a fixed order.
     needs: {hash: what the chest asks for} for the logic, or None: no logic.
@@ -13789,6 +13991,8 @@ def main():
                 new = always_exp(new if new is not None else was)   # (the same file: ALWAYS_EXP, for the Bombchu Shop and Bowling)
                 new = masks_open(new)   # (the same file: every mask from the Happy Mask Shop, MASK_EXPS)
                 new = enum_default(new)   # (the same file: the mask salesman's trade done, MASK_TRADE)
+                if a.ap_placements:   # (the same file: Archipelago's count of items given, kept in the save: AP_RECEIVED)
+                    new = gamedata_add_int(new, AP_RECEIVED)
             except Exception as e:
                 sys.exit("%s: %s. Nothing written." % (n, e))
             flag_files[FLAG_LIST + "/" + n] = new
@@ -14030,6 +14234,24 @@ def main():
     except (OSError, ValueError, struct.error, ImportError) as e:
         sys.exit("the Gerudo's Card's event: %s. Nothing written." % e)
     print("The Gerudo's Card: held, it takes the quest %s to %s (the event %s)" % (GERUDO_CARD_QUEST, GERUDO_CARD_STEP, GERUDO_CARD_EVENT))
+    ap_events = {}
+    if a.ap_placements:   # (Archipelago: an event of our own giving each item the room may send, AP_GET; the game's side asks for them)
+        try:
+            with open(a.ap_placements, encoding="utf-8") as f:
+                receive = json.load(f).get("receive") or {}
+            gift_files[AP_GET_FLOW], ap_events = ap_get_flow(unpack(open(os.path.join(romfs, *EPONA_SONG_FLOW.split("/")), "rb").read(), zs, dicts),
+                                                             ap_get_items(receive),
+                                                             unpack(open(os.path.join(romfs, "Event", "EventFlow", AP_GET_FROM[0] + ".bfevfl.zs"), "rb").read(), zs, dicts))
+            gift_new.add(AP_GET_FLOW[:-3])
+            held_used |= set(ap_events) & set(OCARINA_HELD)   # (their held items are made, as for a gift)
+            for rel, analyzed in zip(EVENT_TABLES, (False, True)):
+                was = gift_files[rel] if rel in gift_files else unpack(open(os.path.join(romfs, *rel.split("/")), "rb").read(), zs, dicts)
+                gift_files[rel] = ap_get_rows(was, analyzed, ap_events)
+            for rel in (AP_GET_FLOW,) + EVENT_TABLES:
+                gift_sizes[rel[:-3]] = len(gift_files[rel])
+        except (OSError, ValueError, struct.error, ImportError) as e:
+            sys.exit("Archipelago, the items sent: %s. Nothing written." % e)
+        print("Archipelago: %d items another world may send have an event of their own giving them (%s)" % (len(ap_events), AP_GET))
     if a.triforce or os.environ.get("RANDO_TEST_TRIFORCE"):   # (Triforce Hunt's win event, asked for by the game's side at the last piece required: oot_triforce_hunt; or a test's, by HOS_OOT_TEST_EVENT)
         try:
             ganon = gift_files[GANON_FLOW] if GANON_FLOW in gift_files else unpack(open(os.path.join(romfs, *GANON_FLOW.split("/")), "rb").read(), zs, dicts)
@@ -15505,6 +15727,8 @@ def main():
     if a.ap_placements:   # (Archipelago: the checks holding another player's item, for the client: AP_FILE)
         with open(os.path.join(mod, AP_FILE), "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(ap_lines(ap_foreign)) + "\n")
+        with open(os.path.join(mod, AP_EVENTS), "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(ap_event_lines(ap_events)) + "\n")
     with open(os.path.join(mod, CHECKS), "w", encoding="utf-8", newline="\n") as f:   # (for the Tracker tab's Go there)
         skull_need = skull_asks
         line_ids = []

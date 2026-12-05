@@ -47,9 +47,9 @@ its window). It connects as the game file's slot and looks at the game folder on
   room), or a record of another seed.
 - **Items:** every item the room sends (the other players' finds and the starting items) is written, whole each time, to
   `rando/ap_inbox.txt`: `<n>|<the game's item>|<who sent it>|<its name>`, a key with its dungeon (`@FireTemple`).
-  **The game's side is still to come:** giving the items past a count kept in the save.
-- **Goal:** a Triforce Hunt is won when the record holds the pieces asked for (as the game counts them); Ganon's goal
-  waits for the game's side.
+  The game gives them (below).
+- **Goal:** a Triforce Hunt is won when the pieces of the checks found and those other worlds sent are the number asked
+  for (as the game counts them); Ganon's goal is still to come.
 
 `willow_woods/mailbox.py` reads and writes those files without Archipelago (`tests/test_ap_mailbox.py`). Tried
 2026-12-04 on this PC with a local room (Archipelago's MultiServer, the owner's settings and ChecksFinder) and a
@@ -59,6 +59,28 @@ the room gave it), and all 25 items ChecksFinder's checks held for us came into 
 The list leaves out the child's copy of a Gerudo Valley chest no child reaches (it is not on the Tracker either), and
 the rainy Kakariko's windmill chest, there only for a while, takes no other player's item anyone needs. Lists made
 before (version 4) are refused: make them again with `--ap-export`.
+
+## The game gives the mailbox's items (2026-12-04)
+
+A seed of an Archipelago game has two things more (`rando_seed.py`, `AP_GET`): a whole number of its own in the save,
+`WillowApReceived`, the count of the mailbox's items given so far (added to the game's list of flags, the save 8 bytes
+larger), and an event for each item the room may send, `WillowApGet000`..., which plays the game's own "You got" scene
+with that item (`mods/rando-seed/ap_events.txt` lists them). The game (`host/hos_main.c`, `oot_ap_mailbox`) looks at
+the mailbox each second and gives the item of the save's count, one at a time, when no event plays and no map loads:
+
+- the count is raised in the save as the item is added, so a save loaded again is given what it lacks and nothing twice;
+- the Tracker marks no check for it;
+- a dungeon's key, map or compass is counted in its dungeon (`@FireTemple`), a ring as its keys;
+- a family's item is the family's next, and its window names that one;
+- a Triforce Piece sent counts with the pieces found (the game's count and the client's);
+- an item with no event (`-`, nothing of this game's) is passed over, and said in the log.
+
+Seen without a window on the test copy, 2026-12-04, with a made-up mailbox of eight: the Hookshot, the Fire Temple's
+key ring (counted there), a red rupee, an unknown item (passed over), a Triforce Piece ("1 of 20"), a second Hookshot
+(the Longshot, named so), the Fairy Ocarina (as its held item: the ocarina itself held up crashes the game, bug 162)
+and the Water Temple's Boss Key; the save that run made, loaded again, said "given 6" of the six it had then and was
+given nothing. Not tried: a real room with the game open, a map change in the middle of a give, who sent an item said on
+the screen (only the log says it), Ganon's goal. Not in the owner's game.
 
 ## How it gets its checks
 
