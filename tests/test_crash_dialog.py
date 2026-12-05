@@ -70,7 +70,26 @@ static void facts_of(const char *path, HosCrashLog *f) {
     }
     free(text);
 }
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+/* (main's argv is in the ANSI code page on Windows, which cannot hold every argument the checks pass: the game's strings are
+   UTF-8, so the fixture takes its arguments as UTF-8 from the wide command line) */
+static char **utf8_argv(int *argc) {
+    wchar_t **w = CommandLineToArgvW(GetCommandLineW(), argc);
+    char **out = calloc((size_t)*argc + 1, sizeof *out);
+    for (int i = 0; w && out && i < *argc; i++) {
+        const int n = WideCharToMultiByte(CP_UTF8, 0, w[i], -1, NULL, 0, NULL, NULL);
+        out[i] = malloc((size_t)n);
+        WideCharToMultiByte(CP_UTF8, 0, w[i], -1, out[i], n, NULL, NULL);
+    }
+    return out;
+}
+#endif
 int main(int argc, char **argv) {
+#ifdef _WIN32
+    argv = utf8_argv(&argc);
+#endif
     const char *cmd = argv[1];
     if (!strcmp(cmd, "args")) {
         HosCrashArgs a;
@@ -605,7 +624,7 @@ def logic_checks(exe, menu, tmp, form):
     ini = tmp / "hookshot_crash.ini"
     for text, want in (("send=1\n", 1), ("  send=1 \r\n", 1), ("x=2\nsend=1", 1), ("send=0\n", 0), ("send=10\n", 0),
                        ("#send=1\n", 0), ("", 0)):
-        ini.write_text(text, encoding="utf-8")
+        ini.write_text(text, encoding="utf-8", newline="")
         assert int(run(exe, "autosend", ini)) == want, repr(text)
     # (the crash's lines as the relay's signature reads them: folders off the modules, the place's module in its characters,
     # the rows of the game's memory left out)
@@ -640,25 +659,25 @@ def logic_checks(exe, menu, tmp, form):
     assert run(exe, "answer", 502, "", issue).startswith("0|1||"), "a server error: try again"
     assert run(exe, "answer", 0, "", issue).startswith("0|1||Not sent: couldn't reach"), "no answer: try again"
     headers = tmp / "headers.txt"
-    headers.write_text("HTTP/1.1 301 Moved\r\nLocation: x\r\n\r\nHTTP/2 201 \r\ncontent-type: application/json\r\n", encoding="utf-8")
+    headers.write_text("HTTP/1.1 301 Moved\r\nLocation: x\r\n\r\nHTTP/2 201 \r\ncontent-type: application/json\r\n", encoding="utf-8", newline="")
     assert run(exe, "status", headers).strip() == "201", "the last answer's status"
-    headers.write_text("", encoding="utf-8")
+    headers.write_text("", encoding="utf-8", newline="")
     assert run(exe, "status", headers).strip() == "0"
     print("PASS: Report automatically: the stamp's addresses, offered once, the report's lines cleaned, the answer's words")
 
     # out of memory: the game's cgroup's memory.events, and the helper out of the game's scope
     cg = tmp / "cgroup.txt"
-    cg.write_text("0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-flatpak-x-1.scope\n", encoding="utf-8")
+    cg.write_text("0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-flatpak-x-1.scope\n", encoding="utf-8", newline="")
     assert run(exe, "cgevents", cg).strip() == \
         "1 /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/app-flatpak-x-1.scope/memory.events"
-    cg.write_text("0::/\n", encoding="utf-8")
+    cg.write_text("0::/\n", encoding="utf-8", newline="")
     assert run(exe, "cgevents", cg).strip() == "1 /sys/fs/cgroup/memory.events", "the root cgroup"
-    cg.write_text("12:memory:/x\n", encoding="utf-8")
+    cg.write_text("12:memory:/x\n", encoding="utf-8", newline="")
     assert run(exe, "cgevents", cg).split()[0] == "0", "cgroup v1 only: no count"
     ev = tmp / "memory.events"
-    ev.write_text("low 0\nhigh 0\nmax 12\noom 3\noom_kill 2\noom_group_kill 0\n", encoding="utf-8")
+    ev.write_text("low 0\nhigh 0\nmax 12\noom 3\noom_kill 2\noom_group_kill 0\n", encoding="utf-8", newline="")
     assert run(exe, "oomkills", ev).strip() == "2"
-    ev.write_text("low 0\n", encoding="utf-8")
+    ev.write_text("low 0\n", encoding="utf-8", newline="")
     assert run(exe, "oomkills", ev).strip() == "-1"
     dialog = (ROOT / "host/hos_crash_dialog.c").read_text(encoding="utf-8")
     helper_fn = dialog[dialog.index("static int helper(const HosCrashArgs *a) {"):]
@@ -691,7 +710,7 @@ def logic_checks(exe, menu, tmp, form):
     # the log: what it says, the stage
     def facts(*lines):
         path = tmp / "facts.txt"
-        path.write_text("".join(l + "\n" for l in lines), encoding="utf-8")
+        path.write_text("".join(l + "\n" for l in lines), encoding="utf-8", newline="")
         out = run(exe, "log", path).splitlines()
         values = dict(kv.split("=") for kv in out[0].split())
         values.update(line.split("=", 1) for line in out[1:])
@@ -756,12 +775,12 @@ def logic_checks(exe, menu, tmp, form):
         lines = ["Hookshot %s record 1" % kind, "version: v3.1.0", "run_id: " + RUN, "when: 20261114T101112Z"]
         lines += ["%s: %s" % kv for kv in values.items()] + ["record_complete: yes"]
         path = tmp / ("record-%d.txt" % len(list(tmp.glob("record-*.txt"))))
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="")
         return path
 
     def log(*lines):
         path = tmp / ("log-%d.txt" % len(list(tmp.glob("log-*.txt"))))
-        path.write_text("".join(l + "\n" for l in head + list(lines)), encoding="utf-8")
+        path.write_text("".join(l + "\n" for l in head + list(lines)), encoding="utf-8", newline="")
         return path
 
     def verdict(rec, lg, have=0, code=0, replaced=0, send=0):
@@ -834,7 +853,7 @@ def logic_checks(exe, menu, tmp, form):
               "C:\\Users\\Private Users\\x", "[hos host] vk: pipeline cache C:\\USERS\\PRIVATE USER\\AppData\\x.bin"]
     for home, user, windows, sample in ((home_l, user_l, 0, lines), (win_home, win_user, 1, wlines), (home_l + "/", user_l, 0, lines)):
         path = tmp / "redact.txt"
-        path.write_text("".join(l + "\n" for l in sample), encoding="utf-8")
+        path.write_text("".join(l + "\n" for l in sample), encoding="utf-8", newline="")
         ours = run(exe, "redact", home, user, windows, path)
         theirs = run(menu, home, user, windows, path)
         assert ours == theirs, (ours, theirs)
@@ -862,7 +881,9 @@ def logic_checks(exe, menu, tmp, form):
     q = parse_qs(urlsplit(url).query)
     assert ("track" not in q, q["where"], q["settings"]) == (True, ["Kokiri Forest"], ["ultrawide=1\n"]), q
     template = (ROOT / ".github/ISSUE_TEMPLATE/1-game-problem.yml").read_text(encoding="utf-8")
-    for option in ("Release", "Release candidate", "Nightly", "Built from source", "Crash, freeze or black screen"):
+    # (the fork's GitHub form has no release-track dropdown, so the link fills none: hos_crash_issue_url drops the track)
+    assert "id: track" not in template, "the form has a track field again: the link should fill it"
+    for option in ("Crash, freeze or black screen",):
         assert re.search(r"^\s+- " + re.escape(option) + r"$", template, re.M), "the form's dropdowns have " + option
     long_url = run(exe, "url", "T", "v1", "G", "S", "w" * 3000).strip()
     assert len(long_url) <= 2000 and "what" not in parse_qs(urlsplit(long_url).query) and "&version=v1" in long_url, \

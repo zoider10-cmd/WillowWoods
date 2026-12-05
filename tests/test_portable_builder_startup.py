@@ -43,7 +43,8 @@ def main():
         env.update(DOTNET_ROOT=str(runtime_root), DOTNET_ROOT_X64=str(runtime_root), DOTNET_MULTILEVEL_LOOKUP="0")
         runtime = json.loads((app / "HookshotBuilder.runtimeconfig.json").read_text(encoding="utf-8"))["runtimeOptions"]
         assert "includedFrameworks" in runtime and "framework" not in runtime and "frameworks" not in runtime
-        assert (app / "coreclr.dll").is_file() and not (app / "PresentationFramework.dll").exists()   # (no WPF: no window)
+        # (the fork's Builder keeps its WPF window: self-contained, so its WPF comes in the package, as .NET does)
+        assert (app / "coreclr.dll").is_file() and (app / "PresentationFramework.dll").is_file()
         # The authored tools fixture uses the trusted interpreter running this check, not another PATH entry.
         env["PATH"] = str(Path(os.sys.executable).parent) + os.pathsep + env.get("PATH", "")
         scenarios = 0

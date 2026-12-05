@@ -224,8 +224,11 @@ def wiring():
     listed = re.search(r"prefixes\[\] = \{([^}]*)\}", report[report.index("std::string switches("):]).group(1)
     check(listed == allowed, "the report lists switches by %s, hookshot_env.txt takes %s" % (listed, allowed))
     form = (ROOT / ".github" / "ISSUE_TEMPLATE" / "1-game-problem.yml").read_text(encoding="utf-8")
-    check(not (ROOT / ".github" / "ISSUE_TEMPLATE").exists(), "the GitHub issue forms are back beside Forgejo's")
-    for label in ("Hookshot version", "Where in the game", "Graphics card and driver version", "CPU, RAM and operating system",
+    # (Willow Woods takes its reports on GitHub: the report links the GitHub form above, never Forgejo's .forgejo/ISSUE_TEMPLATE)
+    check("git.magicbean.dev" not in report and ".forgejo" not in report,
+          "the report links Forgejo's issue forms, not the GitHub ones Willow Woods takes reports on")
+    # (the form asks for the Willow Woods version since 05df94a8; report.txt's section is still "Hookshot version")
+    for label in ("Willow Woods version", "Where in the game", "Graphics card and driver version", "CPU, RAM and operating system",
                   "Changes from the defaults", "hookshot_log.txt", "Screenshots or video"):
         check("label: " + label + "\n" in form, "the issue form has no field " + label)
     # (every field the link fills is one of the form's, by the name GitHub reads: <id>=)

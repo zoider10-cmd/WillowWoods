@@ -1,6 +1,9 @@
 """The update tracks (release, release candidate, nightly): which track a version is on and the version order, the same in
-the game's update check (host/hos_update.c, compiled here from its own text), the setup (builder/setup/setup.c) and the
-Linux updater (builder/linux/linux_update.py). Updater.cs has the same rules and is checked by the Windows CI build."""
+the setup (builder/setup/setup.c, compiled here from its own text) and the Linux updater (builder/linux/linux_update.py).
+Updater.cs has the same rules and is checked by the Windows CI build.
+
+The game's own update check (host/hos_update.c) is this fork's (Willow Woods): it has no tracks, asks for Willow Woods' newest
+release and offers it only when its numbers are newer than the folder's (not_newer, compiled here from its own text)."""
 import os
 from pathlib import Path
 import subprocess
@@ -23,6 +26,11 @@ TRACKS = [
     ("v2.1.0-rc.1-3-g1a2b3c4", "nightly"), ("v2.1.0-rc.1-0-g1a2b3c4", "nightly"), ("v2.0.14-12-gabcdef01", "nightly"),
     ("v2.0.5-3-g1a2b3c4-dirty", "nightly"),
 ]
+# (the game's update check, not_newer: newer, older by their numbers; a version with more numbers after the same ones is newer)
+GAME_ORDER = [
+    ("v0.1.14", "v0.1.13"), ("v0.1.10", "v0.1.9"), ("v0.2", "v0.1.14"), ("v1.0.0", "v0.9.9"), ("v0.1.1", "v0.1"),
+    ("mako-3.5-mq-test", "mako-3.4.1"),
+]
 # newer, older (semver: a release candidate before its release, rc.N by number)
 ORDER = [
     ("v2.1.0-rc.2", "v2.1.0-rc.1"), ("v2.1.0-rc.10", "v2.1.0-rc.9"), ("v2.1.0", "v2.1.0-rc.2"), ("v2.1.0-rc.1", "v2.0.14"),
@@ -36,28 +44,19 @@ LIST = """[{"tag_name":"nightly","draft":false},{"tag_name":"rc","draft":false,"
 
 FIXTURE = r"""
 #include <stdio.h>
-/* PORTABLE */
+/* GAME */
 /* SETUP */
 int main(int argc, char **argv) {
-    if (argc == 3 && argv[1][0] == 'n') return printf("%d %d\n", nightly_version(argv[2]), nightly_tag(argv[2])), 0;
-    if (argc == 4 && argv[1][0] == 'o') return printf("%d\n", newer_version(argv[2], argv[3])), 0;
-    if (argc == 3 && argv[1][0] == 'l') {
-        char tag[128] = "";
-        FILE *f = fopen(argv[2], "rb");
-        static char body[1 << 16];
-        body[fread(body, 1, sizeof body - 1, f)] = 0;
-        fclose(f);
-        return printf("%s\n", newest_tag(body, tag, sizeof tag) ? tag : "-"), 0;
-    }
+    if (argc == 3 && argv[1][0] == 'n') return printf("%d\n", nightly_tag(argv[2])), 0;
+    if (argc == 4 && argv[1][0] == 'g') return printf("%d\n", not_newer(argv[2], argv[3])), 0;
     return 2;
 }
 """
 
 
-def portable(source):
-    start = source.index("#if defined(_WIN32) || defined(__linux__)")
-    end = source.index("#endif", source.index("static int newest_tag("))
-    return source[start:end].replace("#if defined(_WIN32) || defined(__linux__)", "", 1)
+def game_part(source):
+    start = source.index("static int not_newer(")
+    return source[start:source.index("\n}\n", start) + 3]
 
 
 def setup_part(source):
@@ -72,8 +71,8 @@ class Tracks(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix="hookshot-tracks-")
         folder = Path(cls.tmp.name)
-        code = FIXTURE.replace("/* PORTABLE */", "#include <ctype.h>\n#include <stdlib.h>\n#include <string.h>\n" +
-                               portable((ROOT / "host/hos_update.c").read_text(encoding="utf-8")))
+        code = FIXTURE.replace("/* GAME */", "#include <ctype.h>\n#include <stdlib.h>\n#include <string.h>\n" +
+                               game_part((ROOT / "host/hos_update.c").read_text(encoding="utf-8")))
         code = code.replace("/* SETUP */", setup_part((ROOT / "builder/setup/setup.c").read_text(encoding="utf-8")))
         (folder / "t.c").write_text(code, encoding="utf-8")
         cls.exe = str(folder / "t")
@@ -89,28 +88,26 @@ class Tracks(unittest.TestCase):
     def test_the_track_of_a_version(self):
         for version, track in TRACKS + [("nightly", "release"), ("rc", "release"), ("dev", "release")]:
             self.assertEqual(linux_update.track_of(version), track, version)
-            nightly = "1" if track == "nightly" else "0"
-            self.assertEqual(self.c("n", version), [nightly, nightly], version)
+            self.assertEqual(self.c("n", version), ["1" if track == "nightly" else "0"], version)
 
     def test_semver_order(self):
         for newer, older in ORDER:
             self.assertGreater(linux_update.release_key(newer), linux_update.release_key(older), (newer, older))
-            self.assertEqual(self.c("o", newer, older), ["1"], (newer, older))
-            self.assertEqual(self.c("o", older, newer), ["0"], (older, newer))
-            self.assertEqual(self.c("o", newer, newer), ["0"])
+
+    def test_the_game_offers_only_a_newer_release(self):
+        for newer, older in GAME_ORDER:
+            self.assertEqual(self.c("g", newer, older), ["0"], (newer, older))   # (newer: offered)
+            self.assertEqual(self.c("g", older, newer), ["1"], (older, newer))   # (older: never offered)
+            self.assertEqual(self.c("g", newer, newer), ["1"], newer)
+        self.assertEqual(self.c("g", "nightly", "v0.1.14"), ["0"])   # (no numbers: not ruled out by them)
 
     def test_the_newest_release_candidate_or_release(self):
-        path = Path(self.tmp.name) / "list.json"
-        path.write_text(LIST, encoding="utf-8")
-        self.assertEqual(self.c("l", str(path)), ["v2.1.0-rc.10"])
         self.assertIsNone(linux_update.release_key("rc"))
         self.assertEqual(linux_update.newest_release(["rc", "nightly"]), None)
         get = lambda url: LIST.encode() if url == linux_update.RELEASES_API else b"{}"   # noqa: E731
         self.assertEqual(linux_update.latest_tag(get, "rc"), "v2.1.0-rc.10")
         # (its version's release ships: the release is the newest)
         released = LIST.replace("v2.0.14", "v2.1.0")
-        path.write_text(released, encoding="utf-8")
-        self.assertEqual(self.c("l", str(path)), ["v2.1.0"])
         self.assertEqual(linux_update.latest_tag(lambda url: released.encode(), "rc"), "v2.1.0")
 
     def test_each_track_asks_its_own_release(self):
@@ -151,13 +148,11 @@ class Tracks(unittest.TestCase):
         self.assertEqual(linux_update.choose_mode(None, "v2.1.0-rc.1", "v2.0.14", False, False, True), "update-builder")
         self.assertEqual(linux_update.choose_mode("v2.1.0-rc.1", "v2.1.0-rc.1", "v2.1.0-rc.2", False, True), "update-game")
 
-    def test_the_game_offers_a_release_candidate_only_a_newer_one(self):
+    def test_the_game_asks_willow_woods_and_skips_what_is_not_newer(self):
         source = (ROOT / "host/hos_update.c").read_text(encoding="utf-8")
-        guard = "if (strchr(have, '-') && !nightly_version(have) && !newer_version(tag, have)) return;"
-        self.assertEqual(source.count(guard), 2)   # (Windows and Linux)
-        # and a release (or one) newer than the latest is offered nothing: a test build of the next release, not the last one
-        self.assertEqual(source.count("if (!nightly_version(have) && newer_version(have, tag)) return;"), 2)
-        self.assertEqual(source.count("if (!latest_tag(have, tag, sizeof tag)) {"), 2)
+        # (Windows and Linux: the same release, a skipped one, or one not newer than the folder's is offered nothing)
+        self.assertEqual(source.count("!strcmp(tag, have) || !strcmp(tag, skipped) || not_newer(tag, have)"), 2)
+        self.assertIn('#define UPDATE_PATH L"/repos/zoider10-cmd/WillowWoods/releases?per_page=1"', source)
 
 
 if __name__ == "__main__":

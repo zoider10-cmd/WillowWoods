@@ -233,7 +233,22 @@ def launcher_side(tmp):
     got = pr.send_waiting(str(f7), url="http://127.0.0.1:9/perf", timeout=2)
     check(got["left"] == 3 and len(list((f7 / pr.PENDING).glob("*.json"))) == 3, "not reached: everything stays")
 
-    check(pr.ENDPOINT.startswith("https://") and pr.ENDPOINT.endswith("/perf"), "the relay's address from addresses.ini")
+    # (the fork's nx2/addresses.ini leaves perf_reports empty on purpose: nothing of its players goes to another project's
+    # services. The address is still addresses.ini's alone; when one is set it is the relay's https .../perf, and while it is
+    # empty nothing is sent and everything waits)
+    configured = addresses.address("perf_reports")
+    check(pr.ENDPOINT == configured and (not configured or pr.ENDPOINT.startswith("https://") and pr.ENDPOINT.endswith("/perf")),
+          "the relay's address from addresses.ini")
+    if not configured:
+        f11 = game_folder(tmp, "no address")
+        saved = os.environ.pop("HOOKSHOT_PERF_URL", None)
+        try:
+            got = pr.send_waiting(str(f11), timeout=2)
+        finally:
+            if saved is not None:
+                os.environ["HOOKSHOT_PERF_URL"] = saved
+        check(got == {"sent": 0, "refused": 0, "left": 3} and len(list((f11 / pr.PENDING).glob("*.json"))) == 3,
+              "no address in addresses.ini: nothing sent, everything stays (%s)" % got)
     check(not re.search(r"[\"']https?://", (ROOT / "nx2" / "perf_report.py").read_text(encoding="utf-8")),
           "no address in nx2/perf_report.py's code")
     ini = Path(tmp, "addresses.ini")

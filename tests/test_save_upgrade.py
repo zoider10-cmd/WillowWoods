@@ -36,6 +36,8 @@ def check(ok, what):
 SCRIPT = r'''
 $ErrorActionPreference = "Stop"
 [Reflection.Assembly]::LoadFile($args[0]) | Out-Null
+# (the game closed, whatever runs on this PC: a game open now would refuse every change, as tests/launcher_seeds does)
+[SaveSlots]::GameOpen = [Func[bool]]{ $false }
 $dir = $args[1]
 function Say($what, $value) { Write-Output ("{0}={1}" -f $what, $value) }
 function Put($rel, $text) {
