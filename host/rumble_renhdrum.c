@@ -13,7 +13,8 @@
 #include <windows.h>
 #include "../third_party/renhdrum/include/renhdrum.h"
 
-#define RH_ABI 0x000500u            /* include/renhdrum.h's RENHDRUM_VERSION: any 0.5.x keeps its ABI */
+#define RH_ABI 0x000702u            /* include/renhdrum.h's RENHDRUM_VERSION: its RENHDRUM_ABI_COMPATIBLE takes the same
+                                       major version, this one or newer */
 #define RH_STALE_NS 250000000LL     /* a side the game stopped sending to goes silent: the DSPs hold their last value */
 #define RH_TEST_AMP 0.5f
 #define RH_FREQ_LOW 160.0f          /* the game's own when it sends none */
@@ -114,9 +115,9 @@ int rh_load(void) {
     RH_FUNCS(X)
 #undef X
     const uint32_t v = rh.version();
-    if ((v & 0xFFFF00u) != (RH_ABI & 0xFFFF00u)) {
-        why("it is version %u.%u.%u, this build wants %u.%u", (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF,
-            (RH_ABI >> 16) & 0xFF, (RH_ABI >> 8) & 0xFF);
+    if ((v >> 16) != (RH_ABI >> 16) || v < RH_ABI) {   /* (RENHDRUM_ABI_COMPATIBLE) */
+        why("it is version %u.%u.%u, this build wants %u.%u.%u or a newer %u.x", (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF,
+            (RH_ABI >> 16) & 0xFF, (RH_ABI >> 8) & 0xFF, RH_ABI & 0xFF, (RH_ABI >> 16) & 0xFF);
         FreeLibrary(m);
         return 0;
     }

@@ -135,8 +135,8 @@ pub fn hd_encode_side(
     let hf_round = ((freq_high as f64 / 10.0).log2() * 32.0).round_ties_even() as i32;
     let lf_round = ((freq_low as f64 / 10.0).log2() * 32.0).round_ties_even() as i32;
 
-    let hf = (hf_round - 0x60) * 4;
-    let lf = lf_round - 0x40;
+    let hf = hf_round.saturating_sub(0x60).saturating_mul(4);
+    let lf = lf_round.saturating_sub(0x40);
 
     let hf = hf.clamp(0x00, 0x1FC);
     let lf = lf.clamp(0x01, 0x7F);
@@ -234,6 +234,22 @@ pub fn hd_is_small_change(old_packet: &[u8], new_packet: &[u8], level: &HdBtLeve
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hd_amp_index_never_decreases() {
+        let mut prev = 0usize;
+        for i in 0..=150 {
+            let v = hd_amp_index(i as f32 * 0.001);
+            assert!(v >= prev, "small range i {i}");
+            prev = v;
+        }
+        prev = 0;
+        for i in 0..=10_000 {
+            let v = hd_amp_index(i as f32 / 10_000.0);
+            assert!(v >= prev, "full range i {i}");
+            prev = v;
+        }
+    }
 
     fn encode(amp_low: f32, freq_low: f32, amp_high: f32, freq_high: f32) -> [u8; 4] {
         let mut dst = [0u8; 4];

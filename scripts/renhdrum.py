@@ -7,7 +7,7 @@ pinned-Rust download replaced by the Rust installed on this PC (rustup: ~/.cargo
     python -I scripts/renhdrum.py build [--target windows|linux] [--llvm-mingw <folder>] [--linker <cc>] [--out <file>]
     python -I scripts/renhdrum.py check <file>
 
-`build` compiles third_party/renhdrum (RenHDrum v0.5.0, MIT OR Apache-2.0). Its one build dependency, the cc crate (and the
+`build` compiles third_party/renhdrum (RenHDrum v0.7.2, MIT OR Apache-2.0). Its one build dependency, the cc crate (and the
 two crates cc needs), comes from crates.io, checked by the SHA-256 its Cargo.lock records (cargo --locked); its build.rs
 compiles libopus 1.5.2 into the library from third_party/opus, with the C compiler that links it:
 - windows (the default on Windows): x86_64-pc-windows-gnullvm, linked by llvm-mingw, the one the game is built with

@@ -200,7 +200,7 @@ class Ships(unittest.TestCase):
                   "LICENSE-MIT", "LICENSE-APACHE"):
             self.assertTrue((here / f).is_file(), f)
         note = (here / "PROVENANCE.md").read_text(encoding="utf-8")
-        self.assertIn("upstream: https://github.com/trzz1214/RenHDrum/archive/refs/tags/v0.5.0.tar.gz", note)
+        self.assertIn("upstream: https://github.com/trzz1214/RenHDrum/archive/refs/tags/v0.7.2.tar.gz", note)
         self.assertRegex(note, r"\nupstream-sha256: [0-9a-f]{64}\n")
         toml = (here / "Cargo.toml").read_text(encoding="utf-8").replace("\r", "")
         self.assertRegex(toml, r"(?m)^\[dependencies\]\n\s*(^\[|\Z)",
@@ -220,15 +220,20 @@ class Ships(unittest.TestCase):
 
     def test_the_module_binds_what_ships(self):
         header = read("third_party/renhdrum/include/renhdrum.h")
-        self.assertIn("#define RENHDRUM_VERSION 0x000500", header)
+        self.assertIn("#define RENHDRUM_VERSION 0x000702", header)
         module = read("host/rumble_renhdrum.c")
         self.assertIn('#include "../third_party/renhdrum/include/renhdrum.h"', module)
-        self.assertIn("#define RH_ABI 0x000500u", module)
+        self.assertIn("#define RH_ABI 0x000702u", module)
         bound = ["renhdrum_" + n for n in re.findall(r"^\s*X\([^,]+, (\w+), \(", module, re.M)]
         self.assertEqual(sorted(bound), sorted(EXPORTS))
         for name in bound:
             self.assertIn(name + "(", header)
         self.assertFalse([n for n in bound if "engine" in n or "settings" in n], "Switch pads keep host/hd_rumble.h")
+
+    def test_newer_compatible_versions(self):
+        # (RENHDRUM_ABI_COMPATIBLE: the same major version, this one or newer; 0.5's exact major.minor check refused 0.7)
+        self.assertIn("#define RENHDRUM_ABI_COMPATIBLE(v)", read("third_party/renhdrum/include/renhdrum.h"))
+        self.assertIn("if ((v >> 16) != (RH_ABI >> 16) || v < RH_ABI) {", read("host/rumble_renhdrum.c"))
 
     def test_loaded_safely(self):
         module = read("host/rumble_renhdrum.c")
@@ -238,7 +243,7 @@ class Ships(unittest.TestCase):
         self.assertIn("SetThreadErrorMode(SEM_FAILCRITICALERRORS", module)
         # (a missing function or another version: not loaded, and every rh_ call does nothing)
         self.assertIn("FreeLibrary(m);", module)
-        self.assertIn("(v & 0xFFFF00u) != (RH_ABI & 0xFFFF00u)", module)
+        self.assertIn("if ((v >> 16) != (RH_ABI >> 16) || v < RH_ABI) {", module)
         for fn in ("void rh_push(", "void rh_tick(", "void rh_ds_triggers(", "int rh_usb_open(", "int rh_bt_open(",
                    "int rh_steam_open(", "int rh_pad_open(", "void rh_shutdown("):
             body = module[module.index(fn):]
