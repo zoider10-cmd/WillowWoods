@@ -64,3 +64,6 @@ _deps/
 .vscode/
 CppProperties.json
 .claude/settings.local.json
+
+# (Willow Woods co-op) Squadala!'s module, server and puppet tool, built here for a release: scripts/coop_release.py gather
+/third_party/squadala/module/
