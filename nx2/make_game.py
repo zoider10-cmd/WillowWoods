@@ -2717,9 +2717,13 @@ INSTALLED_NOTE = ".hookshot_installed.json"   # (in the game folder: what the fi
 # (rando_seed.py CHECK_WAYS), the logic's tables, each check's own rule (DUNGEON_RULES_FILE, DUNGEON_RULES2_FILE,
 # OVERWORLD_RULES_FILE, KEYLESS_FILE; left out before, a player's seed asked as before placement 21), the check rules that
 # come with the tools (USER_RULES_FILES), and evfl, the library it edits flows with, and its licence (Gossip Stone hints,
-# Epona by Epona's Song, the quests' order; left out before, those settings stopped the seed). Every one is needed
+# Epona by Epona's Song, the quests' order; left out before, those settings stopped the seed), and Archipelago's parts: ap_export.py
+# (an Archipelago game's seed), ap_setup.py and the world it packs (a player's files; tests/test_rando_ap_shipped.py). Every one is needed
 RANDO_FILES = ("rando_seed.py", "rando_cosmetics.py", "atlas_ways.json", "ATLAS_NOTICE.txt",
                "dungeon_rules.json", "dungeon_rules_25.json", "dungeon_rules_61.json", "overworld_rules.json", "overworld_rules_61.json", "dungeon_keyless.json", "check_rules.txt",
+               "ap_export.py", "ap_setup.py",
+               ) + tuple("archipelago/willow_woods/" + name for name in (
+                   "__init__.py", "archipelago.json", "client.py", "logic.py", "mailbox.py")
                ) + tuple("evfl/" + name for name in (
                    "LICENSE", "PROVENANCE.md", "__init__.py", "_version.py", "actor.py", "common.py", "container.py", "dic.py",
                    "entry_point.py", "enums.py", "event.py", "evfl.py", "flowchart.py", "repr_util.py", "timeline.py", "util.py"))
