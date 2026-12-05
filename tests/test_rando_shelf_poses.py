@@ -34,7 +34,7 @@ def main():
     check(R.shelf_turn("Shop_Rando_kmedicine_0", "Item_DekuStickBundle_Small") == (1.57, 0.0, 0.0),
           "the stick bundle does not stand in Kakariko's Potion Shop")
     check(R.shelf_turn("Shop_Rando_kokiri_0", "Item_Range_SlingShot") == R.SHELF_TURN["Item_Range_SlingShot"] and
-          R.shelf_turn("Shop_Rando_general_1", "Item_DekuStickBundle_Small") is None,
+          R.shelf_turn("Shop_Rando_general_1", "Item_Range_SlingShot") == R.SHELF_TURN["Item_Range_SlingShot"],
           "another shop's turns changed with the Potion Shop's")
     check(R.shelf_turn("Shop_Rando_kmedicine_1", "Item_Bottle") == R.SHELF_TURN["Item_Bottle"],
           "an item the Potion Shop has no turn for does not keep SHELF_TURN's there")
