@@ -23,9 +23,17 @@ def read(*p):
 
 def main():
     host, menu = read("host", "hos_main.c"), read("gpu", "vk", "vk_menu.cpp")
-    check('!strcmp(name, "DmF_SY_GameOver"), ganon = !strcmp(name, "Defeat_Ganon")' in host and "oot_stats_second();" in host
+    check('!strcmp(name, "DmF_SY_GameOver")' in host and "oot_stats_second(c);" in host
           and '"rando/run_stats.txt"' in host and "if (is_new && hos_rando_on()) oot_stats_event(name);" in host,
           "the game's side does not count the time played, the deaths and Ganon's end")
+    # (bug found 2026-12-04: no event of the game is named Defeat_Ganon (it is the flow's name; the last Ganon's fall is its
+    #  row InsideGanonCastle_Dungeon_BossDie_2), so "finished" stayed 0 for ever (the owner's run_stats.txt). The finish is
+    #  the quest Defeat_Ganon at Complete, which that row's step 27 sets and the save keeps, read each second)
+    second = host[host.index("static void oot_stats_second("):host.index("static void oot_stats_event(")]
+    check("oot_gamedata_enum(c, OOT_STEP_DEFEAT_GANON, &step, 0)" in second and "step == OOT_STATS_GANON_DONE" in second and
+          "#define OOT_STATS_GANON_DONE %du" % S.murmur3(b"Complete") in host and "oot_stats.finished = oot_stats.seconds" in second,
+          "the run's finish is not read from the quest Defeat_Ganon at Complete (an event of that name never plays)")
+    check('ganon = !strcmp(name, "Defeat_Ganon")' not in host, "the run's finish still waits for an event named Defeat_Ganon, which no row has")
     check("if (!skipping) return;" in host, "the events' names are read only with Skip cutscenes on (the stats need them too)")
     check("tracker_stats_load(path.substr(" in menu and 'game_folder_path() + "rando/run_stats.txt"' in menu and
           "selr.tracker == 0 && tracker_check_count ? stats_help.c_str() : selr.help;" in menu, "the whole game's row does not show the run's stats")
