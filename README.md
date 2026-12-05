@@ -58,10 +58,20 @@ Join the **[Willow Woods Discord](https://discord.gg/NvrtcfgACm)** for help (#in
 
 ## Credits
 
-Willow Woods is built on [Mako](https://github.com/Shakoquo/Mako) by sharkiix, itself a fork of Hookshot, the static
-recompilation of Ocarina of Time; engine fixes come from Longshot, ProjectReLink, HeyListen, Triforce and Reborn.
-Contains code from HeyListen by Sacrappy (https://github.com/Sacrappy/HeyListen), licensed under the GNU GPL version 3 or
-later. The randomizer's Tracker directions come from Ocarina-Atlas (MIT). License: GPL-3.0 (see LICENSE).
+Most of Willow Woods was made by other people. **[CREDITS.md](CREDITS.md) names each of them and what they made.** In short:
+
+- **sharkiix**: [Mako](https://github.com/Shakoquo/Mako), the engine Willow Woods is built on. **NotRexed**: Hookshot, the
+  static recompilation of Ocarina of Time it all grew from.
+- **Engine fixes and features** from [Longshot](https://git.magicbean.dev/MagicBeanDev/Longshot) (HumanBean, snaildev99,
+  llun, Veix, PirateKingIsh, dyst, juliotec and many more), [HeyListen](https://github.com/Sacrappy/HeyListen) (Sacrappy,
+  Mooseca), [ProjectReLink](https://github.com/pixl27/ProjectReLink) (pixl27, Chad-), Triforce (Evil and its team) and
+  Reborn (misterrageguy-cyber).
+- **The randomizer's logic** from [OotrR](https://github.com/Mozencaz/OotrR) (Mozencaz) and the OoT Randomizer it builds on
+  (Amazing Ampharos, espeon65536), and from [OOTRR](https://github.com/ootrando/ootrr) (REALAZK, Ontico, Oscar Ruiz, Dean
+  Rather). The Tracker's directions are from [Ocarina-Atlas](https://github.com/antonioalvromero/Ocarina-Atlas) (Antonio
+  Alvarez Romero), with text by Lucas Riondel. Multiworld through [Archipelago](https://github.com/ArchipelagoMW/Archipelago).
+
+License: GPL-3.0 (see LICENSE). Code from each project keeps its own license, named in CREDITS.md.
 
 ---
 
