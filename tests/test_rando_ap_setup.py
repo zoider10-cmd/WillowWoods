@@ -78,6 +78,15 @@ def main():
           "the world has no settings option, or makes no list from it")
     client = open(os.path.join(ROOT, "tools", "rando", "archipelago", "willow_woods", "client.py"), encoding="utf-8").read()
     check("a.game or own_game()" in client, "the client does not find its own game folder")
+    # (the owner's room window, 2026-12-04, Archipelago 0.6.8: "Invalid or missing manifest file for ...willow_woods.apworld.
+    #  This apworld will stop working with Archipelago 0.7.0", "compatible_version". A packed .apworld's archipelago.json
+    #  names its container version: worlds/Files.py APContainer.read_contents refuses one without compatible_version, and
+    #  docs/apworld specification.md asks for version and compatible_version in a zip; the apworld made from the real world)
+    with zipfile.ZipFile(io.BytesIO(ap_setup.pack_world(os.path.join(ROOT, "tools", "rando", "archipelago", "willow_woods"), {}, {}))) as z:
+        manifest = json.loads(z.read("willow_woods/archipelago.json"))
+    check(manifest.get("game") == logic.GAME and manifest.get("version") == 7 and manifest.get("compatible_version") == 7 and
+          all(str(manifest.get(k, "")).count(".") == 2 for k in ("world_version", "minimum_ap_version")),
+          "the .apworld's manifest is not one Archipelago 0.7 loads: %r" % manifest)
     print("FAIL" if failed else "PASS: a player's Archipelago files hold their name, settings and the world made here")
     return 1 if failed else 0
 
