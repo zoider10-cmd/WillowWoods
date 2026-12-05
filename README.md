@@ -68,8 +68,8 @@ Most of Willow Woods was made by other people. **[CREDITS.md](CREDITS.md) names 
   Reborn (misterrageguy-cyber).
 - **The randomizer's logic** from [OotrR](https://github.com/Mozencaz/OotrR) (Mozencaz) and the OoT Randomizer it builds on
   (Amazing Ampharos, espeon65536), and from [OOTRR](https://github.com/ootrando/ootrr) (REALAZK, Ontico, Oscar Ruiz, Dean
-  Rather). The Tracker's directions are from [Ocarina-Atlas](https://github.com/antonioalvromero/Ocarina-Atlas) (Antonio
-  Alvarez Romero), with text by Lucas Riondel. Multiworld through [Archipelago](https://github.com/ArchipelagoMW/Archipelago).
+  Rather). The Tracker's check list was matched with [Ocarina-Atlas](https://github.com/antonioalvromero/Ocarina-Atlas)
+  (Antonio Alvarez Romero), whose directions grew from Lucas Riondel's map; ours are written anew. Multiworld through [Archipelago](https://github.com/ArchipelagoMW/Archipelago).
 
 License: GPL-3.0 (see LICENSE). Code from each project keeps its own license, named in CREDITS.md.
 

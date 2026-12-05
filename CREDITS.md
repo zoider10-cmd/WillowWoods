@@ -75,8 +75,9 @@ project and its release author can be named.
   setting, skipped first-pickup text, the Fire Temple's jailed Gorons, Bombchu Bowling and the Bombchu Shop open, the
   Water Temple gate switch, Malon's song, and logic and quest-reward fixes.
 - **[Ocarina-Atlas](https://github.com/antonioalvromero/Ocarina-Atlas)** (MIT at the version used), by **Antonio Alvarez
-  Romero**: the Tracker's directions. The direction text was written by **Lucas Riondel**
-  ([oot-remake-map](https://github.com/lucasriondel/oot-remake-map)).
+  Romero**: the list of the Tracker's check locations (which checks, ages, by night). The first direction text was
+  **Lucas Riondel**'s ([oot-remake-map](https://github.com/lucasriondel/oot-remake-map)); as that project has no license,
+  the directions were written anew for Willow Woods on 2026-12-04.
 - **[Archipelago](https://github.com/ArchipelagoMW/Archipelago)** (MIT): the multiworld framework that the Willow Woods
   world plugs into. None of its code is copied here.
 
