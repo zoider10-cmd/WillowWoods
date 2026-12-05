@@ -1,4 +1,4 @@
-"""Willow Woods' menu on Linux: Play, Choose save, New seed, Settings, Cosmetics, Paste seed ID and the save's seed ID,
+"""Willow Woods' menu on Linux: Play, Choose save, New seed, Settings, Cosmetics, Archipelago, Paste seed ID and the save's seed ID,
 asked with kdialog or zenity; the settings and the cosmetics have a window each (willow_settings.py, willow_cosmetics.py). It
 also says when there is a newer Willow Woods (willow_update.py), and can open its page. Play itself is willow_play.py's.
 
@@ -24,7 +24,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import willow_ids as ids  # noqa: E402  (same folder; python -I leaves it off the path)
+import willow_ap as ap  # noqa: E402  (same folder; python -I leaves it off the path)
+import willow_ids as ids  # noqa: E402
 import willow_layout as layout  # noqa: E402
 import willow_looks as looks  # noqa: E402
 import willow_plan as plan  # noqa: E402
@@ -553,6 +554,57 @@ def settings(game, ask, window, tool):
     return make_new(game, ask, random.SystemRandom().randint(1, ids.SEED_MAX - 1), values, tool, start)
 
 
+def archipelago(game, ask, tool, pick=None):
+    """The Archipelago entry (willow_ap.py): with a game played, leave it or choose another file; without, choose one. A file
+    chosen is put in place and its seed made in a new, empty save, played next: an Archipelago game is a new game of its seed.
+    Whether that save is ready to be played"""
+    playing = ap.status(game)
+    if playing:
+        picked = ask("Archipelago", playing + ".\n\nIts seed is built from the game's file Archipelago made for you, in the save "
+                     "made when it was chosen. Items other players send come in through the Willow Woods client.",
+                     [("back", "Back"), ("leave", "Leave the Archipelago game"), ("other", "Choose another game file…")])
+        if picked == "leave":
+            if ask("Leave Archipelago", "Leave the Archipelago game?\n\nThe next seed is shuffled from your settings again. The "
+                   "game's file is kept beside it, as %s in the rando folder." % (os.path.basename(ap.FILE) + ap.LEFT),
+                   [("no", "Cancel"), ("yes", "Leave the Archipelago game")]) == "yes":
+                ap.leave(game)
+                inform("Archipelago", "You left the Archipelago game. Choose save goes back to a save of another seed; New seed "
+                       "makes one.")
+            return False
+        if picked != "other":
+            return False
+    chosen = (pick or ap.pick_file)()
+    if chosen is None:
+        return False
+    try:
+        ap.read(chosen)
+    except ValueError as e:
+        play.tell(str(e))
+        return False
+    current, _, _ = saves(game)
+    name = free_save(game)
+    if ask("Archipelago", "A new, empty save, \"%s\", will be made and played next, with the Archipelago game in this file:\n\n%s"
+           "\n\nIts items are where Archipelago put them. Keep the Randomizer settings as they were when your list for "
+           "Archipelago was made. \"%s\" is kept as it is.\n\nMaking the seed takes about half a minute, then the game starts."
+           % (name, chosen, current), [("no", "Cancel"), ("yes", "Make the seed in \"%s\" and play" % name)]) != "yes":
+        return False
+    before = ap.use(game, chosen)
+    notice("Making the Archipelago seed. The game starts when it is ready.")
+    try:
+        problem = new_save(game, name, new_lines(game, some_seed()), tool)
+    except BaseException:
+        ap.restore(game, before)
+        raise
+    if problem is not None:
+        ap.restore(game, before)
+        play.tell((ap.SETTINGS_WORDS.replace("The game was not started.", "") if ap.settings_changed(problem) else
+                   "The Archipelago seed could not be made:\n\n" + problem) +
+                  "\n\n\"%s\" is the save played, as before, with the game it played." % current)
+        return False
+    ap.drop_before(before)
+    return True
+
+
 def check_update(ask, updates):
     """Check for updates, or the newer version there is: what is known, and its page if they want it"""
     if not updates.newer():   # (asked for: looked at again, and waited for)
@@ -587,18 +639,26 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
             about = ("Save: \"%s\"%s" % (current, "   (empty: a new game)" if is_empty(game, current, current) else "")) if on \
                 else "The randomizer is off. Play helps you make a randomizer seed."
             tag = updates.newer() if updates else None
+            playing = ap.status(game)
+            if playing and on:
+                about += "\n%s" % playing
             if tag:
                 about += "\n\nUpdate available: %s" % tag
             other = [("other", "Choose another game or install…")] if others else []
             look = [("update", "Update available: %s" % tag if tag else "Check for updates")] if updates else []
             picked = ask(play.NAME, about, [("play", "Play"), ("save", "Choose save"), ("new", "New seed (with the settings there are now)"),
                                             ("settings", "Randomizer settings"), ("cosmetics", "Cosmetics"),
+                                            ("archipelago", "Archipelago: " + playing if playing else "Archipelago…"),
                                             ("paste", "Paste seed ID"), ("id", "Show this save's seed ID")] + other + look)
             if picked is None:
                 return False
             if picked == "play":
                 if on or play_off(game, ask, window, tool):
                     return True
+                continue
+            if picked in ("new", "paste") and playing:   # (the seed tool would build the Archipelago game's seed all the same)
+                play.tell("This folder plays an Archipelago game: its seed comes from the game's file, not from a seed's number "
+                          "or ID. Choose Archipelago and leave it first.")
                 continue
             if picked == "save":
                 choose_save(game, ask)
@@ -610,6 +670,9 @@ def menu(game, ask=play.choose, text=ask_text, tool=play.run_tool, window=settin
                     return True
             elif picked == "cosmetics":
                 cosmetics(game, cosmetics_page)
+            elif picked == "archipelago":
+                if archipelago(game, ask, tool):
+                    return True
             elif picked == "other":
                 if others():
                     return False

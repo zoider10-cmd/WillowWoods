@@ -515,6 +515,62 @@ class Saves(unittest.TestCase):
                     self.assertEqual(before, self.tree())
                     self.assertIn('"Save 3" is the save played, as before', self.told[-1])
 
+    # ---- Archipelago (willow_ap.py; the owner, 2026-12-04) ----
+    def ap_file(self, name="game.apww.json", slot="Owner", seed="69499879281100369370"):
+        self.put("elsewhere/" + name, '{"format": "willow-woods-archipelago", "slot": "%s", "seed": "%s", "receive": {}}' % (slot, seed))
+        return str(self.dir / "elsewhere" / name)
+
+    def test_an_archipelago_game_goes_to_a_new_empty_save(self):
+        chosen = self.ap_file()
+        before = self.tree()
+        with mock.patch.object(menu.ap, "pick_file", lambda: chosen):
+            self.assertTrue(menu.menu(self.game, self.answers("archipelago", "yes"), None, self.made))
+        self.assertEqual("Save 1", menu.saves(self.game)[0], "the Archipelago seed is a new game's")
+        self.assertIn('"Save 3" is kept as it is', self.asked[1][1])
+        self.assertEqual("no", self.asked[1][2][0][0], "Cancel is the first choice")
+        self.assertEqual(self.read("elsewhere/game.apww.json"), self.read("rando/archipelago.apww.json"))
+        self.assertFalse((self.dir / "rando/archipelago.apww.json.before").exists())
+        self.assertEqual("Playing Owner's Archipelago game, seed 694998...", menu.ap.status(self.game))
+        menu.switch(self.game, "Save 3")
+        after = self.tree()
+        for name in before:
+            if name != "user/save_slots/save_rando.txt":
+                self.assertEqual(before[name], after[name], name)
+
+    def test_an_archipelago_seed_that_could_not_be_made_changes_nothing(self):
+        chosen = self.ap_file()
+        for problem, words in (("a long tale ... or leave Archipelago (rando_seed.py --ap-leave: the game folder's", "other Randomizer settings"),
+                               ("no zstandard", "could not be made")):
+            with self.subTest(problem=problem):
+                before = self.tree()
+                with mock.patch.object(menu.ap, "pick_file", lambda: chosen):
+                    self.assertFalse(menu.menu(self.game, self.answers("archipelago", "yes", None), None, lambda *a: problem))
+                self.assertEqual(before, self.tree())
+                self.assertIn(words, self.told[-1])
+                self.assertIn('"Save 3" is the save played, as before', self.told[-1])
+
+    def test_a_file_that_is_not_archipelagos_is_refused(self):
+        self.put("elsewhere/x.apww.json", '{"format": "something else"}')
+        before = self.tree()
+        with mock.patch.object(menu.ap, "pick_file", lambda: str(self.dir / "elsewhere/x.apww.json")):
+            self.assertFalse(menu.menu(self.game, self.answers("archipelago", None), None, self.made))
+        self.assertEqual(before, self.tree())
+        self.assertIn("not a Willow Woods file from Archipelago", self.told[-1])
+
+    def test_leaving_archipelago_sets_its_file_aside_and_new_seed_waits_for_it(self):
+        self.put("rando/archipelago.apww.json", self.read_ap(self.ap_file()))
+        self.assertFalse(menu.menu(self.game, self.answers("new", None), None, self.made))
+        self.assertIn("leave it first", self.told[-1])
+        self.assertIn("Archipelago: Playing Owner's", [w for t, w in self.asked[0][2] if t == "archipelago"][0])
+        with mock.patch.object(menu, "inform", lambda *a: None):   # (no dialog opened by a test)
+            self.assertFalse(menu.menu(self.game, self.answers("archipelago", "leave", "yes", None), None, self.made))
+        self.assertFalse((self.dir / "rando/archipelago.apww.json").exists())
+        self.assertTrue((self.dir / "rando/archipelago.apww.json.left").exists())
+        self.assertIsNone(menu.ap.status(self.game))
+
+    def read_ap(self, path):
+        return Path(path).read_text(encoding="utf-8")
+
     def test_a_pasted_id_is_the_new_saves_settings(self):
         self.put("hookshot_options.ini", self.read("hookshot_options.ini") + "rando_import=XXXXX\n")
         wanted = ids.make(4242, {"rando_chests": 1, "rando_no_logic": 1})

@@ -49,7 +49,8 @@ NEEDED = ("LICENSE", "VERSION", "tools.lock", "nx2/make_game.py", "nx2/build.py"
           "builder/linux/willow_menu.py", "builder/linux/willow_play.py", "builder/linux/willow_ids.py",
           "builder/linux/willow_layout.py", "builder/linux/willow_looks.py", "builder/linux/willow_settings.py",
           "builder/linux/willow_cosmetics.py", "builder/linux/willow_update.py", "builder/linux/willow_install.py",
-          "builder/linux/willow_setup.py", "builder/linux/willow_shortcut.py", "builder/linux/willow_backup.py", "builder/linux/willow_plan.py")
+          "builder/linux/willow_setup.py", "builder/linux/willow_shortcut.py", "builder/linux/willow_backup.py", "builder/linux/willow_plan.py",
+          "builder/linux/willow_ap.py")
 TOP = {"AppRun", "willow-woods.desktop", "willow-woods.png", ".DirIcon", "usr"}
 GAME_FILES = re.compile(r"\.(nup|nx|nsp|nsz|xci|nca|sav|keys|dmp)$", re.I)
 OTHERS = re.compile(rb"magicbean\.dev|NotRexed|Shakoquo|RecompLauncher\.com", re.I)

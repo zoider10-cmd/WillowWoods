@@ -30,7 +30,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import willow_ids  # noqa: E402  (same folder; python -I leaves it off the path)
+import willow_ap  # noqa: E402  (same folder; python -I leaves it off the path)
+import willow_ids  # noqa: E402
 
 NAME = "Willow Woods"
 WINDOWS_NEED = "Python, PyGObject, GTK 4 and libadwaita 1.5 or newer, from your system's packages (on Ubuntu, Mint and Debian: " \
@@ -957,6 +958,9 @@ def prepare(game, ask=choose, tool=run_tool, wait=wait_tool):
             # (kept, as it is what it is played on from now: else this is asked each time, and another save's takes its place)
             if not keeping(name, lambda: seed_keep(game, name), ask)[0]:
                 return False
+        elif willow_ap.settings_changed(problem):   # (an Archipelago game's settings changed: it can't be played so; Launcher.cs says the same)
+            tell(willow_ap.SETTINGS_WORDS)
+            return False
         elif not anyway("The randomizer seed could not be made", problem, ask):
             return False
     check_closed(game)
