@@ -82,6 +82,14 @@ and the Water Temple's Boss Key; the save that run made, loaded again, said "giv
 given nothing. Not tried: a real room with the game open, a map change in the middle of a give, who sent an item said on
 the screen (only the log says it), Ganon's goal. Not in the owner's game.
 
+## Who sent it, on the screen (2026-12-04)
+
+As each item's scene begins, a line over it names who sent it and the item's name in Archipelago ("Finder sent you
+Small Key Ring (Fire Temple)"), light blue, for 9 seconds or until the next item's scene replaces it (the game tells the
+menu the item's number, `OOT_AP_GAVE`; the menu reads that line of the mailbox: `gpu/vk/vk_menu.cpp` draw_ap_notice). The
+game's own window under it still names the item as the game gives it (the Longshot for a second Hookshot). Seen without a
+window on the test copy with a new game and a mailbox of eight.
+
 ## Only a save begun with the room's seed counts (2026-12-04)
 
 Found with a real local room (the test copy, the game open, the client and ChecksFinder connected: all 25 items sent

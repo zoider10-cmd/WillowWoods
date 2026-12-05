@@ -4521,7 +4521,14 @@ static void oot_ap_mailbox(Ctx *c, int64_t now, uint64_t actor) {
         oot_event_name(c, name, sizeof name);
         const int ours = playing && !strcmp(name, oot_ap_event);
         if (state == 1) {
-            if (ours) __atomic_store_n(&oot_ap_state, 2, __ATOMIC_RELEASE);
+            if (ours) {
+                __atomic_store_n(&oot_ap_state, 2, __ATOMIC_RELEASE);
+                /* (who sent it, said on the screen as its scene begins, so the line is this item's and the last one's is
+                   gone: gpu/vk/vk_menu.cpp draw_ap_notice. Said at the add, the last item's line still showed as the next
+                   one's scene played, seen without a window 2026-12-04) */
+                void rx_option_set(int id, int value);
+                rx_option_set(OOT_AP_GAVE, oot_ap_index);
+            }
             else if (now - asked_at > 4000000000LL) {   /* (it did not begin: asked for again, a while later after five tries) */
                 __atomic_store_n(&oot_ap_state, 0, __ATOMIC_RELEASE);
                 calm_since = 0;

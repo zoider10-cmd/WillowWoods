@@ -7741,7 +7741,15 @@ constexpr int64_t kPedestalShown = 9000000000;   // (how long the line shows, in
 /// when the game side said so: draw_triforce_notice, for kPedestalShown as the pedestal's line
 std::atomic<int> triforce_found{-1};
 std::atomic<int64_t> triforce_found_at{0};
+/// (Archipelago) the mailbox's item just given (OOT_AP_GAVE: its number in rando/ap_inbox.txt; -1 nothing to say) and when
+std::atomic<int> ap_gave{-1};
+std::atomic<int64_t> ap_gave_at{0};
 void menu_option_set(int id, int value) {
+    if (id == OOT_AP_GAVE) {   // (who sent it, said on the screen: draw_ap_notice)
+        ap_gave_at.store(prof_now(), std::memory_order_relaxed);
+        ap_gave.store(value, std::memory_order_release);
+        return;
+    }
     if (id == OOT_TRIFORCE_FOUND) {
         triforce_found_at.store(prof_now(), std::memory_order_relaxed);
         triforce_found.store(value, std::memory_order_release);
@@ -9223,6 +9231,57 @@ void draw_triforce_notice(ui::Ctx& c) {
     c.d->AddText(c.f.strong, size, ImVec2(x, y), ui::rgba(255, 226, 120), text.c_str());
 }
 
+/// (Archipelago, the owner 2026-12-04) "Finder sent you the Hookshot" over the game's own "You got" window for a while after
+/// each item another world sent, as the pedestal's line is drawn, higher so the three lines never share a place. The sender
+/// and the item's name are the mailbox's line of that number (<game folder>/rando/ap_inbox.txt, written by the Willow Woods
+/// client: "<n>|<the game's item>|<who sent it>|<its name in Archipelago>"), read once per item. The words alone:
+std::string ap_notice_text(const std::string& sender, const std::string& item) {
+    const std::string what = item.empty() ? std::string("an item") : item;
+    return sender.empty() ? "You were sent " + what : sender + " sent you " + what;
+}
+/// (the sender and the name of the mailbox's line `n`, "" and "" when it is not there)
+std::pair<std::string, std::string> ap_inbox_line(int n) {
+    std::pair<std::string, std::string> got;
+    FILE* f = fopen((game_folder_path() + "rando/ap_inbox.txt").c_str(), "r");
+    if (!f) return got;
+    char line[512];
+    const std::string head = std::to_string(n) + "|";
+    while (fgets(line, sizeof line, f)) {
+        std::string l(line);
+        while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+        if (l.compare(0, head.size(), head)) continue;
+        const size_t a = l.find('|', head.size()), b = a == std::string::npos ? a : l.find('|', a + 1);
+        if (b == std::string::npos) break;
+        got = {l.substr(a + 1, b - a - 1), l.substr(b + 1)};
+        break;
+    }
+    fclose(f);
+    return got;
+}
+bool ap_notice_shows() {
+    return ap_gave.load(std::memory_order_acquire) >= 0 && prof_now() - ap_gave_at.load(std::memory_order_relaxed) < kPedestalShown;
+}
+void draw_ap_notice(ui::Ctx& c) {
+    static int read = -1;
+    static int64_t read_at = 0;
+    static std::string text;
+    const int value = ap_gave.load(std::memory_order_acquire);
+    const int64_t at = ap_gave_at.load(std::memory_order_relaxed);
+    if (value < 0 || prof_now() - at >= kPedestalShown) return;   // (called with the other lines too)
+    if (value != read || at != read_at) {   // (this item's line, read once)
+        const auto [sender, item] = ap_inbox_line(value);
+        text = ap_notice_text(sender, item), read = value, read_at = at;
+    }
+    const float s = fps_scale(c), o = std::max(1.0f, s);
+    float size = 24 * s;
+    if (const float wide = ui::size_of(c.f.strong, size, text.c_str()).x; wide > c.w - 2 * c.safe) size *= (c.w - 2 * c.safe) / wide;
+    const float x = (c.w - ui::size_of(c.f.strong, size, text.c_str()).x) * 0.5f, y = c.h * 0.16f;
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (dx || dy) c.d->AddText(c.f.strong, size, ImVec2(x + dx * o, y + dy * o), ui::rgba(0, 0, 0, 230), text.c_str());
+    c.d->AddText(c.f.strong, size, ImVec2(x, y), ui::rgba(170, 220, 255), text.c_str());
+}
+
 /// (Willow Woods) The Damage numbers row: each hit of the last kDamageShown (damage_hit) as its number over the enemy it hit
 /// (damage_place: where the game's camera saw it, across the game's picture, kept in the middle of the window at the game's
 /// width over height when the window is wider or taller), rising and fading; a few quick hits on one place step aside so
@@ -9460,7 +9519,7 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h) {
     const bool health = health_shows() && !start && !open;   // (the Health bars row)
     const bool minimap = minimap_shows() && !start && !open;   // (the Minimap checks row)
     const bool slots = !start && !open && item_buttons_shows();   // (the Item buttons row's L and R)
-    const bool pedestal = !start && !open && (pedestal_notice_shows() || triforce_notice_shows());   // (what the Master Sword's pedestal gave: bug 186)
+    const bool pedestal = !start && !open && (pedestal_notice_shows() || triforce_notice_shows() || ap_notice_shows());   // (what the Master Sword's pedestal gave: bug 186)
     if (!start && !fps && !open && !clock && !damage && !health && !minimap && !slots && !pedestal) {   // (nothing shows: no ImGui frame, no render pass)
         // (but a new window size or Menu size since the last bake: one frame with nothing drawn that bakes the menu's glyphs
         // and measures its page for the new size, so the next open has no hitch whatever was resized while nothing showed)
@@ -9492,7 +9551,7 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h) {
     if (slots) draw_item_buttons(c);
     if (health) draw_health(c);   // (under the numbers)
     if (damage) draw_damage(c);
-    if (pedestal) draw_pedestal_notice(c), draw_triforce_notice(c);   // (each draws only what it has to say)
+    if (pedestal) draw_pedestal_notice(c), draw_triforce_notice(c), draw_ap_notice(c);   // (each draws only what it has to say)
     ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (Dear ImGui records into cmd directly, its backend through its own pointers: what this thread recorded through vk_work.h reaches cmd first)
     ui::record(cmd, index, w, h);
 }
@@ -9505,7 +9564,7 @@ void menu_record_image(VkCommandBuffer cmd, VkImage image, VkImageView view, uin
     const bool health = health_shows() && !open && !startup_on.load(std::memory_order_acquire);   // (the Health bars row)
     const bool minimap = minimap_shows() && !open && !startup_on.load(std::memory_order_acquire);   // (the Minimap checks row)
     const bool slots = !open && !startup_on.load(std::memory_order_acquire) && item_buttons_shows();   // (the Item buttons row's L and R)
-    const bool pedestal = !open && !startup_on.load(std::memory_order_acquire) && (pedestal_notice_shows() || triforce_notice_shows());   // (bug 186)
+    const bool pedestal = !open && !startup_on.load(std::memory_order_acquire) && (pedestal_notice_shows() || triforce_notice_shows() || ap_notice_shows());   // (bug 186)
     if (!open && !fps && !clock && !damage && !health && !minimap && !slots && !pedestal) return;
     if (!ui::begin(w, h)) return;
     ui::Ctx c = ui_ctx(w, h);
@@ -9516,7 +9575,7 @@ void menu_record_image(VkCommandBuffer cmd, VkImage image, VkImageView view, uin
     if (slots) draw_item_buttons(c);
     if (health) draw_health(c);   // (under the numbers)
     if (damage) draw_damage(c);
-    if (pedestal) draw_pedestal_notice(c), draw_triforce_notice(c);   // (each draws only what it has to say)
+    if (pedestal) draw_pedestal_notice(c), draw_triforce_notice(c), draw_ap_notice(c);   // (each draws only what it has to say)
     ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (Dear ImGui records into cmd directly, its backend through its own pointers: what this thread recorded through vk_work.h reaches cmd first)
     ui::record_to(cmd, image, view, w, h);
 }
