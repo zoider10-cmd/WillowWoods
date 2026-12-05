@@ -397,8 +397,8 @@ struct TrackerCheck {
     char hash[20];   // (the check's actor hash as the file has it, "" none: its way in tracker_ways)
 };
 // (the randomizer's fork) The way to a check, by its actor hash: tools/rando/rando_seed.py writes check_ways.txt beside
-// checks.txt, "<hash>|<words>", from Ocarina Atlas's directions (MIT, tools/rando/ATLAS_NOTICE.txt) for the Gold
-// Skulltulas, Pieces of Heart and Heart Containers it describes. tracker_hint says it under the check's state
+// checks.txt, "<hash>|<words>", for the Gold Skulltulas, Pieces of Heart and Heart Containers Ocarina Atlas lists (MIT,
+// tools/rando/ATLAS_NOTICE.txt); the words themselves were written for Willow Woods. tracker_hint says it under the check's state
 std::unordered_map<std::string, std::string> tracker_ways;
 /// A check with what Link carries: 1 in logic (he has all its rule asks for), 0 not (missing, when given: what he has
 /// not, by name), -1 not known (the file does not say, or no save's inventory has been read). Below the inventory's counts

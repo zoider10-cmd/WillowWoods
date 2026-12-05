@@ -126,8 +126,8 @@ HOOK_SKULLS = frozenset((0xfbbc2d490276c68e,             # (Goron City's adult G
                          0x853b892663c0215d))
 HOOK_OR = {0x853b892663c0215d: "Item_Range_Bow"}         # (another item that does as well, by the Skulltula's rule)
 # (and from a placement on, so that a seed made before keeps its rules: the Gold Skulltula under the ruined archway outside
-#  Ganon's Castle, high up on the arch's back face, out of the sword's reach (our Atlas text; OOTRR 6aa4ff7, the 2026-12-03
-#  survey): its rule asked for an adult alone)
+#  Ganon's Castle, high up on the arch's back face, out of the sword's reach (our way text, atlas_ways.json; OOTRR
+#  6aa4ff7, the 2026-12-03 survey): its rule asked for an adult alone)
 HOOK_SKULLS_FROM = {0x4e13cc311cd04df4: 57}
 HOOK_SHUFFLED = False   # (main sets it)
 HOOK_PLACEMENT = 0      # (the seed's placement: main sets it, for HOOK_SKULLS_FROM)
@@ -8882,9 +8882,10 @@ def tracker_lines(chests, skulls, gifts=None, hearts=None):
 CHECKS = "checks.txt"
 # The way to a check, for the Tracker tab (asked for by the game's owner, 2026-11-16): <game folder>\mods\rando-seed\
 # check_ways.txt, "<the check's actor hash, as checks.txt has it>|<words>", for the Gold Skulltulas, Pieces of Heart and
-# Heart Containers that Ocarina Atlas describes (atlas_ways.json beside this script, taken from it under its MIT licence:
-# ATLAS_NOTICE.txt). Its words are the original game's way there, its name for the place, and whether it is there at
-# night only. No json beside the script: an empty file, and the tab says nothing more.
+# Heart Containers that Ocarina Atlas lists (atlas_ways.json beside this script: the list of checks, each one's age and
+# whether it is there at night only, matched with Ocarina Atlas under its MIT licence, ATLAS_NOTICE.txt). The way there
+# was written anew for Willow Woods (2026-12-04); a short label names the place. No json beside the script: an empty
+# file, and the tab says nothing more.
 CHECK_WAYS = "check_ways.txt"
 ATLAS_WAYS = "atlas_ways.json"
 
