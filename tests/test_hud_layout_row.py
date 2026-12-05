@@ -11,7 +11,7 @@ HUD's panes at 21:9 and at 4:3 with the row at Middle 16:9 as HOS_WIDE_UI=0 plac
 edges as before; HOS_WIDE_UI over the row either way; the row changed during play moves the HUD at once. And the wiring (the row fixed while
 HOS_WIDE_UI holds it):
 the row on the Graphics tab, saved as hud_layout, 0 by default; option 71 (HOS_OPT_HUD_LAYOUT, gpu/vk/vk_api.h) answers
-it; the README and docs/development.md say what it does.
+it; docs/graphics-and-controls.md and docs/development.md say what it does.
 
 python -I -B tests/test_hud_layout_row.py [--cc gcc]
 """
@@ -128,7 +128,7 @@ def wiring_checks():
     menu_h = (ROOT / "gpu" / "vk" / "vk_menu.h").read_text(encoding="utf-8")
     replay = (ROOT / "gpu" / "vk" / "vk_replay.cpp").read_text(encoding="utf-8")
     host = (ROOT / "host" / "hos_wide_ui.c").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "docs" / "graphics-and-controls.md").read_text(encoding="utf-8")
     dev = (ROOT / "docs" / "development.md").read_text(encoding="utf-8")
     for ok, what in (
             (re.search(r"HOS_OPT_HUD_LAYOUT = 71\b", api), "gpu/vk/vk_api.h names option 71 HOS_OPT_HUD_LAYOUT"),
@@ -139,10 +139,10 @@ def wiring_checks():
              "the row is fixed while HOS_WIDE_UI holds it (row_fixed), as rows other switches hold"),
             (re.search(r"if \(id == HOS_OPT_HUD_LAYOUT\) return opts\.hud_layout;", replay), "option 71 answers the row"),
             (re.search(r"rx_option\(71, 0\)", host), "host/hos_wide_ui.c asks the row (rx_option 71)"),
-            ("| HUD layout |" in readme, "the README's options table has the row"),
+            ("| HUD layout |" in readme, "docs/graphics-and-controls.md's settings table has the row"),
             ("HUD layout" in dev and "hud_layout" in dev, "docs/development.md's options file has hud_layout"),
             ("keeps the HUD and movies in the middle 16:9" not in readme,
-             "the README still says the HUD stays in the middle 16:9 by default")):
+             "docs/graphics-and-controls.md still says the HUD stays in the middle 16:9 by default")):
         print("%s %s" % ("ok  " if ok else "FAIL", what))
         if not ok:
             failed.append(what)

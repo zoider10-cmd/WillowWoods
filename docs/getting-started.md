@@ -52,5 +52,5 @@ Choose **Next** once the launcher has checked your selection.
 Follow the remaining launcher steps to build. Building takes about 15 minutes on a 12-core desktop, and longer on
 a slower PC. Then press **Play**. The first start prepares the game's shaders, so it's slower than the next ones.
 
-See [the in-game menu](../README.md#in-game-menu) for settings and controls. If something goes wrong, start with
+See [the in-game menu](graphics-and-controls.md#settings-table) for settings and controls. If something goes wrong, start with
 [Common problems](common-issues.md) and [the README's troubleshooting](../README.md#if-something-goes-wrong).
