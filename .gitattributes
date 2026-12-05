@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.xz binary
+# (RenHDrum: its upstream files as they are, some with CRLF lines; the tree-sha256 in its PROVENANCE.md reads their bytes)
+third_party/renhdrum/** -text
