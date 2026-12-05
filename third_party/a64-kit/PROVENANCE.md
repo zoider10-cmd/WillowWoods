@@ -23,10 +23,13 @@ Changes made here after the copy (against Hookshot's first import of it, commit 
 - Hookshot: `lift/a64_lift.py`'s header helpers are all `always_inline` (marked `(hookshot)`): without the module inliner
   (nx2/build.py `HOOKSHOT_LIGHT_PASSES`) VFPX_HEADER's 7 `a64_v_*` fell out of line, as real calls.
 
+The `always_inline` helpers and `toolchain.py`'s marker came through Longshot and Mako (5d648794, a62ba9e8), whose
+rename was undone there; the tree-sha256 below was refreshed for them on 2026-12-04.
+
 So the copy can no longer be refreshed by copying the files again: a refresh keeps these changes, and the tree-sha256
 below is this folder's, not upstream's (python -I scripts/check_third_party.py).
 
 Licensing: `lift/suyu/arm64_to_c.h` is suyu's (GPL-2.0-or-later, texts in `lift/suyu/`), so `a64emit.dll`, the
 generated runtime and all lifted C are GPL. See `NOTICE.TOTKPort.md`.
 
-tree-sha256: 6164061ea8dc7896da53490df9ebc5e43b50faa50c1da61cdf9fc5e207773f7d
+tree-sha256: 68b57d819d0819b9a50256c909e3f1eb4ca90fc98fab4e4d2905ef4f045c2843
