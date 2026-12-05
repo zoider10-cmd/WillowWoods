@@ -1,4 +1,4 @@
-"""The Willow Woods client's files (archipelago/willow_woods/mailbox.py), on a made-up game folder, without Archipelago.
+"""The Willow Woods client's files (tools/rando/archipelago/willow_woods/mailbox.py), on a made-up game folder, without Archipelago.
 
 The room's seed is read from the stamp's mark as rando_seed.py writes it (ap_mark), none from a plain seed's; the table
 gives each Tracker line its check's id as the world numbers them (logic.location_id); the record counts only when it
@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-sys.path.insert(0, os.path.join(ROOT, "archipelago", "willow_woods"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "rando", "archipelago", "willow_woods"))
 sys.path.insert(0, os.path.join(ROOT, "tools", "rando"))
 import logic  # noqa: E402
 import mailbox  # noqa: E402
@@ -76,8 +76,8 @@ def main():
         check(lines[1:] == ["seed 363 Owner", "0|Item_Hookshot|Finder|Hookshot", "1|-|Fin/der|Some thing"], "the mailbox: %r" % lines)
         check(mailbox.write_inbox(game, "363", "Owner", items) == 0, "an unchanged mailbox is written again")
         check(not os.path.exists(os.path.join(game, mailbox.INBOX + ".new")), "the mailbox's new file is left behind")
-    src = open(os.path.join(ROOT, "archipelago", "willow_woods", "client.py"), encoding="utf-8").read()
-    world = open(os.path.join(ROOT, "archipelago", "willow_woods", "__init__.py"), encoding="utf-8").read()
+    src = open(os.path.join(ROOT, "tools", "rando", "archipelago", "willow_woods", "client.py"), encoding="utf-8").read()
+    world = open(os.path.join(ROOT, "tools", "rando", "archipelago", "willow_woods", "__init__.py"), encoding="utf-8").read()
     check("ours = mailbox.save_ok(self.folder, seed)" in src and "done = mailbox.collected(self.folder, first) if ours else None" in src and
           "ours = ours and mailbox.save_ok(self.folder, seed)" in src, "the client sends from a save the game has not said is this room's")
     check("elif won is None and not self.finished_game and mailbox.ganon_beaten(self.folder, seed):" in src,

@@ -167,7 +167,7 @@ To generate again on this PC (Archipelago in `C:/Users/beerc/Tools/Archipelago`,
 without the window's packages; copy the world in again after a change):
 
 ```
-cp -r archipelago/willow_woods <Archipelago>/worlds/willow_woods
+cp -r tools/rando/archipelago/willow_woods <Archipelago>/worlds/willow_woods
 cd <Archipelago>
 SKIP_REQUIREMENTS_UPDATE=1 .venv/Scripts/python Generate.py --player_files_path <players folder> --outputpath <out folder>
 ```

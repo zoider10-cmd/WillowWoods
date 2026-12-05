@@ -3,7 +3,7 @@
 Each player's checks, rules and items come from the seed tool: `rando_seed.py <romfs> --ap-export <file>` with that
 player's launcher settings (tools/rando/ap_export.py). The player's options name that file (list_file). The names
 and ids every player shares come from the catalog, data/catalog.json beside this file: the same export made with
-every setting that adds checks turned on (archipelago/README.md). Both are made from the game's files on the PC
+every setting that adds checks turned on (tools/rando/archipelago/README.md). Both are made from the game's files on the PC
 that has the game, and stay there: neither is in the repository.
 
 The rules, the names and the ids: logic.py. What generation writes for the game: generate_output.
@@ -79,7 +79,7 @@ class WillowWoodsWorld(World):
 
     def generate_early(self):
         if not CATALOG:
-            raise Exception("%s: this world has no catalog (data/catalog.json): see archipelago/README.md" % self.game)
+            raise Exception("%s: this world has no catalog (data/catalog.json): see tools/rando/archipelago/README.md" % self.game)
         path = str(self.options.list_file.value or "")
         if not path or not os.path.isfile(path):
             raise Exception("%s, player %s: list_file names no file (%r): write it with rando_seed.py --ap-export" % (

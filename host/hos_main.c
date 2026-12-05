@@ -4298,7 +4298,7 @@ static void oot_gerudo_card(Ctx *c, int64_t now, uint64_t actor) {
 
 /* Archipelago: the items another world sends (the owner, 2026-12-04; share/design-archipelago-research.md). The Willow
    Woods client writes every item the room sent this player to <game>/rando/ap_inbox.txt, whole and in the room's order
-   ("seed <the room's seed> <slot>", then "<n>|<item>|<who sent it>|<its name>": archipelago/willow_woods/mailbox.py). A
+   ("seed <the room's seed> <slot>", then "<n>|<item>|<who sent it>|<its name>": tools/rando/archipelago/willow_woods/mailbox.py). A
    seed of an Archipelago game (its stamp ends " archipelago <the room's seed>-<hash>") has a whole number of its own in
    the save, the count of those items given so far, and an event for each item that may come, which plays the game's own
    "You got" scene with it (<mod>/ap_events.txt: "count <the number's name>", then "<item>|<event>";
@@ -4479,7 +4479,7 @@ static int oot_ap_inbox(int want, char *item, size_t item_size, char *tag, size_
    save from before the number was there is read with the starting value, seen without a window 2026-12-04.) Looked at with every update of Link's and
    BEFORE the Tracker reads the save's marks, so the file says "other" before the record can hold another save's; the file
    is taken away once at the game's start, so none is left from the last time. The client sends nothing without "ok"
-   (archipelago/willow_woods/mailbox.py save_ok), and the mailbox's items are given to no other save.) */
+   (tools/rando/archipelago/willow_woods/mailbox.py save_ok), and the mailbox's items are given to no other save.) */
 static volatile int oot_ap_save_ok;   /* (1: the save played is this room's) */
 static volatile int oot_ap_new_game;  /* (a new game's opening was asked for: the game Link plays next is a new one) */
 static void oot_ap_guard(Ctx *c) {
@@ -4522,7 +4522,7 @@ static void oot_ap_guard(Ctx *c) {
    flow's InsideGanonCastle_Dungeon_BossDie_2, step 27, on the way that is not the dream world's rematch), and the save
    keeps it. Each second, a save begun with this room's seed (oot_ap_guard) whose quest is Complete has the game write
    <game>/rando/ap_goal.txt, "seed <the room's seed> ganon", once; the client tells the room the game is won when its goal
-   is Ganon's (a Triforce Hunt's is its pieces: archipelago/willow_woods/client.py). The file stays: a client started later
+   is Ganon's (a Triforce Hunt's is its pieces: tools/rando/archipelago/willow_woods/client.py). The file stays: a client started later
    still sees it. (The event's name, read by the run's stats as "Defeat_Ganon", is no event of the game's: its flow's) */
 #define OOT_AP_GANON_DONE 1275749364u   /* (murmur3 "Complete": the quest's last step) */
 static void oot_ap_goal(Ctx *c) {

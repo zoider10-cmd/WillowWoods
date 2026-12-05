@@ -56,7 +56,7 @@ def main():
     check(by[S.RAINY_ONLY[0]]["passing"] and not by[0x99]["passing"], "the rainy chest is not marked as there only for a while")
     check(ap_export.AP_EXPORT_VERSION >= 5, "the list's version was not raised: an older list keeps the chest")
     check("ap_settings_line, placement)" in src and "away=ap_away(spots, placement)[0]" in src, "a seed built from Archipelago leaves the chest otherwise than the list")
-    world = open(os.path.join(ROOT, "archipelago", "willow_woods", "__init__.py"), encoding="utf-8").read()
+    world = open(os.path.join(ROOT, "tools", "rando", "archipelago", "willow_woods", "__init__.py"), encoding="utf-8").read()
     check("not (passing and (item.advancement or item.useful))" in world, "the world puts any other player's item where a check is there only for a while")
     print("ok: the client's table, and the checks no one can open or only for a while")
 

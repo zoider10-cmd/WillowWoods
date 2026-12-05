@@ -1,4 +1,4 @@
-"""The Archipelago world's logic (archipelago/willow_woods/logic.py) on made-up lists: no game, no Archipelago.
+"""The Archipelago world's logic (tools/rando/archipelago/willow_woods/logic.py) on made-up lists: no game, no Archipelago.
 
 Checked: item names (a small key's tag by its dungeon, a key ring with Key rings, a Boss Key's tag, a progressive
 family, two items of one word told apart); ids that stay the same and don't clash; the catalog's names over a
@@ -13,7 +13,7 @@ import importlib.util
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("ww_logic", ROOT / "archipelago" / "willow_woods" / "logic.py")
+spec = importlib.util.spec_from_file_location("ww_logic", ROOT / "tools" / "rando" / "archipelago" / "willow_woods" / "logic.py")
 L = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(L)
 

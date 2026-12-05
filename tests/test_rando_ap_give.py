@@ -19,7 +19,7 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "rando"))
-sys.path.insert(0, os.path.join(ROOT, "archipelago", "willow_woods"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "rando", "archipelago", "willow_woods"))
 import mailbox  # noqa: E402
 import rando_seed as S  # noqa: E402
 

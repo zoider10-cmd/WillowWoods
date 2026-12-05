@@ -2,7 +2,7 @@
 
 The two functions that make the words are cut out of the menu's source and compiled alone with a made-up game folder: the
 mailbox's line of the item's number gives its sender and its name in Archipelago, as the client writes them
-(archipelago/willow_woods/mailbox.py inbox_lines); a missing line or file gives nothing and the words still read. The game
+(tools/rando/archipelago/willow_woods/mailbox.py inbox_lines); a missing line or file gives nothing and the words still read. The game
 side tells the menu the item's number as its scene begins (host/hos_main.c, OOT_AP_GAVE), and the line is drawn with the other
 notices, not while the menu is open.
 
@@ -17,7 +17,7 @@ import tempfile
 RUN_ALL_ARGS = ["--cxx", "{cxx}"]
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "archipelago", "willow_woods"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "rando", "archipelago", "willow_woods"))
 import mailbox  # noqa: E402
 import srccut  # noqa: E402
 

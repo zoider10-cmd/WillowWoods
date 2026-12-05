@@ -11732,7 +11732,7 @@ def holds_match(kinds, items):
     return {k: {i: n for i, n in given.items() if n > 0} for k, given in flow.items()}
 
 
-# ---- Archipelago: a seed built from an Archipelago game's placements (archipelago/willow_woods, --ap-placements) ----
+# ---- Archipelago: a seed built from an Archipelago game's placements (tools/rando/archipelago/willow_woods, --ap-placements) ----
 # The world writes <name>.apww.json: for each of the player's checks (its actor's hash) the item there, the game's own
 # when it is this player's, else another player's by its name and theirs. The seed is built from it in place of
 # place(): the same spots, the same checks taking part (ap_export.build says which, as for the list the world was
@@ -11931,7 +11931,7 @@ def ap_lines(foreign):
 
 
 # ---- Archipelago: the items another world sends (the game's side gives them: host/hos_main.c oot_ap_mailbox) ----
-# The client writes every item the room sent this player to rando/ap_inbox.txt (archipelago/willow_woods/mailbox.py). The
+# The client writes every item the room sent this player to rando/ap_inbox.txt (tools/rando/archipelago/willow_woods/mailbox.py). The
 # game gives the ones past a count it keeps IN THE SAVE, so a save loaded again gets back what it lacks and nothing twice:
 # a whole number of our own, AP_RECEIVED, added to the game's list of flags (gamedata_add_int: an entry copied from one of
 # the game's saved numbers, and the save's sizes raised by its 8 bytes, as OotrR (Mozencaz, MIT) found for a truth value
@@ -12549,7 +12549,7 @@ def main():
     p.add_argument("--if-changed", action="store_true", help="do nothing when the mod is already this seed's (the launcher, at Play)")
     p.add_argument("--dry-run", action="store_true", help="say what would change, write nothing")
     p.add_argument("--ap-export", metavar="FILE", help="write the checks, their rules and the item pool of these settings for Archipelago (ap_export.py) to FILE, and stop before placing: as --dry-run, nothing of the game is written")
-    p.add_argument("--ap-placements", metavar="FILE", help="build the seed from an Archipelago game's <name>.apww.json (archipelago/willow_woods): its items in "
+    p.add_argument("--ap-placements", metavar="FILE", help="build the seed from an Archipelago game's <name>.apww.json (tools/rando/archipelago/willow_woods): its items in "
               "their checks in place of the shuffle, another player's item a junk item of the check's (the list: <mod>/%s). The settings must be "
               "the ones the player's --ap-export list was made with" % "archipelago.txt")
     p.add_argument("--ap-use", metavar="FILE", help="this game folder plays the Archipelago game of FILE (<name>.apww.json) from now on: "
