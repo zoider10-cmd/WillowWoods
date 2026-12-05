@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #ifndef HOOKSHOT_VERSION   /* (nx2/build.py gives it: the release and a fingerprint of the sources, nx2/version.py) */
 #define HOOKSHOT_VERSION "unknown"
 #endif
@@ -2778,6 +2779,58 @@ static uint32_t oot_new_game_flag(void) {
     }
     return fresh;
 }
+/* (co-op, asked 2026-12-05 "fix pots") The checks another player of the same seed collected that this game's save cannot
+   show: a pot (its item went to the Link that picked it up; the others only see it broken) and a check with no mark of its
+   own in the save (no key, no shelf). The co-op module (Squadala!'s port, lichii/hook/coop_willow_checks.cpp) sends each
+   game's record to the others and writes theirs to rando/coop_checks.txt: "seed <the stamp>", "time <seconds since
+   1970>", then a check's number a line; written again every 20 s while connected, so a file older than 90 s is one an
+   earlier co-op session left (the game closed while connected), and a game played alone then marks nothing. Marked here as collected; a pot then takes the progress of now (oot_pot_progress), so it stays. Checks with a mark
+   in the save follow the save, as co-op shares the marks themselves. Read again only when the text changes (or after a
+   new game dropped the pots: oot_coop_checks_sum 0). The lock held; returns how many marks changed. */
+static uint32_t oot_coop_checks_sum;
+static int oot_coop_checks_apply(const char *text, long long now) {
+    const char *nl = strchr(text, '\n');
+    const size_t first = nl ? (size_t)(nl - text) : strlen(text);
+    const size_t seed = strlen(oot_checks_seed);
+    if (!nl || first != seed + 5 || strncmp(text, "seed ", 5) || strncmp(text + 5, oot_checks_seed, seed)) return 0;
+    if (strncmp(nl + 1, "time ", 5)) return 0;
+    const long long at = strtoll(nl + 6, NULL, 10);
+    if (at > now + 90 || at < now - 90) return 0;   /* (an earlier session's: written every 20 s while connected) */
+    nl = strchr(nl + 1, '\n');
+    if (!nl) return 0;
+    int marks = 0;
+    for (const char *line = nl + 1; *line;) {
+        char *end;
+        const long i = strtol(line, &end, 10);
+        if (end != line && i >= 0 && i < oot_check_count && oot_checks[i].done != 1 &&
+            (oot_checks[i].pot ? !oot_checks[i].pot_kept : !oot_checks[i].key && !oot_checks[i].shelf))
+            oot_checks[i].done = 1, marks++;
+        line = strchr(line, '\n');
+        if (!line) break;
+        line++;
+    }
+    return marks;
+}
+static int oot_coop_checks(void) {
+    char path[MAX_PATH + 48];
+    static char text[32768];
+    FILE *f = oot_check_count && oot_game_file(path, sizeof path, "rando/coop_checks.txt") ? fopen(path, "rb") : NULL;
+    if (!f) {
+        oot_coop_checks_sum = 0;
+        return 0;
+    }
+    const size_t n = fread(text, 1, sizeof text - 1, f);
+    fclose(f);
+    text[n] = 0;
+    uint32_t sum = 2166136261u;   /* (FNV-1a) */
+    for (size_t k = 0; k < n; k++) sum = (sum ^ (unsigned char)text[k]) * 16777619u;
+    sum |= 1;
+    if (sum == oot_coop_checks_sum) return 0;
+    oot_coop_checks_sum = sum;
+    const int marks = oot_coop_checks_apply(text, (long long)time(NULL));
+    if (marks) hos_log("rando: tracker: co-op: %d checks another player collected are marked here", marks);
+    return marks;
+}
 static int oot_pot_progress(Ctx *c) {
     int progress = 0, read = 0, changed = 0;
     for (int i = 0; i < oot_check_count; i++) {
@@ -2801,6 +2854,7 @@ static int oot_pot_progress(Ctx *c) {
             if (oot_checks[i].pot && oot_checks[i].pot_kept)
                 oot_checks[i].pot_kept = 0, oot_checks[i].pot_at = -1, oot_checks[i].done = 0, dropped++, changed++;
         const int out = oot_gamedata_set_bool(c, fresh, 0);
+        oot_coop_checks_sum = 0;   /* (the other players' pots are theirs still: oot_coop_checks marks them again) */
         hos_log("rando: tracker: a new game of the seed: %d pots of another game dropped from the record%s", dropped,
                 out ? "" : " (its flag NOT put out)");
     }
@@ -3065,6 +3119,7 @@ static int oot_shelf_flags(Ctx *c) {
         for (int k = 0; k < flips; k++) oot_checks[flip[k]].marked_at = hos_now_ns();
     marks += oot_skull_waited();
     marks += oot_wait_settle(&oot_chest_wait, "chest");
+    marks += oot_coop_checks();   /* (before oot_pot_progress: a pot marked so takes the progress of now) */
     marks += oot_pot_progress(c);
     if (marks) oot_tracker_save();
     ReleaseSRWLockExclusive(&oot_checks_lock);
