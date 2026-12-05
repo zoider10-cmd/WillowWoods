@@ -3587,7 +3587,10 @@ static void oot_stone_heard(Ctx *c) {
 
 /* (the randomizer's fork, asked 2026-11-21) The run's stats, for the Tracker's first row (vk_menu.cpp tracker_stats_load):
    the seconds played (counted once a second while Link is in the world, oot_tracker_refresh: not on the title or in the
-   menu), the deaths (the game over's event, DmF_SY_GameOver) and the second Ganon fell (Defeat_Ganon, the first time).
+   menu), the deaths (the game over's event, DmF_SY_GameOver) and the second Ganon fell: the first second the quest
+   Defeat_Ganon is at Complete, which the last Ganon's fall sets (its flow's InsideGanonCastle_Dungeon_BossDie_2, step 27;
+   not the dream world's rematch) and the save keeps. (Until 2026-12-04 it waited for an event named Defeat_Ganon: that is
+   the flow's name, no event's, and "finished" stayed 0.)
    Kept for the seed: <game folder>/rando/run_stats.txt, "seed <the seed's stamp>" then "seconds N", "deaths N",
    "finished N" (0: not yet); another seed's are started over. Written every OOT_STATS_SAVE seconds and at each event. */
 #define OOT_STATS_SAVE 15
@@ -3616,19 +3619,25 @@ static void oot_stats_save(void) {
     fclose(f);
     oot_stats.dirty = 0;
 }
-static void oot_stats_second(void) {
+#define OOT_STATS_GANON_DONE 1275749364u   /* (murmur3 "Complete": the quest Defeat_Ganon's last step) */
+static void oot_stats_second(Ctx *c) {
     if (oot_check_count <= 0) return;   /* (the seed's stamp known: the checks read) */
     oot_stats_load();
     oot_stats.seconds++, oot_stats.dirty = 1;
+    uint32_t step = 0;
+    if (!oot_stats.finished && oot_gamedata_enum(c, OOT_STEP_DEFEAT_GANON, &step, 0) && step == OOT_STATS_GANON_DONE) {
+        oot_stats.finished = oot_stats.seconds;
+        hos_log("rando: stats: Ganon defeated (%ld s played, %ld deaths)", oot_stats.seconds, oot_stats.deaths);
+        oot_stats_save();
+        return;
+    }
     if (oot_stats.seconds % OOT_STATS_SAVE == 0) oot_stats_save();
 }
 static void oot_stats_event(const char *name) {
-    const int death = !strcmp(name, "DmF_SY_GameOver"), ganon = !strcmp(name, "Defeat_Ganon");
-    if ((!death && !ganon) || oot_check_count <= 0) return;
+    if (strcmp(name, "DmF_SY_GameOver") || oot_check_count <= 0) return;   /* (a death; Ganon's end: oot_stats_second) */
     oot_stats_load();
-    if (death) oot_stats.deaths++;
-    if (ganon && !oot_stats.finished) oot_stats.finished = oot_stats.seconds ? oot_stats.seconds : 1;
-    hos_log("rando: stats: %s (%ld s played, %ld deaths)", death ? "a death" : "Ganon defeated", oot_stats.seconds, oot_stats.deaths);
+    oot_stats.deaths++;
+    hos_log("rando: stats: a death (%ld s played, %ld deaths)", oot_stats.seconds, oot_stats.deaths);
     oot_stats_save();
 }
 
@@ -3827,7 +3836,7 @@ static void oot_tracker_refresh(Ctx *c, int64_t now, uint64_t actor) {
         if (changed) hos_log("rando: tracker: %d shop shelves put out, or marked as the save says", changed);
     }
     oot_stone_heard(c);   /* (a Gossip Stone talked to: its hint is the Tracker's) */
-    oot_stats_second();   /* (the run's time played: oot_stats) */
+    oot_stats_second(c);   /* (the run's time played, and Ganon's end: oot_stats) */
     if (oot_check_count > 0) oot_scarecrow_free(c);   /* (Free Scarecrow's Song: a save without one given L R L R L) */
     if (oot_check_count > 0) oot_start_items(c, oot_checks_seed);   /* (the seed's starting items, each one Link lacks; once the
         seed's checks are read: before, the seed's stamp is not yet known, and a list read again dropped an item's ammo) */

@@ -23,7 +23,7 @@ def read(*p):
 
 def main():
     host, menu = read("host", "hos_main.c"), read("gpu", "vk", "vk_menu.cpp")
-    check('!strcmp(name, "DmF_SY_GameOver")' in host and "oot_stats_second(c);" in host
+    check('strcmp(name, "DmF_SY_GameOver")' in host and "oot_stats_second(c);" in host
           and '"rando/run_stats.txt"' in host and "if (is_new && hos_rando_on()) oot_stats_event(name);" in host,
           "the game's side does not count the time played, the deaths and Ganon's end")
     # (bug found 2026-12-04: no event of the game is named Defeat_Ganon (it is the flow's name; the last Ganon's fall is its
