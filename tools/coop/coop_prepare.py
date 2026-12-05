@@ -135,7 +135,7 @@ def main(argv=None):
     if not os.path.isdir(mods):
         raise SystemExit("no mods folder in %s" % a.game)
     print(name_seed(mods, a.undo or not rando_on(game)))
-    squadala = a.squadala
+    squadala = os.path.abspath(a.squadala) if a.squadala else None   # (the tool runs in the game folder)
     if squadala is None:
         shipped = os.path.join(game, "coop", "squadala")
         squadala = shipped if os.path.isfile(os.path.join(shipped, "tools", "puppet_pack", "merge_tables.py")) else None
