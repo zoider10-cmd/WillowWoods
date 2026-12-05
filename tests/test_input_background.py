@@ -45,6 +45,9 @@ def main():
     read = block(hid, "static void read_input(")
     behind = read[read.index("if (!game_in_front()"):]   # (with or without PR 545's scripted-background test)
     behind = behind[:behind.index("return;") + len("return;")]
+    # (forget the mouse's held presses, so a button held behind must be let go before it counts again
+    # (mouse_buttons_forget): it reads nothing of the player's devices; any other mention of them still fails below)
+    behind = re.sub(r"mouse_buttons_forget\(\);.*", "", behind)
     if "pads_in_background(" not in behind or "pads_read(" not in behind:
         raise SystemExit("behind another window the pads are never read")
     if "key(" in behind or "mouse" in behind:
@@ -90,9 +93,9 @@ static void player_used(void) {}
         re.search(r"^static SRWLOCK tap_lock = SRWLOCK_INIT;\nstatic char tap_text\[256\];", hid, re.M).group(0),
         block(hid, "void hos_hid_tap("), block(hid, "static void host_taps(void) {"), block(hid, "static void stick_max("),
         block(hid, "static int pads_in_background("),
-        # (the bound keys' helpers read_input calls: a mouse button counts only while the mouse is captured)
-        block(hid, "static int mouse_vk_slot("), re.search(r"^static int mouse_armed\[5\];", hid, re.M).group(0),
-        block(hid, "static void mouse_buttons_arm("), block(hid, "static int bound_down("),
+        # (the bound keys' helpers read_input calls: a mouse button counts from a press made while the mouse is captured)
+        block(hid, "static int mouse_vk_slot("), re.search(r"^static int mouse_armed\[5\], mouse_counts\[5\];", hid, re.M).group(0),
+        block(hid, "static void mouse_buttons_arm("), block(hid, "static void mouse_buttons_forget("), block(hid, "static int bound_down("),
         block(hid, "static void oc_notes("), block(hid, "static uint64_t oc_pad_word("),
         # (walking on the keyboard: the movement keys' tilt, read_input asks for it)
         block(hid, "static int walk_held("), block(hid, "enum { WALK_SPEED_DEFAULT") + ";",

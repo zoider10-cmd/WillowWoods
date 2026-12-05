@@ -125,7 +125,7 @@ int main(int argc, char **argv) {
     CHECK(!bound_down(HOS_SW_Y, 1));
     release(), mouse_buttons_arm(1), held[VK_LBUTTON] = 1, mouse_buttons_arm(1);
     CHECK(bound_down(HOS_SW_Y, 1));
-    CHECK(!bound_down(HOS_SW_Y, 0));   /* not while the mouse is not captured */
+    CHECK(!bound_down(HOS_SW_Y, 0));   /* not where the mouse is not read (bound_down's 0) */
     /* the capture ends with the button still held (one of the game's menus took the mouse: the ocarina's song sheet,
        shown while ZL is held): the press stays the game's until the button is let go, as a key's does. Dropped at
        once, the song sheet the right button opened closed again (Longshot d6ae01d9, by cuecuemoar) */
@@ -150,7 +150,11 @@ int main(int argc, char **argv) {
     /* the player's mouse not read (the window behind another, a test's own input): no press counts after it */
     mouse_buttons_arm(1), held[VK_RBUTTON] = 1, mouse_buttons_arm(1);
     CHECK(bound_down(HOS_SW_ZL, 1));
-    mouse_buttons_forget(), mouse_buttons_arm(0);
+    mouse_buttons_forget(), mouse_buttons_arm(1);   /* (the window back, captured, the button still held: the click */
+    CHECK(!bound_down(HOS_SW_ZL, 1));               /*  that brought it back counts only after it was let go) */
+    release(), mouse_buttons_arm(1), held[VK_RBUTTON] = 1, mouse_buttons_arm(1);
+    CHECK(bound_down(HOS_SW_ZL, 1));
+    mouse_buttons_forget(), mouse_buttons_arm(0);   /* (and back with the mouse free: not the game's either) */
     CHECK(!bound_down(HOS_SW_ZL, 1));
     release();
     /* a key bound to a keys-only control is taken from the button that had it */
