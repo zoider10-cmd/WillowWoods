@@ -54,6 +54,8 @@ bool prebake_needed(uint32_t, uint32_t) { return resized; }
 void draw_startup(ui::Ctx&) { calls += "s"; }
 void draw_menu(ui::Ctx&) { calls += "m"; }
 void draw_fps(ui::Ctx&, bool under_banner) { calls += under_banner ? "F" : "f"; }
+// (oot-remake-multiplayer's chat lines and name tags, gpu/vk/vk_coop.cpp: no co-op module here, so nothing; drawn fails)
+namespace coop { bool wanted() { return false; } void draw(uint32_t, uint32_t) { calls += "c"; } }
 // (Mako's resource monitor and the Willow Woods overlays, the In-game clock, Damage numbers, Health bars and Minimap checks
 // rows: off here, so the frame is the start-up screen's, the menu's and the counter's alone; any of them drawn fails)
 bool clock_shows() { return false; }

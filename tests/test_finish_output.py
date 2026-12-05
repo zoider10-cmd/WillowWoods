@@ -75,7 +75,9 @@ class FinishOutputTests(unittest.TestCase):
                              ROOT=str(self.root / "tools"), LINUX=False if launcher else make_game.LINUX,
                              a=SimpleNamespace(fsr=False, no_fsr=False, update=None, fetch_fsr_runtime=False),
                              # (the randomizer's files go the same way: tests/test_randomizer_shipped.py)
-                             staged_randomizer=lambda out: [])
+                             staged_randomizer=lambda out: [],
+                             # (and co-op's, when this checkout has gathered them: tests/test_coop_release.py)
+                             staged_coop=lambda out: [])
             exec(FINISH, namespace)
 
     def assert_installed_unchanged(self):

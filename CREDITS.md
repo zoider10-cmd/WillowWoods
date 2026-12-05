@@ -87,6 +87,15 @@ project and its release author can be named.
 - **[Archipelago](https://github.com/ArchipelagoMW/Archipelago)** (MIT): the multiworld framework that the Willow Woods
   world plugs into. None of its code is copied here.
 
+## Co-op
+
+- **[Squadala!](https://github.com/daurosk/oot-remake-multiplayer)** (GPL-3.0), by **daurosk**, with **DrHammer79**,
+  **cirnoice9**, **TheProjectNavi**, **snaildev99 (Snail)**, **Scrunt123**, **SrAjoloteuwu**, **bmitch87**, **StarAppeal**,
+  **Waso2101** and **randellhansenbg-ctrl**: the whole of co-op, side by side on separate PCs. Its co-op module, server and
+  puppet tool (release v0.13.2, with Willow Woods' changes: their source is in the game folder's `coop\source`), its table
+  merge (`third_party/squadala`), and its game-side patches (the bridge, the puppet guard, the other players on the maps),
+  redone on Willow Woods.
+
 ## Other
 
 - **DoctorTwitch**: the controller pictures ([GameBanana mod 737074](https://gamebanana.com/mods/737074), CC BY-NC-ND 4.0).

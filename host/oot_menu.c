@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stddef.h>   /* (patch 0018: offsetof) */
 #include "../gpu/vk/vk_api.h"   /* (HOS_MOUSE_*) */
 
 /* A guest read, of the pointers the game's objects hold: inside the guest's space (below 1 MB: a null pointer's), it is
@@ -235,6 +236,17 @@ static int panel_page(uint64_t screen) { return panel_page_vt(peek64(screen)); }
    many floors, +0x1370 the lowest; the top is the lowest + the count - 1. Kept as the screens are seen */
 #define HUD_SCREEN_VTABLE 0x84c08300ULL
 static volatile uint64_t hud_screen;
+/* (Willow Woods co-op: Squadala!'s patch 0018, the other players on the game's maps, by daurosk and contributors,
+   GPL-3.0, https://github.com/daurosk/oot-remake-multiplayer; Windows only for now) */
+static volatile uint64_t panel_screen;   /* (the panel's frame, as seen) */
+static volatile int64_t front_ns;        /* (when a screen last had the mouse: a game menu in front) */
+static volatile int64_t hud_seen_ns;     /* (when the HUD screen last ran; 0: not since it was seen) */
+static volatile LONG hud_refresh_wanted; /* (the module asked the HUD's own refresh, hos_coop_hud_refresh) */
+static volatile LONG hud_refreshes;      /* (refreshes made at the HUD screen's update) */
+static volatile LONG hud_refresh_gone;   /* (the refresh was not in this build: logged once) */
+/* The HUD screen's own refresh: main + 0x33e4200 (main at 0x80020000; the HUD state machine main+0x33e4bf0 tail-calls
+   it): it reads the dungeon's map, compass, boss key and floors into the copy the minimap and the Map page draw */
+#define HUD_REFRESH_FN (0x80020000ULL + 0x33e4200ULL)
 static int map_floors(int *cur, int *top, int *bottom) {
     int32_t f[3];
     if (!hud_screen || !peek(hud_screen + 0x1368, f, sizeof f) || f[1] < 1 || f[1] > 12) return 0;
@@ -751,9 +763,14 @@ static Seen *screen_seen(uint64_t screen, int64_t now) {
         if (seen[i].screen == screen) return &seen[i];
         if (!free_one || seen[i].seen_ns < free_one->seen_ns) free_one = &seen[i];   /* (the one gone longest) */
     }
+    /* (Squadala!'s patch 0018: a slot reused is a screen gone longest: the HUD or panel it held is no longer known to
+       run, so it is forgotten, never handed out as a screen that may be freed) */
+    if (free_one->screen && free_one->screen == hud_screen) hud_screen = 0, hud_seen_ns = 0;
+    if (free_one->screen && free_one->screen == panel_screen) panel_screen = 0;
     memset(free_one, 0, sizeof *free_one);
     free_one->screen = screen, free_one->first_ns = now, free_one->vt = peek64(screen);
-    if (free_one->vt == HUD_SCREEN_VTABLE) hud_screen = screen;
+    if (free_one->vt == HUD_SCREEN_VTABLE) hud_screen = screen, hud_seen_ns = 0;
+    if (free_one->vt == PANEL_FRAME_VTABLE) panel_screen = screen;
     if (trace) {
         const uint64_t mgr = peek64(peek64(screen + 32) + 96);
         hos_log("menu: a screen: %#llx (vtable %#llx) entries %d, focus manager %#llx%s", (unsigned long long)screen,
@@ -787,6 +804,7 @@ void hos_oot_menu_tick(Ctx *c, uint64_t screen) {
         if (trace) hos_log("menu: screen %#llx (vtable %#llx) runs", (unsigned long long)screen, (unsigned long long)peek64(screen));
     }
     me->seen_ns = now;
+    if (screen == hud_screen) hud_seen_ns = now;   /* (patch 0018: the HUD runs now) */
     for (int i = 0; i < (int)(sizeof seen / sizeof *seen); i++)   /* (a screen with no update for 200 ms has stopped) */
         if (seen[i].running && now - seen[i].seen_ns > 200000000) {
             seen[i].running = 0;
@@ -821,6 +839,7 @@ void hos_oot_menu_tick(Ctx *c, uint64_t screen) {
     static uint64_t front_was;
     if (trace && front && front->screen != front_was) hos_log("menu: the mouse is for screen %#llx", (unsigned long long)front->screen);
     front_was = front ? front->screen : 0;
+    if (front) front_ns = now;   /* (patch 0018) */
     const int mine = front == me;
     /* (no screen has held the mouse for 50 ms of frames, the HUD's among them in play: the game's menus have closed,
        and the window gives the camera its mouse back now, not after display.c's 300 ms) */
@@ -832,6 +851,68 @@ void hos_oot_menu_tick(Ctx *c, uint64_t screen) {
     if (gone) hos_mouse_game_menu_gone();
     if (mine) mouse_tick(c, screen);
     if (screen == pause_screen_now()) InterlockedIncrement(&ticks);
+    /* (Squadala!'s patch 0018) The HUD screen's own refresh, when the co-op module asked for it: here, at that screen's
+       own update on the game's thread, so the screen it runs on is alive; no stored pointer is ever called on. Counted
+       only when it ran */
+    if (hud_refresh_wanted && peek64(screen) == HUD_SCREEN_VTABLE && InterlockedExchange(&hud_refresh_wanted, 0)) {
+        if (a64_lookup(HUD_REFRESH_FN)) {
+            guest_call(c, HUD_REFRESH_FN, screen, 0, NULL, NULL);
+            InterlockedIncrement(&hud_refreshes);
+        } else if (!InterlockedExchange(&hud_refresh_gone, 1)) {
+            hos_log("menu: the HUD refresh %#llx is not in this build of the game: not run", (unsigned long long)HUD_REFRESH_FN);
+        }
+    }
+}
+
+/* (Willow Woods co-op: Squadala!'s patch 0018, the other players on the game's maps) For hookshot_coop.dll, found by
+   name in this exe, any thread: the HUD screen (its layout holds the minimap and the Map page's map), the panel's frame
+   (Key Items, Threads of Time, Map), whether the Map page is shown and whether a game menu is in front (a screen had the
+   mouse in the last 150 ms), how long ago the HUD ran, and the screens that ran in the last 100 ms. 1 when filled
+   (out->size says how much: an older module's shorter struct gets its part). The module's struct
+   (coop_map_page.cpp HosCoopMenuState) must keep this layout */
+typedef struct HosCoopMenuState {
+    uint32_t size;
+    int32_t map_page, menu_open, reserved;
+    uint64_t hud_screen, panel_screen;
+    int64_t hud_ran_ns_ago;   /* (-1: not since it was seen) */
+    uint32_t hud_refreshes, reserved2;
+    uint32_t screen_count, reserved3;
+    uint64_t screens[24];
+} HosCoopMenuState;
+__declspec(dllexport) int hos_coop_menu_state(HosCoopMenuState *out) {
+    if (!out || out->size < offsetof(HosCoopMenuState, hud_ran_ns_ago)) return 0;
+    const int long_one = out->size >= offsetof(HosCoopMenuState, screen_count);
+    const int with_screens = out->size >= sizeof *out;
+    out->size = with_screens ? (uint32_t)sizeof *out
+                : long_one   ? (uint32_t)offsetof(HosCoopMenuState, screen_count)
+                             : (uint32_t)offsetof(HosCoopMenuState, hud_ran_ns_ago);
+    out->map_page = map_page;
+    const int64_t at = front_ns;
+    out->menu_open = at && hos_now_ns() - at < 150000000;
+    out->reserved = 0;
+    out->hud_screen = hud_screen, out->panel_screen = panel_screen;
+    if (long_one) {
+        const int64_t ran = hud_seen_ns;
+        out->hud_ran_ns_ago = out->hud_screen && ran ? hos_now_ns() - ran : -1;
+        out->hud_refreshes = (uint32_t)hud_refreshes, out->reserved2 = 0;
+    }
+    if (with_screens) {
+        const int64_t now = hos_now_ns();
+        uint32_t n = 0;
+        AcquireSRWLockExclusive(&seen_lock);
+        for (int i = 0; i < (int)(sizeof seen / sizeof *seen) && n < 24; i++)
+            if (seen[i].screen && seen[i].running && now - seen[i].seen_ns < 100000000) out->screens[n++] = seen[i].screen;
+        ReleaseSRWLockExclusive(&seen_lock);
+        out->screen_count = n, out->reserved3 = 0;
+        for (uint32_t i = n; i < 24; i++) out->screens[i] = 0;
+    }
+    return 1;
+}
+/* (patch 0018) The module asks the HUD screen's own refresh once: it runs at that screen's next update
+   (hos_oot_menu_tick), never on a stored pointer. 1: asked */
+__declspec(dllexport) int hos_coop_hud_refresh(void) {
+    InterlockedExchange(&hud_refresh_wanted, 1);
+    return 1;
 }
 #else
 #include <string.h>

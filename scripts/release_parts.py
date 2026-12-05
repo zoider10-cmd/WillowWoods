@@ -202,10 +202,24 @@ def package(a):
     copy(os.path.join(ROOT, "LICENSE"), os.path.join(out, "LICENSE"))
     tools = os.path.join(out, "tools")
     # (Willow Woods: tools/rando too, the randomizer and its cosmetics, which nx2/make_game.py puts in a game folder's rando/)
-    for f in tracked("gpu", "host", "nx2", "scripts", "third_party", "tools/rando"):
+    for f in tracked("gpu", "host", "nx2", "scripts", "third_party", "tools/rando", "tools/coop"):
         if f in LEFT_OUT:
             continue
         copy(os.path.join(ROOT, f), os.path.join(tools, *f.split("/")))
+    # (Willow Woods co-op: Squadala!'s module, server and puppet tool, built here (scripts/coop_release.py gather), which git
+    # leaves out as it does renhdrum.dll; make_game.py puts them in the game folder. A folder with a problem stops the package)
+    coop = os.path.join(ROOT, "third_party", "squadala", "module")
+    if os.path.isdir(coop):
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import coop_release
+        left = coop_release.problems(coop)
+        if left:
+            print("error: the co-op module's folder (%s): %s" % (coop, "; ".join(left)), file=sys.stderr)
+            return 1
+        shutil.copytree(coop, os.path.join(tools, "third_party", "squadala", "module"), dirs_exist_ok=True)
+        print("co-op: Squadala!'s module, server and puppet tool from %s" % coop)
+    else:
+        print("no co-op module (third_party/squadala/module): the package has no co-op (scripts/coop_release.py gather)")
     if a.launcher:   # (the launcher, built from launcher/ by the workflow: make_game.py copies tools/launcher/<it> beside the game)
         copy(a.launcher, os.path.join(tools, "launcher", "Willow Woods Launcher.exe"))
     if a.list:

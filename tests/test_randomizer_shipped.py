@@ -99,6 +99,7 @@ class InTheGameFolder(unittest.TestCase):
 
     def run_finish(self, update=None):
         names = dict(vars(make_game), out=str(self.out), game_dir=str(self.out), staged=[], end_stale_games=lambda dirs: [],
+                     staged_coop=lambda out: [],   # (co-op's parts, when this checkout has them: tests/test_coop_release.py)
                      a=types.SimpleNamespace(update=update),
                      PHASES=types.SimpleNamespace(part=lambda name: None))
         exec(compile(self.finish, "make_game.py's finish", "exec"), names)

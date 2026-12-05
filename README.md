@@ -49,6 +49,13 @@ Updates: the launcher and the builder check this repository's releases.
 - **Co-op (coming soon):** play the same seed together and see each other's Link, a port of Squadala!:
   [docs/coop.md](docs/coop.md).
 
+## Co-op
+
+Play the randomizer together, each on your own PC, through [Squadala!](https://github.com/daurosk/oot-remake-multiplayer)'s
+co-op: you see each other's Link, items are shared, and so are the checks in the Tracker. In the launcher's **Co-op** tab,
+one player picks **Host** and presses **Copy invite**; the others copy that invite, pick **Join** and press **Paste invite**.
+Everyone plays the host's seed. Co-op is Off unless you turn it on, and a game with it Off plays as without it.
+
 ## What you need
 
 - Your copy of the game at the supported version: program `0400486024DEC000`, update v131072, build `e0f3ccfa`.
@@ -74,6 +81,9 @@ Most of Willow Woods was made by other people. **[CREDITS.md](CREDITS.md) names 
   (Amazing Ampharos, espeon65536), and from [OOTRR](https://github.com/ootrando/ootrr) (REALAZK, Ontico, Oscar Ruiz, Dean
   Rather). The Tracker's check list was matched with [Ocarina-Atlas](https://github.com/antonioalvromero/Ocarina-Atlas)
   (Antonio Alvarez Romero), whose directions grew from Lucas Riondel's map; ours are written anew. Multiworld through [Archipelago](https://github.com/ArchipelagoMW/Archipelago).
+- **Co-op** is [Squadala!](https://github.com/daurosk/oot-remake-multiplayer) (daurosk, with DrHammer79, cirnoice9,
+  TheProjectNavi, snaildev99, Scrunt123, SrAjoloteuwu, bmitch87, StarAppeal, Waso2101 and randellhansenbg-ctrl), GPL-3.0;
+  its source with Willow Woods' changes is in the game folder's `coop\source`.
 
 License: GPL-3.0 (see LICENSE). Code from each project keeps its own license, named in CREDITS.md.
 

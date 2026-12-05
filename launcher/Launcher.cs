@@ -2252,6 +2252,191 @@ class SaveNameForm : Form {
 
 // (SaveNameForm for any short text: the words typed, trimmed, or null when the player turned back. The Archipelago bar's
 //  Set up asks the player's name with it)
+// (Willow Woods co-op, asked 2026-12-05: the launcher's Co-op page. The co-op is Squadala!'s (https://github.com/daurosk/
+//  oot-remake-multiplayer, GPL-3.0, by daurosk with DrHammer79 and others): its module hookshot_coop.dll beside the game reads
+//  coop.ini beside it (server, name, password; no server: co-op off), its server coop\coop_server.exe, its puppet tool
+//  coop\puppet_pack\build.py makes the other players' Link from this game folder's own romfs. This class holds the page's
+//  choices, coop\launcher.ini, and the invite: one line "WWCOOP1 <address>:<port> <join password> <seed ID or ->", made by the
+//  host's Copy invite and read by the guest's Paste invite. Nothing of the game is in it)
+static class CoopSetup {
+    public const string InviteTag = "WWCOOP1";
+    public const int DefaultPort = 27570;
+    public const string PuppetTitle = "0400486024DEC000";
+    public class State {
+        public string Mode = "off";        // (off, host, join)
+        public string Name = "";
+        public string JoinServer = "";     // (address:port, from the host's invite)
+        public string JoinPassword = "";
+        public string HostPassword = "";   // (made once, kept: the guests' invites stay good)
+        public int Port = DefaultPort;
+    }
+    public static string IniFile(string dir) { return Path.Combine(dir, "coop.ini"); }
+    public static string StateFile(string dir) { return Path.Combine(dir, "coop", "launcher.ini"); }
+    public static string ServerExe(string dir) {
+        string a = Path.Combine(dir, "coop", "coop_server.exe");
+        return File.Exists(a) ? a : Path.Combine(dir, "coop_server.exe");
+    }
+    public static string PuppetTool(string dir) { return Path.Combine(dir, "coop", "puppet_pack", "build.py"); }
+    public static string PuppetDir(string dir) { return Path.Combine(dir, "mods", "contents", PuppetTitle, "coop-puppet"); }
+    const string PuppetStampFile = "made_by_launcher.txt";
+
+    static Dictionary<string, string> ReadKeys(string file) {
+        var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try {
+            foreach (string raw in File.ReadAllLines(file)) {
+                string line = raw.Trim();
+                if (line.Length == 0 || line[0] == '#' || line[0] == ';') continue;
+                int eq = line.IndexOf('=');
+                if (eq <= 0) continue;
+                d[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
+            }
+        } catch { }
+        return d;
+    }
+    public static State Load(string dir) {
+        var st = new State();
+        var mine = ReadKeys(StateFile(dir));
+        var ini = ReadKeys(IniFile(dir));
+        string v;
+        if (mine.TryGetValue("mode", out v) && (v == "off" || v == "host" || v == "join")) st.Mode = v;
+        if (mine.TryGetValue("join_server", out v)) st.JoinServer = v;
+        if (mine.TryGetValue("join_password", out v)) st.JoinPassword = v;
+        if (mine.TryGetValue("host_password", out v)) st.HostPassword = v;
+        int port;
+        if (mine.TryGetValue("port", out v) && int.TryParse(v, out port) && port > 0 && port < 65536) st.Port = port;
+        if (ini.TryGetValue("name", out v) && ValidName(v)) st.Name = v;
+        if (!File.Exists(StateFile(dir))) {
+            // (a folder set up by hand before the page: what its coop.ini says. A server here is a host's own, 127.0.0.1)
+            string server;
+            if (ini.TryGetValue("server", out server) && server.Length > 0) {
+                string pw; ini.TryGetValue("password", out pw);
+                if (server.StartsWith("127.0.0.1") || server.StartsWith("localhost")) { st.Mode = "host"; st.HostPassword = pw ?? ""; }
+                else { st.Mode = "join"; st.JoinServer = server; st.JoinPassword = pw ?? ""; }
+            }
+        }
+        if (st.Name.Length == 0) st.Name = DefaultName();
+        if (st.HostPassword.Length == 0) st.HostPassword = NewPassword();
+        return st;
+    }
+    public static void Save(string dir, State st) {
+        Directory.CreateDirectory(Path.GetDirectoryName(StateFile(dir)));
+        File.WriteAllText(StateFile(dir),
+            "# The launcher's Co-op page (Willow Woods). coop.ini beside the game is written from it at Play.\n" +
+            "mode=" + st.Mode + "\njoin_server=" + st.JoinServer + "\njoin_password=" + st.JoinPassword +
+            "\nhost_password=" + st.HostPassword + "\nport=" + st.Port + "\n");
+    }
+    // (coop.ini for this Play: the page's server, name and password; every other line, the module's own, kept as it is)
+    public static void WriteIni(string dir, State st) {
+        var keep = new List<string>();
+        try {
+            foreach (string raw in File.ReadAllLines(IniFile(dir))) {
+                string k = raw.Trim(); int eq = k.IndexOf('=');
+                k = eq > 0 ? k.Substring(0, eq).Trim().ToLowerInvariant() : "";
+                if (k == "server" || k == "port" || k == "name" || k == "password") continue;
+                keep.Add(raw);
+            }
+        } catch { }
+        var lines = new List<string>();
+        if (st.Mode == "host") { lines.Add("server = 127.0.0.1:" + st.Port); lines.Add("password = " + st.HostPassword); }
+        if (st.Mode == "join") { lines.Add("server = " + st.JoinServer); lines.Add("password = " + st.JoinPassword); }
+        lines.Add("name = " + st.Name);
+        lines.AddRange(keep);
+        File.WriteAllText(IniFile(dir), string.Join("\n", lines) + "\n");
+    }
+    // (the module's rule, coop_settings.cpp ValidName: 1 to 16 characters, no control characters)
+    public static bool ValidName(string n) {
+        if (n == null) return false;
+        n = n.Trim();
+        if (n.Length < 1 || n.Length > 16) return false;
+        foreach (char c in n) if (c < 0x20 || c == 0x7f || c == '=') return false;
+        return true;
+    }
+    static string DefaultName() {
+        string n = "";
+        foreach (char c in Environment.MachineName) if (char.IsLetterOrDigit(c) || c == '-' || c == '_') n += c;
+        if (n.Length == 0) n = "Player";
+        return n.Length > 16 ? n.Substring(0, 16) : n;
+    }
+    // (12 letters and digits from the system's random source: no spaces, so the invite stays one line of words)
+    public static string NewPassword() {
+        const string abc = "abcdefghjkmnpqrstuvwxyz23456789";
+        var b = new byte[12];
+        using (var r = System.Security.Cryptography.RandomNumberGenerator.Create()) r.GetBytes(b);
+        var sb = new StringBuilder();
+        foreach (byte x in b) sb.Append(abc[x % abc.Length]);
+        return sb.ToString();
+    }
+    // (this PC's address on the home network: an IPv4 address of a card that is up and has a gateway; a private one first)
+    public static string LanAddress() {
+        string any = null;
+        try {
+            foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()) {
+                if (nic.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                if (nic.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback ||
+                    nic.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Tunnel) continue;
+                var ip = nic.GetIPProperties();
+                bool gateway = false;
+                foreach (var g in ip.GatewayAddresses)
+                    if (g.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)) gateway = true;
+                foreach (var u in ip.UnicastAddresses) {
+                    if (u.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork || IPAddress.IsLoopback(u.Address)) continue;
+                    byte[] a = u.Address.GetAddressBytes();
+                    if (a[0] == 169 && a[1] == 254) continue;   // (no address given: none)
+                    bool priv = a[0] == 10 || (a[0] == 192 && a[1] == 168) || (a[0] == 172 && a[1] >= 16 && a[1] <= 31);
+                    if (gateway && priv) return u.Address.ToString();
+                    if (any == null) any = u.Address.ToString();
+                }
+            }
+        } catch { }
+        return any;
+    }
+    public static string MakeInvite(string address, int port, string password, string seedId) {
+        return InviteTag + " " + address + ":" + port + " " + password + " " + (string.IsNullOrEmpty(seedId) ? "-" : seedId);
+    }
+    // (null and the parts, or what is wrong. The invite may sit anywhere in what was pasted, such as a whole chat message)
+    public static string ReadInvite(string text, out string server, out string password, out string seedId) {
+        server = password = seedId = null;
+        if (string.IsNullOrEmpty(text)) return "there is no text in the clipboard";
+        string[] w = text.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        int at = Array.IndexOf(w, InviteTag);
+        if (at < 0) return "it has no co-op invite in it (an invite starts with " + InviteTag + ")";
+        if (at + 3 >= w.Length) return "the invite is cut short: copy all of it";
+        server = w[at + 1]; password = w[at + 2]; seedId = w[at + 3] == "-" ? "" : w[at + 3];
+        int colon = server.LastIndexOf(':'), port;
+        if (colon <= 0 || !int.TryParse(server.Substring(colon + 1), out port) || port < 1 || port > 65535) return "its address has no port";
+        foreach (char c in server.Substring(0, colon))
+            if (!(char.IsLetterOrDigit(c) || c == '.' || c == '-' || c == '_')) return "its address is not one";
+        return null;
+    }
+    // (the puppet pack: none, made (by this launcher with this tool, or by hand), or made with another copy of the tool)
+    public enum Puppet { None, Ready, Old }
+    public static Puppet PuppetState(string dir) {
+        if (!File.Exists(Path.Combine(PuppetDir(dir), "coop_puppet.json"))) return Puppet.None;
+        string stamp = Path.Combine(PuppetDir(dir), PuppetStampFile);
+        if (!File.Exists(stamp)) return Puppet.Ready;   // (made by hand before the page: kept)
+        try { return File.ReadAllText(stamp).Trim() == ToolStamp(dir) ? Puppet.Ready : Puppet.Old; } catch { return Puppet.Old; }
+    }
+    public static void StampPuppet(string dir) {
+        try { File.WriteAllText(Path.Combine(PuppetDir(dir), PuppetStampFile), ToolStamp(dir) + "\n"); } catch { }
+    }
+    // (FNV-1a over the puppet tool's files, names and bytes, in order: changes when a newer tool is put in the game folder)
+    public static string ToolStamp(string dir) {
+        string root = Path.GetDirectoryName(PuppetTool(dir));
+        if (!Directory.Exists(root)) return "none";
+        var files = new List<string>(Directory.GetFiles(root, "*", SearchOption.AllDirectories));
+        files.RemoveAll(f => f.EndsWith(".pyc", StringComparison.OrdinalIgnoreCase) || f.Contains("__pycache__"));
+        files.Sort(StringComparer.Ordinal);
+        uint h = 0x811c9dc5u;
+        unchecked {
+            foreach (string f in files) {
+                foreach (char c in f.Substring(root.Length).Replace('\\', '/')) h = (h ^ c) * 0x01000193u;
+                foreach (byte b in File.ReadAllBytes(f)) h = (h ^ b) * 0x01000193u;
+            }
+        }
+        return h.ToString("x8");
+    }
+}
+
 static class TextAsk {
     public static string Ask(IWin32Window owner, string title, string asks, string start, string go) {
         using (var f = new SaveNameForm(title, asks, start, go, true)) {
@@ -4316,6 +4501,26 @@ class Selector : Widget {
     }
 }
 
+// (Willow Woods co-op: a card of the Co-op page, its title and lines; lit while its part is the one chosen. A widget, so
+//  the buttons on it paint over it)
+class CoopCard : Widget {
+    public string Title; public Func<string[]> Lines; public Func<bool> Lit;
+    public override bool Hit(PointF p) { return false; }
+    public override void Paint(Graphics g, LauncherForm ui) {
+        bool lit = Lit != null && Lit();
+        using (var p = Theme.Round(R, 12)) {
+            using (var b = new SolidBrush(Theme.Card)) g.FillPath(b, p);
+            using (var pen = new Pen(lit ? Theme.A(Theme.Blue, 200) : Theme.Line)) g.DrawPath(pen, p);
+        }
+        Theme.Text_(g, Title.ToUpperInvariant(), Theme.Label, lit ? Theme.Cyan : Theme.Dim, new RectangleF(R.X + 16, R.Y + 9, R.Width - 32, 18), StringAlignment.Near, StringAlignment.Near);
+        string[] lines = Lines();
+        for (int i = 0; i < lines.Length; i++)
+            Theme.Text_(g, lines[i], i == 0 ? Theme.Value : Theme.Small, i == 0 ? Theme.Text : Theme.Dim,
+                        i == 0 ? new RectangleF(R.X + 16, R.Y + 28, R.Width - 32, 24) : new RectangleF(R.X + 16, R.Y + 36 + i * 20, R.Width - 210, 20),
+                        StringAlignment.Near, StringAlignment.Near);
+    }
+}
+
 // (an on/off switch with its explanation)
 class Toggle : Widget {
     public string Key, Label, HelpText; public bool On; public Action<Toggle> Changed;
@@ -5419,6 +5624,7 @@ class LauncherForm : Form {
     const int NoPage = 1000;   // (a widget's page that no tab shows)
     // (the randomizer's two pages: numbers Mako's own pages do not have, 0 to 8)
     public const int RandoPage = 9, CosmeticPage = 10;
+    public const int CoopPage = 11;   // (Willow Woods co-op: the Co-op tab, only with the co-op module: CoopSetup)
     internal static readonly object[][] RandoRows = {
         new object[] { "rando_on", "Randomizer", new[] { "Off", "On" }, new[] { 0, 1 },
             "Turns the randomizer on: the items are shuffled by the settings below when you press Play. Set Chests to something other than Off, or nothing is shuffled. Most of the logic comes from the original game's, so a rule may be wrong here and there. Randomizer saves are kept apart from the normal game's." },
@@ -5748,6 +5954,10 @@ class LauncherForm : Form {
         string[] names = ModsOn ? new[] { "Randomizer", "Cosmetics", "Graphics", "Game", "Mods", "More" }
                                 : new[] { "Randomizer", "Cosmetics", "Graphics", "Game", "More" };
         int[] firstPage = ModsOn ? new[] { RandoPage, CosmeticPage, 1, 2, 7, 3 } : new[] { RandoPage, CosmeticPage, 1, 2, 3 };
+        if (CoopHere) {   // (Willow Woods co-op: before More)
+            var n = new List<string>(names); n.Insert(n.Count - 1, "Co-op"); names = n.ToArray();
+            var f = new List<int>(firstPage); f.Insert(f.Count - 1, CoopPage); firstPage = f.ToArray();
+        }
         float tx = LeftW + 36;
         using (var g = CreateGraphics()) {
             // (nine tabs with the randomizer's two and Master Quest: the room around each name is made smaller until they fit the page's width)
@@ -5813,6 +6023,7 @@ class LauncherForm : Form {
                               Click = OnApChoose });
         apLeave = new Btn { Text = "Leave", R = new RectangleF(cx + cw - 80, ApBarTop + 5, 74, 30), Page = RandoPage, Font = Theme.Label, Click = OnApLeave };
         widgets.Add(apLeave);
+        if (CoopHere) BuildCoopPage(cx, cw, colW);
         var langItems = new string[Languages.Length]; var langValues = new int[Languages.Length];
         for (int i = 0; i < Languages.Length; i++) { langItems[i] = Languages[i][1]; langValues[i] = i; }
         langSel = new Selector { Key = "language", Label = "Language", Items = langItems, Values = langValues, Page = 2, Index = 0,
@@ -5882,7 +6093,7 @@ class LauncherForm : Form {
         LoadAll();
         int first;
         string[] cmd = Environment.GetCommandLineArgs();
-        ShowPage(cmd.Length > 2 && int.TryParse(cmd[2], out first) && first >= 0 && first <= CosmeticPage ? first : RandoPage);
+        ShowPage(cmd.Length > 2 && int.TryParse(cmd[2], out first) && first >= 0 && (first <= CosmeticPage || (first == CoopPage && CoopHere)) ? first : RandoPage);
         { var t0 = tabs.Find(x => x.Index == TabPage(PageNow)).R; tabX = t0.X; tabW = t0.Width; }
         float scroll0;   // (a third argument: the Recommended tab scrolled, for screenshots)
         if (cmd.Length > 3 && float.TryParse(cmd[3], out scroll0)) {
@@ -7054,6 +7265,9 @@ class LauncherForm : Form {
             MessageBox.Show(this, "That is not a seed ID: " + bad + ".", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
+        ApplySeedId(seed, v);
+    }
+    void ApplySeedId(int seed, int[] v) {
         loading = true;
         SetSetting("rando_on", 1);
         for (int i = 1; i < RandoRows.Length; i++) SetSetting((string)RandoRows[i][0], v[i - 1]);
@@ -8223,7 +8437,10 @@ class LauncherForm : Form {
             if (!start) return;
         }
         if (!RunCosmetics()) return;
+        if (!masterQuest && !CoopBeforePlay()) return;
+        if (!masterQuest && !RunCoop()) return;
         if (StopForUpdate()) return;   // (and once more)
+        if (!masterQuest && !CoopStartServer()) return;
         try { Directory.CreateDirectory(Path.GetDirectoryName(PlayedFile)); File.WriteAllText(PlayedFile, PlayStamp()); } catch { }   // (what Continue compares with: PlayStamp)
         try {
             var psi = new ProcessStartInfo(exe) { WorkingDirectory = dir, UseShellExecute = false };
@@ -8256,6 +8473,19 @@ class LauncherForm : Form {
         return problem == null || Anyway("The cosmetic colours could not be written", problem);
     }
 
+    // (co-op, Squadala!'s module (hookshot_coop.dll beside the game, https://github.com/daurosk/oot-remake-multiplayer by daurosk and
+    // others): <game folder>\rando\coop_prepare.py (tools/coop in the source) names the seed for the co-op's seed gate and joins the
+    // co-op pack's rows into the seed's tables, after the seed and the cosmetics are written. Without the module it is not run.
+    // What it said is kept in rando\last_coop.txt)
+    bool RunCoop() {
+        if (!File.Exists(Path.Combine(dir, "hookshot_coop.dll"))) return true;
+        // (co-op Off, the Co-op page's default: nothing of co-op runs at Play. The co-op module ships in every game folder since
+        // co-op came in the release, and a player alone gets the seed as the randomizer made it)
+        if (coop == null || coop.Mode == "off") return true;
+        string problem = RunAtPlay("coop_prepare.py", "rando-seed", true, "last_coop.txt", "");
+        return problem == null || Anyway("The game could not be made ready for co-op (the other players may show as fairies, or a join be refused)", problem);
+    }
+
     // (PlaySeed's questions: the answer, "" for none. A default that changes nothing)
     string AskSeed(string what, string words, string save) {
         LoadAll(); Invalidate();   // (its settings can have been put back)
@@ -8282,7 +8512,188 @@ class LauncherForm : Form {
                                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
     }
 
-    // (a script of <game folder>\rando run with the player's Python before the game starts: it makes mods\<mod> when `on`, and
+    // ---- the Co-op page (Willow Woods, asked 2026-12-05): CoopSetup holds its choices and files ----
+    bool CoopHere { get { return File.Exists(Path.Combine(dir, "hookshot_coop.dll")); } }
+    CoopSetup.State coop;
+    Selector coopMode;
+    Btn coopPuppetBtn;
+    const float CoopHostY = 188, CoopJoinY = 306, CoopPuppetY = 424, CoopCardH = 108;
+    void BuildCoopPage(float cx, float cw, float colW) {
+        coop = CoopSetup.Load(dir);
+        coopMode = new Selector { Key = "coop_mode", Label = "Co-op", Items = new[] { "Off", "Host", "Join" }, Values = new[] { 0, 1, 2 }, Page = CoopPage,
+                                  Index = coop.Mode == "host" ? 1 : coop.Mode == "join" ? 2 : 0,
+                                  HelpText = "Off: Play starts the game alone. Host: Play starts the co-op server on this PC, then the game, and the others join it. Join: Play starts the game and joins the host of the invite you pasted.",
+                                  R = new RectangleF(cx, 112, colW, 62) };
+        coopMode.Changed = s => { coop.Mode = s.Value == 1 ? "host" : s.Value == 2 ? "join" : "off"; CoopSave(); };
+        widgets.Add(coopMode);
+        widgets.Add(new CoopCard { Title = "Your name", Page = CoopPage, R = new RectangleF(cx + colW + 14, 112, colW, 62), Lines = () => new[] { coop.Name } });
+        widgets.Add(new CoopCard { Title = "Host", Page = CoopPage, R = new RectangleF(cx, CoopHostY, cw, CoopCardH), Lit = () => coop.Mode == "host", Lines = CoopHostLines });
+        widgets.Add(new CoopCard { Title = "Join", Page = CoopPage, R = new RectangleF(cx, CoopJoinY, cw, CoopCardH), Lit = () => coop.Mode == "join", Lines = CoopJoinLines });
+        widgets.Add(new CoopCard { Title = "Other players' Link", Page = CoopPage, R = new RectangleF(cx, CoopPuppetY, cw, CoopCardH), Lines = CoopPuppetLines });
+        widgets.Add(new Btn { Text = "Change...", R = new RectangleF(cx + colW + 14 + colW - 104, 125, 92, 36), Page = CoopPage, Font = Theme.Label, Click = OnCoopName });
+        widgets.Add(new Btn { Text = "Copy invite", Style = Btn.Kind.Primary, R = new RectangleF(cx + cw - 180, CoopHostY + 58, 166, 38), Page = CoopPage, Click = OnCoopCopyInvite });
+        widgets.Add(new Btn { Text = "Paste invite", Style = Btn.Kind.Primary, R = new RectangleF(cx + cw - 180, CoopJoinY + 58, 166, 38), Page = CoopPage, Click = OnCoopPasteInvite });
+        coopPuppetBtn = new Btn { Text = "Make", R = new RectangleF(cx + cw - 180, CoopPuppetY + 58, 166, 38), Page = CoopPage, Click = () => CoopMakePuppet(true) };
+        widgets.Add(coopPuppetBtn);
+        widgets.Add(new Btn { Text = "Co-op is Squadala! by daurosk and contributors (GPL-3.0)", Style = Btn.Kind.Link, R = new RectangleF(cx, 548, 420, 22), Page = CoopPage,
+                              Click = () => OpenUrl("https://github.com/daurosk/oot-remake-multiplayer") });
+        CoopSyncPuppetBtn();
+    }
+    void CoopSave() {
+        try { CoopSetup.Save(dir, coop); } catch (Exception ex) { MessageBox.Show(this, "The co-op choices could not be saved:\n" + ex.Message, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        Invalidate();
+    }
+    void CoopSyncPuppetBtn() {
+        if (coopPuppetBtn != null) coopPuppetBtn.Text = CoopSetup.PuppetState(dir) == CoopSetup.Puppet.None ? "Make" : "Make again";
+    }
+    string CoopSeedId() { return settings.ContainsKey("rando_on") && settings["rando_on"].Value != 0 && randoSeed != 0 ? SeedId() : ""; }
+    string coopAddr; DateTime coopAddrAt;   // (this PC's address, looked up at most every 5 s: the page paints often)
+    string[] CoopHostLines() {
+        if (coopAddr == null || (DateTime.Now - coopAddrAt).TotalSeconds > 5) { coopAddr = CoopSetup.LanAddress() ?? ""; coopAddrAt = DateTime.Now; }
+        string seed = CoopSeedId();
+        return new[] { (coopAddr.Length > 0 ? coopAddr : "No home network found") + ":" + coop.Port + "   ·   " + (seed.Length > 0 ? "seed " + seed : "Randomizer off"),
+                       "Copy invite and send it to the others: it holds the address, password and seed.",
+                       "Play starts the co-op server (leave its window open), then your game." };
+    }
+    string[] CoopJoinLines() {
+        return new[] { coop.JoinServer.Length > 0 ? "Joining " + coop.JoinServer : "No invite pasted yet",
+                       "Paste invite takes the host's address, password, Randomizer settings and seed.",
+                       "Press Play once the host's game is in play." };
+    }
+    string[] CoopPuppetLines() {
+        var ps = CoopSetup.PuppetState(dir);
+        bool tool = File.Exists(CoopSetup.PuppetTool(dir));
+        return new[] { ps == CoopSetup.Puppet.Ready ? "Ready" : ps == CoopSetup.Puppet.Old ? "Made with an older tool: made again at the next co-op Play" :
+                           tool ? "Not made yet: made at the first co-op Play, or now" : "Its tool is not in this game folder (coop\\puppet_pack)",
+                       "Made once from your own game's files, in a few minutes.",
+                       "Without it the other players show as fairies." };
+    }
+    void OnCoopName() {
+        string n = TextAsk.Ask(this, "Co-op", "Your name in co-op (1 to 16 characters):", coop.Name, "OK");
+        if (n == null) return;
+        if (!CoopSetup.ValidName(n)) { MessageBox.Show(this, "A name has 1 to 16 characters.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        coop.Name = n.Trim();
+        CoopSave();
+    }
+    void OnCoopCopyInvite() {
+        string addr = CoopSetup.LanAddress();
+        if (addr == null) {
+            MessageBox.Show(this, "This PC is on no network that the others could join: connect it to your home network first.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        string invite = CoopSetup.MakeInvite(addr, coop.Port, coop.HostPassword, CoopSeedId());
+        try { Clipboard.SetText(invite); } catch (Exception ex) { MessageBox.Show(this, "The invite could not be copied:\n" + ex.Message, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        if (coop.Mode != "host") { coop.Mode = "host"; coopMode.Set(1, false); }
+        CoopSave();
+        MessageBox.Show(this, "The invite is copied:\n\n" + invite + "\n\nSend it to the other players. On their PC: the launcher's Co-op page, Paste invite, then Play once your game is in play.\n\n" +
+                        "Co-op is set to Host here: Play starts the co-op server, then your game. If Windows asks whether coop_server may use the network, " +
+                        "tick Private networks only, then Allow.\n\nKeep the invite among your players: its password lets them in.",
+                        Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+    void OnCoopPasteInvite() {
+        string text = "";
+        try { text = Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { }
+        string server, password, seedId;
+        string bad = CoopSetup.ReadInvite(text, out server, out password, out seedId);
+        int seed = 0; int[] v = null;
+        if (bad == null && seedId.Length > 0) {
+            var counts = new int[RandoRows.Length - 1];
+            for (int i = 1; i < RandoRows.Length; i++) counts[i - 1] = ((string[])RandoRows[i][2]).Length;
+            string why = RandoId.Read(seedId, counts, out seed, out v);
+            if (why != null) bad = "its seed ID is not one: " + why + " (an invite from an older or newer launcher?)";
+        }
+        if (bad != null) { MessageBox.Show(this, "That is not a co-op invite: " + bad + ".", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        string mine = CoopSeedId();
+        bool change = seedId.Length > 0 ? seedId != mine : settings.ContainsKey("rando_on") && settings["rando_on"].Value != 0;
+        if (change && MessageBox.Show(this, "Join " + server + "?\n\n" +
+                (seedId.Length > 0 ? "Your Randomizer settings and seed become the host's (seed " + seedId + "): both games must have the same seed. Your own settings are replaced; copy your seed ID first if you want them back later."
+                                   : "The host plays without the randomizer: the Randomizer is turned off here.") +
+                "\n\nA save made with another seed asks before Play changes its seed.",
+                Fork.Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+        if (seedId.Length > 0) { if (seedId != mine) ApplySeedId(seed, v); }
+        else if (change) { SetSetting("rando_on", 0); SaveOptions(); }
+        coop.JoinServer = server; coop.JoinPassword = password; coop.Mode = "join";
+        coopMode.Set(2, false);
+        CoopSave();
+        LoadAll(); Invalidate();
+    }
+    // (the puppet pack: Squadala!'s tool run with the player's Python on this folder's romfs. asked: the button; else at a co-op
+    //  Play when it is missing or made with another tool. False: not made, and the player chose not to go on)
+    bool CoopMakePuppet(bool asked) {
+        string tool = CoopSetup.PuppetTool(dir), romfs = Path.Combine(dir, "romfs");
+        if (!File.Exists(tool) || !Directory.Exists(romfs)) {
+            string why = !File.Exists(tool) ? "Its tool is not in this game folder (coop\\puppet_pack\\build.py)." : "This game folder has no romfs folder to make it from.";
+            if (asked) { MessageBox.Show(this, "The other players' Link can't be made here: " + why, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
+            return Anyway("The other players' Link can't be made", why + " The others will show as fairies.");
+        }
+        string said = "", problem = null;
+        Cursor = Cursors.WaitCursor;
+        bool enabledBefore = Enabled;
+        Enabled = false; atPlay = true;
+        busyLine = "Making the other players' Link from your game's files: a few minutes...";
+        Invalidate();
+        try {
+            foreach (string python in new[] { "python", "py" }) {
+                try {
+                    var psi = new ProcessStartInfo(python, "-I \"" + tool + "\" --romfs \"" + romfs + "\" --mod-dir \"" + CoopSetup.PuppetDir(dir) + "\"") {
+                        WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                    var output = new StringBuilder();
+                    using (var p = new Process { StartInfo = psi }) {
+                        p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
+                        p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
+                        p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
+                        while (!p.WaitForExit(50)) Application.DoEvents();
+                        p.WaitForExit();
+                        lock (output) said = output.ToString();
+                        problem = p.ExitCode == 0 ? null : said.Trim();
+                    }
+                    break;
+                } catch (System.ComponentModel.Win32Exception) {
+                    problem = "Python was not found. This needs Python 3 (python.org).";
+                }
+            }
+        } catch (Exception ex) { problem = ex.Message; }
+        finally { busyLine = null; atPlay = false; Enabled = enabledBefore; Cursor = Cursors.Default; }
+        try { Directory.CreateDirectory(Path.Combine(dir, "rando")); File.WriteAllText(Path.Combine(dir, "rando", "last_coop_puppet.txt"), said); } catch { }
+        if (problem == null) CoopSetup.StampPuppet(dir);
+        CoopSyncPuppetBtn(); Invalidate();
+        if (problem != null && problem.Length > 900) problem = problem.Substring(problem.Length - 900);
+        if (asked) {
+            if (problem == null) MessageBox.Show(this, "The other players' Link is ready.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            else MessageBox.Show(this, "The other players' Link could not be made:\n\n" + problem, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return problem == null;
+        }
+        return problem == null || Anyway("The other players' Link could not be made (they will show as fairies)", problem);
+    }
+    // (at Play, before the co-op step: coop.ini from the page, and the puppet pack when co-op is on and it is missing or old)
+    bool CoopBeforePlay() {
+        if (!CoopHere || coop == null) return true;
+        if (coop.Mode == "join" && coop.JoinServer.Length == 0) {
+            MessageBox.Show(this, "Co-op is set to Join, but no invite was pasted: the Co-op page's Paste invite, with the host's invite in the clipboard.",
+                            Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            ShowPage(CoopPage);
+            return false;
+        }
+        try { CoopSetup.WriteIni(dir, coop); }
+        catch (Exception ex) { return Anyway("coop.ini could not be written", ex.Message); }
+        if (coop.Mode != "off" && CoopSetup.PuppetState(dir) != CoopSetup.Puppet.Ready) return CoopMakePuppet(false);
+        return true;
+    }
+    // (Host: the co-op server, unless one runs already. Its join password goes in its environment, never on its command line)
+    bool CoopStartServer() {
+        if (!CoopHere || coop == null || coop.Mode != "host") return true;
+        try { if (Process.GetProcessesByName("coop_server").Length > 0) return true; } catch { }
+        string server = CoopSetup.ServerExe(dir);
+        if (!File.Exists(server)) return Anyway("The co-op server is not in this game folder (coop\\coop_server.exe)", "Without it nobody can join this game.");
+        try {
+            var psi = new ProcessStartInfo(server, "--port " + coop.Port + " --password-env COOP_PW") { WorkingDirectory = Path.GetDirectoryName(server), UseShellExecute = false };
+            psi.EnvironmentVariables["COOP_PW"] = coop.HostPassword;
+            Process.Start(psi);
+            return true;
+        } catch (Exception ex) { return Anyway("The co-op server could not start", ex.Message); }
+    }
+
+    // (a script of <game folder>\\rando run with the player's Python before the game starts: it makes mods\\<mod> when `on`, and
     // takes it away when not. What went wrong, its last 900 letters, or null)
     string RunAtPlay(string name, string mod, bool on, string log, string args = "--if-changed", string waitLine = null) {
         string script = Path.Combine(dir, "rando", name), romfs = Path.Combine(dir, "romfs");
@@ -8341,6 +8752,16 @@ class LauncherForm : Form {
     //  Mako 4.1's drop of a mod on the window, AllowDrop, then stopped the launcher as it opened)
     [STAThread]
     static void Main(string[] args) {
+        if (args.Length == 2 && args[0] == "--coop-invite") {   // (tests/test_coop_launcher.py: what Paste invite reads, "server|password|seed" or "bad: why")
+            string server, password, seedId;
+            string bad = CoopSetup.ReadInvite(args[1], out server, out password, out seedId);
+            Console.Out.WriteLine(bad != null ? "bad: " + bad : server + "|" + password + "|" + seedId);
+            return;
+        }
+        if (args.Length == 2 && args[0] == "--coop-ini") {   // (tests/test_coop_launcher.py: coop.ini as Play writes it from <folder>'s page)
+            CoopSetup.WriteIni(args[1], CoopSetup.Load(args[1]));
+            return;
+        }
         if (args.Length == 3 && args[0] == "--seed-id") {   // (tests/test_rando_settings.py: the ID of a seed and its choices, "3,0,0,...")
             var parts = args[2].Length == 0 ? new string[0] : args[2].Split(',');
             Console.Out.WriteLine(RandoId.Make(int.Parse(args[1]), Array.ConvertAll(parts, int.Parse)));

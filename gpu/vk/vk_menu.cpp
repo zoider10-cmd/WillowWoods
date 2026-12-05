@@ -45,6 +45,7 @@
 #include "vk_imgui.h"   // (the renderer's side of the overlay: begin, fonts, logo, record)
 #include "vk_map_pictures.h"   // (the Tracker's maps: the game's own map pictures behind the checks)
 #include "vk_ui.h"
+#include "vk_coop.h"   // (oot-remake-multiplayer: co-op's drawing over the picture)
 #include "vk_menu_keys.h"   // (which gamepad buttons confirm and go back: those A and B are bound to)         // (how it looks: Dear ImGui, vk_imgui.h)
 #include "vk_dlss.h"
 #include "vk_framegen.h"   // (Frame generation by: who makes the frames now, framegen_maker)
@@ -9520,7 +9521,8 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h) {
     const bool minimap = minimap_shows() && !start && !open;   // (the Minimap checks row)
     const bool slots = !start && !open && item_buttons_shows();   // (the Item buttons row's L and R)
     const bool pedestal = !start && !open && (pedestal_notice_shows() || triforce_notice_shows() || ap_notice_shows());   // (what the Master Sword's pedestal gave: bug 186)
-    if (!start && !fps && !open && !clock && !damage && !health && !minimap && !slots && !pedestal) {   // (nothing shows: no ImGui frame, no render pass)
+    const bool coop = !start && coop::wanted();   // (oot-remake-multiplayer: co-op's chat lines and name tags, vk_coop.cpp)
+    if (!start && !fps && !open && !clock && !damage && !health && !minimap && !slots && !pedestal && !coop) {   // (nothing shows: no ImGui frame, no render pass)
         // (but a new window size or Menu size since the last bake: one frame with nothing drawn that bakes the menu's glyphs
         // and measures its page for the new size, so the next open has no hitch whatever was resized while nothing showed)
         if (prebake_needed(w, h) && ui::begin(w, h)) {
@@ -9544,6 +9546,7 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h) {
     prebake(c);   // (the menu's glyphs at this size, before it opens: no hitch then)
     if (start) draw_startup(c);   // (under the menu)
     if (opts.resource_monitor && !start && !open) draw_perf(c);   // (Mako)
+    if (coop) coop::draw(w, h);   // (oot-remake-multiplayer: under the menu too)
     if (open) draw_menu(c);
     if (fps) draw_fps(c, open);
     if (clock) draw_clock(c);
@@ -9565,9 +9568,11 @@ void menu_record_image(VkCommandBuffer cmd, VkImage image, VkImageView view, uin
     const bool minimap = minimap_shows() && !open && !startup_on.load(std::memory_order_acquire);   // (the Minimap checks row)
     const bool slots = !open && !startup_on.load(std::memory_order_acquire) && item_buttons_shows();   // (the Item buttons row's L and R)
     const bool pedestal = !open && !startup_on.load(std::memory_order_acquire) && (pedestal_notice_shows() || triforce_notice_shows() || ap_notice_shows());   // (bug 186)
-    if (!open && !fps && !clock && !damage && !health && !minimap && !slots && !pedestal) return;
+    const bool coop = !startup_on.load(std::memory_order_acquire) && coop::wanted();   // (oot-remake-multiplayer)
+    if (!open && !fps && !clock && !damage && !health && !minimap && !slots && !pedestal && !coop) return;
     if (!ui::begin(w, h)) return;
     ui::Ctx c = ui_ctx(w, h);
+    if (coop) coop::draw(w, h);   // (oot-remake-multiplayer)
     if (open) draw_menu(c);
     if (fps) draw_fps(c, open);
     if (clock) draw_clock(c);

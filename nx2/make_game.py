@@ -2748,6 +2748,21 @@ def staged_randomizer(out):
     return files
 
 
+def staged_coop(out):
+    """(Willow Woods co-op) [(src, dst)] of Squadala!'s co-op (its module, server, puppet tool and source, the launcher's step)
+    when these tools carry it (third_party/squadala/module, scripts/coop_release.py); none otherwise, and a game as before.
+    The module is loaded only when coop.ini names a server (host/coop_bridge.c), so a player who never turns co-op on
+    plays as without it"""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import coop_release
+    files = coop_release.staged(ROOT, out)
+    for _, dst in files:
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if files:
+        print("co-op: Squadala!'s module, server and puppet tool go in the game folder (%d files)" % len(files), flush=True)
+    return files
+
+
 # (Willow Woods) in a game folder from before an update's first swap until the last file it writes: the files are swapped one by
 # one, so a stop in between leaves old and new ones that still start as a game. A folder with it is not started (the game itself:
 # host/update_mark.h; builder/linux/hookshot-folder); the next update goes on and takes it away. Not willow_install.py's .willow-install: that
@@ -3514,6 +3529,7 @@ def main(a=None):
     if launcher:
         staged.append((launcher, os.path.join(out, BESIDE[0])))
     staged += staged_randomizer(out)
+    staged += staged_coop(out)
     # (a file the last finish put in the folder, still as it was and with the same bytes as the new one, is not copied again:
     # an update with nothing changed links the same 460 MB exe again, and its copy and swap were 4-8 s of the finish on the
     # lab, more where an antivirus reads each new exe. A file that differs is staged and swapped as before)

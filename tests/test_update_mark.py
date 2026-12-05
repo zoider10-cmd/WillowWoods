@@ -88,7 +88,7 @@ class UpdateMark(unittest.TestCase):
                      ROOT=str(self.root / "tools"), LINUX=linux, PHASES=phases, run=run, BESIDE=list(self.files),
                      a=SimpleNamespace(fsr=False, no_fsr=False, update=str(self.out) if update else None, language="en-US",
                                        fetch_fsr_runtime=False, fetch_xess_runtime=False),
-                     staged_randomizer=lambda out: [], end_stale_games=lambda dirs: [], place_ngx_runtime=lambda out: None,
+                     staged_randomizer=lambda out: [], staged_coop=lambda out: [], end_stale_games=lambda dirs: [], place_ngx_runtime=lambda out: None,
                      shader_list_current=lambda *a: True, seed_pipelines=lambda out: None, ship_state_list=lambda out: None,
                      game_title=SimpleNamespace(write_png=lambda *a: True), prune_object_cache=lambda work: 0,
                      keep_translation=lambda *a: None, _object_store=SimpleNamespace(prune=lambda: (0, 0)))
