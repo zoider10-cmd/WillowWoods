@@ -46,6 +46,15 @@ def main():
         assert "(as before)" in coop_prepare.name_seed(mods)
         coop_prepare.name_seed(mods, undo=True)
         assert not os.path.exists(os.path.join(mods, "rando-seed", "mod.json"))
+        # (as the launcher runs it: given the romfs; the name only while the options file has rando_on=1)
+        manifest = os.path.join(mods, "rando-seed", "mod.json")
+        with open(os.path.join(t, "hookshot_options.ini"), "w") as f:
+            f.write("rando_seed=1675675971\nrando_on=1\n")
+        assert coop_prepare.main([os.path.join(t, "romfs")]) == 0 and os.path.exists(manifest)
+        with open(os.path.join(t, "hookshot_options.ini"), "w") as f:
+            f.write("rando_seed=1675675971\nrando_on=0\n")
+        assert coop_prepare.main([os.path.join(t, "romfs")]) == 0 and not os.path.exists(manifest), \
+            "the randomizer off kept the seed's co-op name"
     print("ok: the seed's co-op id %s" % sid)
 
 

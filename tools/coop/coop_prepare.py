@@ -1,6 +1,9 @@
 """Gets a Willow Woods game folder ready for a co-op start (Squadala!'s co-op module, hookshot_coop.dll).
 
-    python -I tools/coop/coop_prepare.py <game folder> [--squadala <Squadala! checkout>] [--undo]
+    python -I tools/coop/coop_prepare.py <game folder or its romfs> [--squadala <Squadala! checkout>] [--undo]
+
+The launcher runs it at Play as it runs rando_seed.py (Launcher.cs RunAtPlay: <game>/rando/coop_prepare.py <romfs>),
+after the seed and the cosmetics are written, when the game folder has the co-op module (hookshot_coop.dll).
 
 Two things, both in <game folder>/mods:
 
@@ -21,7 +24,10 @@ Two things, both in <game folder>/mods:
    the checkout given by --squadala (it keeps the seed's own copies and writes the notes coop-rows.txt and
    coop-merged.txt their module checks; --undo puts the copies back).
 
-Run it after a new seed is written and before the game starts. Nothing here leaves the game folder.
+Run it after a new seed is written and before the game starts. With the randomizer off (the options file's
+rando_on=0: the game leaves mods/rando-seed out) the seed loses its co-op name, so the co-op sees the game the player
+plays. --squadala defaults to <game folder>/coop/squadala when that holds Squadala!'s tools. Nothing here leaves the
+game folder.
 """
 import argparse
 import json
@@ -94,6 +100,19 @@ def name_seed(mods, undo=False):
     return "the seed's co-op id: %s%s" % (sid, "" if old != text else " (as before)")
 
 
+def rando_on(game):
+    """the options file's rando_on (hookshot_options.ini beside the game): the game plays the seed only when it is 1"""
+    try:
+        with open(os.path.join(game, "hookshot_options.ini"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                k, _, v = line.strip().partition("=")
+                if k.strip() == "rando_on":
+                    return v.strip() == "1"
+    except OSError:
+        pass
+    return False
+
+
 def join_tables(game, squadala, undo=False):
     tool = os.path.join(squadala, "tools", "puppet_pack", "merge_tables.py")
     if not os.path.isfile(tool):
@@ -105,16 +124,24 @@ def join_tables(game, squadala, undo=False):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("game")
+    p.add_argument("game", help="the game folder, or its romfs (as the launcher gives it)")
     p.add_argument("--squadala", help="a Squadala! checkout: its merge_tables.py joins the pack's rows (left out: only the name)")
     p.add_argument("--undo", action="store_true")
     a = p.parse_args(argv)
-    mods = os.path.join(a.game, "mods")
+    game = os.path.abspath(a.game)
+    if os.path.basename(game.rstrip("/\\")).lower() == "romfs":
+        game = os.path.dirname(game.rstrip("/\\"))
+    mods = os.path.join(game, "mods")
     if not os.path.isdir(mods):
         raise SystemExit("no mods folder in %s" % a.game)
-    print(name_seed(mods, a.undo))
-    if a.squadala:
-        return join_tables(a.game, a.squadala, a.undo)
+    print(name_seed(mods, a.undo or not rando_on(game)))
+    squadala = a.squadala
+    if squadala is None:
+        shipped = os.path.join(game, "coop", "squadala")
+        squadala = shipped if os.path.isfile(os.path.join(shipped, "tools", "puppet_pack", "merge_tables.py")) else None
+    if squadala:
+        return join_tables(game, squadala, a.undo)
+    print("no Squadala! tools (give --squadala): the pack's rows were not joined")
     return 0
 
 
