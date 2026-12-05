@@ -36,7 +36,7 @@ def fp_is_frame(text):
         f = _frame[text] = a64_lift.fp_is_frame(text)
     return f
 
-KIT_TREE = "6164061ea8dc7896da53490df9ebc5e43b50faa50c1da61cdf9fc5e207773f7d"   # (a64-kit's tree-sha256 the copy was taken at)
+KIT_TREE = "68b57d819d0819b9a50256c909e3f1eb4ca90fc98fab4e4d2905ef4f045c2843"   # (a64-kit's tree-sha256 the copy was taken at)
 
 
 # (hookshot) Fast float regions (A64_FASTFP at lift time: on unless "0"; "hot" the A64_HOT_FUNCS list only; "check"
