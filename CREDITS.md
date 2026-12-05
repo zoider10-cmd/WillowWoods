@@ -32,7 +32,7 @@ project and its release author can be named.
 - **futondestroyer**, **neotoxic**, **nyannoying**, **twisted89**, **Apollyon**, **Daazed J McFarland**, **dazemc**,
   **NeoLoger**, **nachochee3e (cozyblaze)**, **Oscar**, **gmourao**, **proci**, **TrashPanda**, **mooki (Michael
   Schienbein)**, **Arkex-ai** and **greenwafflezz (Davi Bezerra)**: fixes listed with their commits in our history.
-- **Stellarznith** (with YG and HumanBean) and **HumanBean** (with BeanBot): DualSense HD haptics, being ported now. It uses
+- **Stellarznith** (with YG and HumanBean) and **HumanBean** (with BeanBot): DualSense HD haptics and an Xbox pad's four motors. It uses
   **RenHDrum** by **Three-Dola** ([trzz1214/RenHDrum](https://github.com/trzz1214/RenHDrum), MIT/Apache-2.0).
 
 ### [HeyListen](https://github.com/Sacrappy/HeyListen) (GPL-3.0-or-later)
