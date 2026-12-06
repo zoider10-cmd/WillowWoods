@@ -80,6 +80,10 @@ def check(path, coop=False):
         need(T + "tools/coop/coop_prepare.py", "co-op's step the launcher runs at Play")
         if not any(n.startswith(T + "third_party/squadala/") for n in names):
             problems.append(T + "third_party/squadala/ missing: Squadala!'s table merge and its GPL licence")
+        # (the module itself, git-ignored and gathered by scripts/coop_release.py gather: without it the package and the
+        # game have no co-op at all, while the tracked licence and puppet files alone made the line above pass)
+        for f in ("hookshot_coop.dll", "coop_server.exe", "LICENSE", "source/SOURCE.md", "puppet_pack/build.py"):
+            need(T + "third_party/squadala/module/" + f, "co-op's module (scripts/coop_release.py gather; it is gitignored)")
 
     if T + "version.txt" in names:
         print("version.txt: %s" % read(T + "version.txt").strip())
