@@ -269,6 +269,23 @@ def patch_files(mod_path):
     return [n for n in names if n.lower().endswith((".ips", ".pchtxt")) and os.path.isfile(os.path.join(d, n))]
 
 
+# (a console mod's own code module, beside its patches: kuribox's Super Hero Boost has exefs/subsdk9. Its main patch branches
+#  into that module at the place the console's loader gives it (rtld, main, subsdk0..9, sdk); the build here loads no mod's
+#  module (Longshot does since its 72ff28c0, #3300), so the patch alone would send the game into code that isn't there:
+#  Longshot 3.1.1 crashed at the start so. Such a mod's patches are left out, saying why: tests/test_exefs_own_module.py)
+MODULE_NAME = re.compile(r"^(subsdk\d|sdk)$", re.IGNORECASE)
+
+
+def own_module(mod_path):
+    """The name of the code module a mod's exefs folder brings (subsdk0..9, sdk), or None"""
+    d = os.path.join(mod_path, "exefs")
+    try:
+        names = sorted(os.listdir(d))
+    except OSError:
+        return None
+    return next((n for n in names if MODULE_NAME.match(n) and os.path.isfile(os.path.join(d, n))), None)
+
+
 # ---- the formats: {offset in main's image: byte}
 
 def same_build(name, build_id):
@@ -447,6 +464,10 @@ def collect(exefs, game, log=print, user=None):
     for name, path, on, f in files:
         raw = open(os.path.join(path, "exefs", f), "rb").read()
         kind, note, writes = classify_file(main, f, raw) if on else ("off", "", {})
+        module = own_module(path) if kind in ("code", "data") else None
+        if module:
+            kind, note, writes = "unsupported", ("it comes with a code module of its own (exefs/%s), which Willow Woods can't load "
+                                                 "yet: its patch would jump into code that isn't there" % module), {}
         out.append({"mod": name, "file": f, "hash": "%08x" % fnv32(raw), "kind": kind, "note": note, "on": on,
                     "writes": [[o, writes[o]] for o in sorted(writes)]})
         log("exefs: %-11s %s/exefs/%s%s" % (kind, name, f, (" (%s)" % note) if note else
