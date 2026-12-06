@@ -515,7 +515,7 @@ def check_modules(exefs):
 def check_supported_build(exefs):
     bid = build_id(os.path.join(exefs, "main"))
     if not bid.startswith(BUILD_ID):
-        fail("This is build %s. Hookshot supports build %s." % (bid[:8], BUILD_ID))
+        fail(other_version(bid))
 
 
 def file_progress(verb, clock=time.monotonic):
@@ -785,6 +785,13 @@ def check_cache_paths(out, paths):
                  "Choose a different output folder." % path)
 
 
+def other_version(bid):
+    """What a player whose game file is another version reads: which version is wanted, and how to get it (a dump of the game
+    with another update installed, or with none)"""
+    return ("This game file is another version of the game (build %s). Willow Woods needs build %s: the game with its update "
+            "v131072 installed. Install that update on your console, then dump the game again." % (bid[:8], BUILD_ID))
+
+
 def check(a, work):
     check_windows_sdk(work)   # (first: said in plain words when the game is chosen, not after it has been read)
     if a.nup or a.nx:
@@ -800,9 +807,9 @@ def check(a, work):
     else:
         bid = build_id(os.path.join(a.exefs, "main"))
     if bid.startswith(BUILD_ID):
-        say("check", "ok", "This is the version Hookshot supports (build %s)." % bid[:8])
+        say("check", "ok", "This is the version Willow Woods supports (build %s)." % bid[:8])
     else:
-        say("check", "bad", "This is build %s. Hookshot supports build %s." % (bid[:8], BUILD_ID))
+        say("check", "bad", other_version(bid))
 
 
 def visual_studio_environment():
