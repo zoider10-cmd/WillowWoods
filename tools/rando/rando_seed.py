@@ -8753,6 +8753,16 @@ def pin_groups(spots, pins):
     return groups
 
 
+def pin_carve(groups, pinned):
+    """the bound groups (the songs and their lessons, the dungeons' rewards and their endings) without the items and the
+    spots that test pins name. A pin is a group of its own, and place takes the first group that holds an item: a stone
+    pinned to an ending stayed the rewards' group's, and the pin did nothing (seen 2026-12-05, bug 222's test: the Zora
+    Sapphire pinned to the Great Deku Tree's ending still came from the Forest Temple's)"""
+    items = frozenset(i for its, _ in pinned for i in its)
+    where = frozenset(h for _, hashes in pinned for h in hashes)
+    return [(its - items, hashes - where) for its, hashes in groups]
+
+
 START_ALSO = {"LS": ("Item_Hookshot",)}   # (the Longshot held: the Hookshot too, as the rules count the family)
 # (Deku Sticks and Deku Nuts, asked 2026-11-21: the bag with 10 sticks or 20 nuts. Supplies, not one of a kind: none
 #  leaves the pool, and the rules ask for neither)
@@ -13843,8 +13853,8 @@ def main():
     try:
         gives, stays, spheres = ap_made or place(rng, collections.OrderedDict((h, tuple(s[:4])) for h, s in spots.items()), which, keys_mode,
                                       needs if logic else None,
-                                      [group for group in ((frozenset(SONG_ITEMS), frozenset(lessons)) if a.songs == 1 else None,
-                                                           (frozenset(REWARD_ITEMS), frozenset(endings)) if a.dungeon_rewards else None) if group]
+                                      pin_carve([group for group in ((frozenset(SONG_ITEMS), frozenset(lessons)) if a.songs == 1 else None,
+                                                                     (frozenset(REWARD_ITEMS), frozenset(endings)) if a.dungeon_rewards else None) if group], pinned)
                                       + pinned or None,
                                       only=lesson_only, apart=frozenset(lessons) if a.songs == 2 else (),
                                       holds=holds or None, counted=counted, fixed_more=kept_tokens, loose=loose,
