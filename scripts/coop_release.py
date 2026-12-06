@@ -93,6 +93,11 @@ def staged(tools_root, out):
              (os.path.join(folder, "coop_server.exe"), os.path.join(out, "coop", "coop_server.exe")),
              (os.path.join(folder, "LICENSE"), os.path.join(out, "coop", "LICENSE.txt")),
              (os.path.join(tools_root, "tools", "coop", "coop_prepare.py"), os.path.join(out, "rando", "coop_prepare.py"))]
+    # (the host's window: the server for the internet, its invite for the launcher's Copy invite. A builder from before it
+    #  has none: the launcher then starts the server alone)
+    host = os.path.join(tools_root, "tools", "coop", "coop_host.py")
+    if os.path.isfile(host):
+        pairs.append((host, os.path.join(out, "coop", "coop_host.py")))
     for sub, into in ((os.path.join(folder, "puppet_pack"), ("coop", "puppet_pack")),
                       (os.path.join(folder, "source"), ("coop", "source")),
                       (os.path.join(tools_root, "third_party", "squadala"), ("coop", "squadala"))):
@@ -190,7 +195,7 @@ def cmd_check_zip(a):
             z = zipfile.ZipFile(a.path)
             names = set(z.namelist())
             src = None
-        left = ["%s missing" % (t + n) for n in ("tools/coop/coop_prepare.py", "third_party/squadala/tools/puppet_pack/merge_tables.py",
+        left = ["%s missing" % (t + n) for n in ("tools/coop/coop_prepare.py", "tools/coop/coop_host.py", "third_party/squadala/tools/puppet_pack/merge_tables.py",
                                                   "third_party/squadala/LICENSE") if t + n not in names]
         module = os.path.join(tmp, "module")
         for n in sorted(names):
