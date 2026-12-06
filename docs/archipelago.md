@@ -18,7 +18,7 @@ This guide walks you through it from the start. You don't need to have used Arch
 ## What you need
 
 - Willow Woods v0.1.14 or newer, already built and working, with the **Randomizer** turned on.
-- [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.4 or newer, installed on the same PC. On
+- [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.8 or newer (the version it was tried with), installed on the same PC. On
   Windows, use the `Setup` file and install it with the default choices.
 - Everyone in the room who plays Willow Woods must be on the **same Willow Woods version**. The launcher shows the
   version.

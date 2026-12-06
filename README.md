@@ -24,7 +24,8 @@ from the other ports of the game as they come.
 1. Download **`WillowWoodsBuilder.zip`** from the [latest release](https://github.com/zoider10-cmd/WillowWoods/releases/latest),
    unzip it (right-click > Extract All) and run **`HookshotBuilder.exe`** inside (the Willow Woods Builder).
    Windows may say **"Windows protected your PC"** the first time, because the builder isn't signed: press **More info**,
-   then **Run anyway**. Keep the whole unzipped folder: the builder uses the tools inside it, and the game's launcher uses
+   then **Run anyway**. If Windows blocks it with no **Run anyway** (Smart App Control, on some new Windows 11 PCs),
+   ask in the Discord's #install-help. Keep the whole unzipped folder: the builder uses the tools inside it, and the game's launcher uses
    them later too.
 2. Pick your game file (the builder lists the `.nup` files it finds; or **Browse…**), choose where the game goes and its
    language.
