@@ -109,6 +109,10 @@ sealed class Runner
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            // (make_game.py writes UTF-8 (PYTHONIOENCODING): read as Windows' code page, a folder with an accented letter came
+            //  back garbled in @@done, and the desktop shortcut and Open pointed at a folder that doesn't exist)
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
         si.Environment["PYTHONIOENCODING"] = "utf-8";
         BuildWorkers.Apply(si, workers);
