@@ -47,12 +47,14 @@ class AppImageHeaders(unittest.TestCase):
         script = (ROOT / "scripts/linux/appimage.sh").read_text(encoding="utf-8")
         # Execute production commands, stopping before binaries/dependencies and all native build steps.
         start = script.index("# ---- the tools (the sources")
-        end = script.index("cp -a third_party/opus", start)
+        # (up to the prebuilt binaries, zbic's: RenHDrum's header is copied after the other third_party folders, and was
+        #  missed while this stopped at opus's. "true" closes the part: its last line is a test of a file that may be absent)
+        end = script.index('mkdir -p "$T/third_party/zbic"', start)
         with tempfile.TemporaryDirectory(prefix="hookshot-appimage-headers-") as folder:
             packaged = Path(folder) / "tools"
             packaged.mkdir()
             env = dict(os.environ, T=str(packaged), VERSION="authored-test")
-            result = subprocess.run(["bash", "-eu", "-o", "pipefail", "-c", script[start:end]],
+            result = subprocess.run(["bash", "-eu", "-o", "pipefail", "-c", script[start:end] + "true\n"],
                                     cwd=ROOT, env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             entries = [p.relative_to(ROOT).as_posix() for p in (ROOT / "host").rglob("*")
