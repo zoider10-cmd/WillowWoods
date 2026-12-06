@@ -7585,13 +7585,22 @@ class LauncherForm : Form {
         return true;
     }
 
-    // The newest release in GitHub's list of releases (Fork.Api_Url, newest first) alone: from its tag to the end of its
-    // assets, before the next release's. The whole answer when it names no release
+    // The newest full release in GitHub's list of releases (Fork.Api_Url, newest first) alone: from its tag to the end of its
+    // assets, before the next release's. A test release (a pre-release, or a draft) is passed over: before, the first in the
+    // list was offered whatever it was, and a test version published as a pre-release went to every player's launcher.
+    // (Willow Woods' releases up to v0.1.5 were pre-releases; since v0.1.6 they are full ones.) "" when there is none
     public static string NewestRelease(string json) {
-        int first = json.IndexOf("\"tag_name\"");
-        if (first < 0) return json;
-        int end = json.IndexOf("\"tarball_url\"", first);
-        return end > first ? json.Substring(first, end - first) : json.Substring(first);
+        int at = json.IndexOf("\"tag_name\"");
+        if (at < 0) return json;
+        while (at >= 0) {
+            int next = json.IndexOf("\"tag_name\"", at + 1);
+            int end = json.IndexOf("\"tarball_url\"", at);
+            if (end < 0 || (next >= 0 && end > next)) end = next;
+            string one = end > at ? json.Substring(at, end - at) : json.Substring(at);
+            if (!Regex.IsMatch(one, "\"(prerelease|draft)\"\\s*:\\s*true")) return one;
+            at = next;
+        }
+        return "";
     }
 
     void CheckUpdate() {
