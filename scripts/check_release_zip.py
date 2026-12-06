@@ -11,8 +11,9 @@ and a build without some of them still works, quietly worse (no haptics, movies 
 - FFmpeg: only the AV1 build in tools/cpm/ffmpeg (nx2/build.py takes the first folder by name);
 - SDL2.dll and SDL3.dll, the launcher, version.txt;
 - every file of the randomizer make_game.py copies (its own RANDO_FILES, Archipelago's world included);
+- the builder's own Python, with zstandard and lz4;
 - no __pycache__ (they hold this PC's paths and user name);
-- with --coop, the co-op parts too (rando/coop_prepare.py's source, Squadala!'s table merge and its licence).
+- with --coop, the co-op parts too (rando/coop_prepare.py's source, coop_host.py, Squadala!'s table merge and its licence).
 It reads names only; nothing in the zip is run. Exit 1 when something is missing.
 """
 import argparse
@@ -71,6 +72,13 @@ def check(path, coop=False):
     if not any(n.startswith(T + "launcher/") and n.endswith("Launcher.exe") for n in names):
         problems.append(T + "launcher/<...>Launcher.exe missing: the launcher")
     need(T + "version.txt", "the Update button's version (must equal the tag)")
+    # (the builder's own Python, which the launcher runs its tools on first (LauncherForm.Pythons): zstandard for the seed tool,
+    # Archipelago's Set up and co-op's table merge, lz4 for make_game.py's ExeFS read (a64-kit's nso.py). Without them the
+    # PC's own Python is tried, which most players don't have: v0.1.14's check)
+    need(T + "python/python.exe", "the builder's own Python")
+    for package in ("zstandard", "lz4"):
+        if not any(n.startswith(T + "python/Lib/site-packages/%s/" % package) for n in names):
+            problems.append(T + "python/Lib/site-packages/%s/ missing: the builder's Python needs it" % package)
     for f in rando_files(read):
         need(T + "tools/rando/" + f, "the randomizer (make_game.py RANDO_FILES)")
     caches = sorted({n.split("__pycache__")[0] for n in names if "__pycache__" in n})
@@ -78,6 +86,7 @@ def check(path, coop=False):
         problems.append("__pycache__ in %d folders (e.g. %s): delete them, they hold this PC's paths" % (len(caches), caches[0]))
     if coop:
         need(T + "tools/coop/coop_prepare.py", "co-op's step the launcher runs at Play")
+        need(T + "tools/coop/coop_host.py", "co-op's server window, which the launcher's Copy invite starts")
         if not any(n.startswith(T + "third_party/squadala/") for n in names):
             problems.append(T + "third_party/squadala/ missing: Squadala!'s table merge and its GPL licence")
         # (the module itself, git-ignored and gathered by scripts/coop_release.py gather: without it the package and the
