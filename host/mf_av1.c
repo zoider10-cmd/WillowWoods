@@ -39,12 +39,33 @@ typedef struct {
     DWORD out_size;
 } MfAv1;
 
+/* mfplat.dll is loaded when a movie first needs Media Foundation, not linked: Windows' N and KN editions without the
+   Media Feature Pack have no mfplat.dll, and a linked import stopped the game before it started ("MFPlat.DLL was not
+   found"), though the movies decode on dav1d without it. Without it: no Media Foundation decoder, as when MFStartup fails */
+static HRESULT (WINAPI *p_MFStartup)(ULONG, DWORD);
+static HRESULT (WINAPI *p_MFTEnumEx)(GUID, UINT32, const MFT_REGISTER_TYPE_INFO *, const MFT_REGISTER_TYPE_INFO *, IMFActivate ***, UINT32 *);
+static HRESULT (WINAPI *p_MFCreateMediaType)(IMFMediaType **);
+static HRESULT (WINAPI *p_MFCreateSample)(IMFSample **);
+static HRESULT (WINAPI *p_MFCreateMemoryBuffer)(DWORD, IMFMediaBuffer **);
+
+static int mf_load(void) {
+    HMODULE m = env_on("HOS_MF_MISSING") ? NULL : LoadLibraryExW(L"mfplat.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!m) { hos_log("video: no mfplat.dll (a Windows N edition without the Media Feature Pack?): no Media Foundation decoder"); return 0; }
+    p_MFStartup = (HRESULT (WINAPI *)(ULONG, DWORD))(void *)GetProcAddress(m, "MFStartup");
+    p_MFTEnumEx = (HRESULT (WINAPI *)(GUID, UINT32, const MFT_REGISTER_TYPE_INFO *, const MFT_REGISTER_TYPE_INFO *, IMFActivate ***, UINT32 *))
+                  (void *)GetProcAddress(m, "MFTEnumEx");
+    p_MFCreateMediaType = (HRESULT (WINAPI *)(IMFMediaType **))(void *)GetProcAddress(m, "MFCreateMediaType");
+    p_MFCreateSample = (HRESULT (WINAPI *)(IMFSample **))(void *)GetProcAddress(m, "MFCreateSample");
+    p_MFCreateMemoryBuffer = (HRESULT (WINAPI *)(DWORD, IMFMediaBuffer **))(void *)GetProcAddress(m, "MFCreateMemoryBuffer");
+    return p_MFStartup && p_MFTEnumEx && p_MFCreateMediaType && p_MFCreateSample && p_MFCreateMemoryBuffer;
+}
+
 static int com_ready(void) {
     static volatile LONG started;
     const HRESULT co = CoInitializeEx(NULL, COINIT_MULTITHREADED);   /* (per thread; S_FALSE / RPC_E_CHANGED_MODE: fine) */
     (void)co;
     if (InterlockedCompareExchange(&started, 1, 0) == 0) {
-        if (FAILED(MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET))) { started = 2; return 0; }
+        if (!mf_load() || FAILED(p_MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET))) { started = 2; return 0; }
     }
     return started == 1;
 }
@@ -102,7 +123,7 @@ void *mf_av1_open(int w, int h) {
                              prefer_async ? MFT_ENUM_FLAG_SYNCMFT : MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_ASYNCMFT};
     IMFTransform *mft = NULL;
     for (int k = 0; k < 2 && !mft; k++) {
-        if (FAILED(MFTEnumEx(MFT_CATEGORY_VIDEO_DECODER, tries[k] | MFT_ENUM_FLAG_SORTANDFILTER, &in, NULL, &acts, &n)))
+        if (FAILED(p_MFTEnumEx(MFT_CATEGORY_VIDEO_DECODER, tries[k] | MFT_ENUM_FLAG_SORTANDFILTER, &in, NULL, &acts, &n)))
             continue;
         for (UINT32 i = 0; i < n && !mft; i++) {
             if (SUCCEEDED(IMFActivate_ActivateObject(acts[i], &IID_IMFTransform, (void **)&mft))) {
@@ -124,7 +145,7 @@ void *mf_av1_open(int w, int h) {
     }
     if (!mft) { av1_missing(); return NULL; }
     IMFMediaType *t = NULL;
-    MFCreateMediaType(&t);
+    p_MFCreateMediaType(&t);
     IMFMediaType_SetGUID(t, &MF_MT_MAJOR_TYPE, &MFMediaType_Video);
     IMFMediaType_SetGUID(t, &MF_MT_SUBTYPE, &MFVideoFormat_AV1);
     if (w > 0 && h > 0) IMFMediaType_SetUINT64(t, &MF_MT_FRAME_SIZE, ((UINT64)(UINT32)w << 32) | (UINT32)h);
@@ -149,7 +170,7 @@ static void pull(MfAv1 *m, mf_av1_picture_fn fn, void *user) {
         if (!m->provides_samples) {
             IMFMediaBuffer *b = NULL;
             const DWORD size = m->out_size ? m->out_size : (DWORD)((size_t)(m->stride > 0 ? m->stride : m->w) * m->h * 3 / 2);
-            if (FAILED(MFCreateSample(&own)) || FAILED(MFCreateMemoryBuffer(size, &b))) { if (own) IMFSample_Release(own); return; }
+            if (FAILED(p_MFCreateSample(&own)) || FAILED(p_MFCreateMemoryBuffer(size, &b))) { if (own) IMFSample_Release(own); return; }
             IMFSample_AddBuffer(own, b);
             IMFMediaBuffer_Release(b);
             ob.pSample = own;
@@ -214,7 +235,7 @@ void mf_av1_decode(void *h, const uint8_t *data, size_t n, int64_t pts, mf_av1_p
     }
     IMFSample *s = NULL;
     IMFMediaBuffer *b = NULL;
-    if (FAILED(MFCreateSample(&s)) || FAILED(MFCreateMemoryBuffer((DWORD)n, &b))) { if (s) IMFSample_Release(s); return; }
+    if (FAILED(p_MFCreateSample(&s)) || FAILED(p_MFCreateMemoryBuffer((DWORD)n, &b))) { if (s) IMFSample_Release(s); return; }
     BYTE *p = NULL;
     IMFMediaBuffer_Lock(b, &p, NULL, NULL);
     memcpy(p, data, n);
