@@ -21,7 +21,7 @@ import sys
 import time
 
 GAME = r"F:\Games\OOT Remake Rando"
-SHOTS = r"C:\Users\beerc\Pictures\Screenshots"
+SHOTS = os.path.join(os.path.expanduser("~"), "Pictures", "Screenshots")   # (Windows' own screenshot folder)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "share", "run-logs")
 NOTABLE = re.compile(r"rando:|cheats:|map: |WARNING|\berror\b|\bfail|crash|abort|exception|fatal|refused|NOT SENT|not found|missing", re.I)
 QUIET = re.compile(r"mods: .* <- |\[debug\]|vk: mirror syncs|vk:   read live|vk: imports:|pipeline cache|vk: [0-9]+ presents|program census|small textures the GPU|go-to trace")   # (the log's bulk)

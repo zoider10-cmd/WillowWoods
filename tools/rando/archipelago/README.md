@@ -181,7 +181,7 @@ Willow Woods player on Ganon's goal with own-dungeon keys, and ChecksFinder): ea
 the other's items, key items among them, and ChecksFinder held ours. Archipelago's own unit tests were not run (they
 make a world without a list_file).
 
-To generate again on this PC (Archipelago in `C:/Users/beerc/Tools/Archipelago`, its packages in its own `.venv`,
+To generate again (Archipelago from its source in a folder of your own, `<Archipelago>`, its packages in its own `.venv`,
 without the window's packages; copy the world in again after a change):
 
 ```
