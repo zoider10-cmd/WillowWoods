@@ -7206,7 +7206,7 @@ class LauncherForm : Form {
         string said = "", problem = null;
         Cursor = Cursors.WaitCursor; Enabled = false;
         try {
-            foreach (string python in new[] { "python", "py" }) {
+            foreach (string python in Pythons()) {
                 try {
                     var psi = new ProcessStartInfo(python, "-I \"" + script + "\" \"" + romfs + "\" --game \"" + dir + "\" --ap-setup \"" + outDir + "\" --ap-name \"" + name + "\"") {
                         WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
@@ -7216,9 +7216,10 @@ class LauncherForm : Form {
                         while (!p.WaitForExit(50)) Application.DoEvents();   // (about ten seconds: the window keeps answering Windows)
                         said = (output.Result + err.Result).Trim();
                         problem = p.ExitCode == 0 ? null : (said.Length > 900 ? said.Substring(said.Length - 900) : said);
+                        if (p.ExitCode == StorePython) { problem = NoPython; continue; }   // (Windows' Store shortcut: the next one)
                     }
                     break;
-                } catch (System.ComponentModel.Win32Exception) { problem = "Python was not found."; }
+                } catch (System.ComponentModel.Win32Exception) { problem = NoPython; }
             }
         } finally { Enabled = true; Cursor = Cursors.Default; }
         if (problem != null) {
@@ -7425,6 +7426,28 @@ class LauncherForm : Form {
         } catch { }
         return "";
     }
+
+    // the Pythons the launcher's tools (the seed tool, cosmetics, Archipelago's Set up, co-op's puppet tool) are tried
+    // with, best first: the builder's own (tools\python beside the builder that made this folder: it has zstandard,
+    // numpy and PIL, and a player need install nothing), then the PC's own python and py. A player's PC rarely has
+    // Python, and its "python" is often Windows' Store shortcut (it starts, says to install from the Store, exits 9009)
+    List<string> Pythons() { return Pythons(MadeBy()); }
+    public static List<string> Pythons(string builder) {
+        var list = new List<string>();
+        try {
+            string b = builder ?? "";
+            if (b != "") {
+                string py = Path.Combine(Path.GetDirectoryName(b), "tools", "python", "python.exe");
+                if (File.Exists(py)) list.Add(py);
+            }
+        } catch { }
+        list.Add("python"); list.Add("py");
+        return list;
+    }
+    // (Windows' Store shortcut for python: no Python at all)
+    const int StorePython = 9009;
+    const string NoPython = "Python was not found. Keep the Willow Woods builder folder that made this game (its own Python is used), " +
+                            "or install Python 3 from python.org with the zstandard package:\n    python -m pip install zstandard";
 
     static string FetchedRoot() {
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Willow Woods", "builders");
@@ -8633,7 +8656,7 @@ class LauncherForm : Form {
         busyLine = "Making the other players' Link from your game's files: a few minutes...";
         Invalidate();
         try {
-            foreach (string python in new[] { "python", "py" }) {
+            foreach (string python in Pythons()) {
                 try {
                     var psi = new ProcessStartInfo(python, "-I \"" + tool + "\" --romfs \"" + romfs + "\" --mod-dir \"" + CoopSetup.PuppetDir(dir) + "\"") {
                         WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
@@ -8646,10 +8669,11 @@ class LauncherForm : Form {
                         p.WaitForExit();
                         lock (output) said = output.ToString();
                         problem = p.ExitCode == 0 ? null : said.Trim();
+                        if (p.ExitCode == StorePython) { problem = NoPython; continue; }   // (Windows' Store shortcut: the next one)
                     }
                     break;
                 } catch (System.ComponentModel.Win32Exception) {
-                    problem = "Python was not found. This needs Python 3 (python.org).";
+                    problem = NoPython;
                 }
             }
         } catch (Exception ex) { problem = ex.Message; }
@@ -8704,7 +8728,7 @@ class LauncherForm : Form {
         bool enabledBefore = Enabled;
         Enabled = false; atPlay = true;   // (nothing in the window can be pressed, and it can't be closed, while the tool works)
         try {
-            foreach (string python in new[] { "python", "py" }) {
+            foreach (string python in Pythons()) {
                 try {
                     var psi = new ProcessStartInfo(python, "-I \"" + script + "\" \"" + romfs + "\" " + args) {
                         WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true,
@@ -8728,10 +8752,11 @@ class LauncherForm : Form {
                         lock (output) said = output.ToString();
                         lock (errors) said += errors.ToString();
                         problem = p.ExitCode == 0 ? null : said.Trim();
+                        if (p.ExitCode == StorePython) { problem = NoPython; continue; }   // (Windows' Store shortcut: the next one)
                     }
                     break;   // (it ran: what it said is the answer, whichever Python it was)
                 } catch (System.ComponentModel.Win32Exception) {
-                    problem = "Python was not found. This needs Python 3 (python.org) with the zstandard package:\n    python -m pip install zstandard";
+                    problem = NoPython;
                 }
             }
         } catch (Exception ex) { problem = ex.Message; }
