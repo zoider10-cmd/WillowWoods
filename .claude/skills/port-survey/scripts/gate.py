@@ -7,10 +7,11 @@ than 2% and B wins nearly every pair. A same-build A/A on this PC spread 67-73 f
 'no worse'). A run with fewer than 500 frames (crashed, did not load) makes it FAIL. A run with a frame over
 LOAD_MS in its window walked out of the scene (the Market's circling drifts out to the drawbridge now and then, and a
 scene load is ~0.3 s): it is listed but not counted."""
-import sys, os, glob, re, statistics as st
+import sys, os, glob, json, re, statistics as st
 
 P = "F:/Games/perf-ab/runs"
 LOAD_MS = 150.0   # (a scene load; the Market's worst frames in the window are 20-35 ms)
+TAIL = 5.0   # (bench_drive.py --tail: the seconds between its window and its quit)
 STOPPED_S = 120.0   # (a 180 s run logs about 170 s of frames; one that stops before this froze)
 
 
@@ -19,10 +20,18 @@ def one(path, win):
     t = [(float(r[1]), float(r[2])) for r in rows]
     if not t:
         return None
+    # (a run bench_drive.py drove ends when it quits the game, TAIL seconds after its window: its bridge.json says
+    # whether it got there, and the window is the log's last win + TAIL seconds without the TAIL)
+    drove = os.path.join(os.path.dirname(path), "bridge.json")
+    if os.path.exists(drove):
+        res = json.load(open(drove, encoding="utf-8")).get("result")
+        if res != "ok":
+            return {"drive": res}
+        t = [x for x in t if x[0] <= t[-1][0] - TAIL]
     # (a frame log that ends long before the run's cutoff: the game stopped drawing, a freeze, while the process ran on
     # to the timeout. Its window would slide back over the start's loads and read as "left the scene": rtpin_pin_2,
     # 2026-12-05, froze in the teleport's load at 72 s of a 180 s run, its log ending at 74.5 s)
-    if t[-1][0] < STOPPED_S:
+    if not os.path.exists(drove) and t[-1][0] < STOPPED_S:
         return {"stopped": t[-1][0]}
     w = sorted(ms for s, ms in t if s >= t[-1][0] - win)
     if len(w) < 500:
@@ -47,6 +56,9 @@ def main(a):
                 print("%-40s no frame log: it never reached play (shaders still preparing at the cutoff?): not counted" % run)
                 continue
             r = one(f, win)
+            if r is not None and "drive" in r:
+                print("%-40s the drive stopped: %s: not counted" % (run, r["drive"]))
+                continue
             if r is not None and "stopped" in r:
                 print("%-40s FROZE: no frame drawn after %.0f s of its log (look at its last shots): not counted" % (run, r["stopped"]))
                 continue
