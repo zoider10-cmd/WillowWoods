@@ -11016,6 +11016,11 @@ def partial_age_entry(child, open_door=False):
     return {"child": list(child), "adult": [grown], "both": [c | grown for c in child]}
 
 
+def partial_adult(area, behind):
+    """whether adult Link's ways count for a PARTIAL_AREAS dungeon's checks (partial clears, PARTIAL_FROM): behind,
+    Dungeon entrances' {door: the dungeon behind it}. Not behind a door an adult never gets through (Jabu-Jabu's)"""
+    return area not in behind.values() or [d for d, x in behind.items() if x == area][0] in ENTRANCE_ADULT_PASS + ENTRANCE_ADULT + ("DodongoCavern",)
+
 # A moved dungeon's way in (placement DOORS_FROM, 2026-11-28, the logic list's items 8 and 9). Before, a check of a
 # dungeon behind another door asked for its own door's way in (dungeon_rule's entries) and the new door's, and the new
 # door's was the fewest-item ways of that door's own dungeon's chests (entrance_access): items found deeper in (the
@@ -13431,7 +13436,7 @@ def main():
             if SPIRIT in group and not a.no_logic:   # (the Spirit Temple behind a door both ages get through: SPIRIT_FROM)
                 kept_from = (lambda door, d, also=kept_from: entrance_spirit_fits(door, d, adult_doors) and (also is None or also(door, d)))
             behind.update(entrance_shuffle(draw, group, nocturne_free, "" if group is ENTRANCE_ADULT else "-child", kept_from))
-    adult_in = lambda area: area not in behind.values() or [d for d, x in behind.items() if x == area][0] in ENTRANCE_ADULT_PASS + ENTRANCE_ADULT + ("DodongoCavern",)
+    adult_in = lambda area: partial_adult(area, behind)
     # (a moved dungeon's way in, DOORS_FROM: who does it behind its door, and that door's own way in for that age)
     doors_exact = placement >= DOORS_FROM and not a.no_logic
     moved_to = {dungeon: door for door, dungeon in behind.items() if door != dungeon} if doors_exact else {}
