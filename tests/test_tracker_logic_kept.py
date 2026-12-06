@@ -27,7 +27,8 @@ TrackerCheck tracker_checks[kTrackerChecks];
 int tracker_check_count = 6, worked = 0, frame = 1, answer = 1;
 std::atomic<int> item_counts[kItems], tracker_done[kTrackerChecks], tracker_temples{-1};
 unsigned tracker_loads = 0;
-namespace ImGui { int GetFrameCount() { return frame; } }
+struct ImGuiContext {} menu_context;   // (the menu drawn: tests/test_tracker_logic_no_menu.py has none)
+namespace ImGui { ImGuiContext* GetCurrentContext() { return &menu_context; } int GetFrameCount() { return frame; } }
 int tracker_in_logic(const TrackerCheck&, void* = nullptr) { worked++; return answer; }
 @CODE@
 int main() {
