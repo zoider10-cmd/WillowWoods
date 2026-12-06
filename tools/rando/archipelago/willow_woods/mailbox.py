@@ -91,8 +91,17 @@ def ganon_beaten(game, room):
 
 
 def collected(game, first):
-    """the Tracker line numbers the record has collected, or None when the record is of another seed or not there"""
-    lines = _lines(game, RECORD)
+    """the Tracker line numbers the record has collected, or None when the record is of another seed or not there.
+    Whole lines only: the game writes the record again in place (host/hos_main.c oot_tracker_save), every line with its
+    end, and a read in the middle of that saw a last line cut short ("12" of a "123"): a check sent that wasn't found"""
+    try:
+        with open(os.path.join(game, RECORD), encoding="utf-8", newline="") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+    lines = text.splitlines()
+    if lines and not text.endswith(("\n", "\r")):
+        lines.pop()   # (being written: read again next time)
     if not lines or lines[0].strip() != "seed " + (first or ""):
         return None
     out = set()
