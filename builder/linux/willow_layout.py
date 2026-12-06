@@ -37,6 +37,7 @@ NEEDS = {"rando_light_arrows": ("rando_quests", None), "rando_ocarinas": ("rando
 HIDDEN = frozenset(("rando_frogs",))                          # (RandoHidden)
 OFFERED = {"rando_dungeon_rewards": 2, "rando_songs": 3}      # (RandoNotYet: the first choices alone are offered)
 SHOULD_WORK = frozenset((                                     # (the yellow dot)
+    "rando_triforce_hunt", "rando_triforce_need",   # (moved from EXPERIMENTAL: the owner, 2026-12-06)
     "rando_ganon_bridge", "rando_bridge_medallions", "rando_hints", "rando_water_gate", "rando_magic", "rando_ageless_items",
     "rando_ageless_tunics", "rando_chest_size", "rando_master_sword", "rando_infinite_ammo", "rando_epona_song",
     "rando_ocarinas", "rando_any_fish", "rando_skull_kid_fast", "rando_skip_tower", "rando_fairy_prices",
@@ -44,7 +45,7 @@ SHOULD_WORK = frozenset((                                     # (the yellow dot)
     "rando_gerudo_card"))   # (rando_low_health: tested, the owner 2026-12-03)
 EXPERIMENTAL = frozenset((                                    # (the red one: NotYetKeys)
     "rando_keys", "rando_dungeon_rewards", "rando_keyrings", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle", "rando_jabu_adult",
-    "rando_no_logic", "rando_triforce_hunt", "rando_triforce_need"))
+    "rando_no_logic"))
 # (a setting a preset does not name is its first choice)
 PRESETS = (
     ("Beginner", {

@@ -4079,7 +4079,7 @@ static class RandoLayout {
     public static readonly Color Tested = Color.FromArgb(124, 210, 104), ShouldWork = Color.FromArgb(232, 190, 96),
                                  Experimental = Color.FromArgb(240, 112, 86), SectionColor = Color.FromArgb(172, 214, 98);
     // (how far each is tested: Tested unless named here)
-    static readonly string[] ShouldWorkKeys = { "rando_ganon_bridge", "rando_bridge_medallions", "rando_hints", "rando_water_gate", "rando_magic", "rando_ageless_items", "rando_ageless_tunics",
+    static readonly string[] ShouldWorkKeys = { "rando_triforce_hunt", "rando_triforce_need", "rando_ganon_bridge", "rando_bridge_medallions", "rando_hints", "rando_water_gate", "rando_magic", "rando_ageless_items", "rando_ageless_tunics",
         "rando_chest_size", "rando_master_sword", "rando_infinite_ammo", "rando_epona_song", "rando_ocarinas", "rando_any_fish", "rando_skull_kid_fast", "rando_fairy_prices", "rando_archery_wins", "rando_maps", "rando_boss_keys", "rando_pots", "rando_gerudo_card" };   // (tested by the owner: rando_low_health 2026-12-03; rando_skip_tower, rando_fast_push, rando_fast_crawl, the Gerudo guards and the house's hints 2026-12-04)
     // (the stress test, 2026-12-04: with Chests Off the seed tool shuffles nothing at all, and the rows of what is shuffled
     //  said so here and there. These rows are dimmed and say "Needs Chests" while Chests is Off: every row of what is shuffled,
@@ -4091,7 +4091,7 @@ static class RandoLayout {
         "rando_dungeon_rewards", "rando_triforce_hunt", "rando_triforce_need", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle",
         "rando_no_logic" };
     public const string NeedsChestsWords = "Needs Chests";
-    public static readonly string[] NotYetKeys = { "rando_keys", "rando_dungeon_rewards", "rando_keyrings", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle", "rando_jabu_adult", "rando_no_logic", "rando_triforce_hunt", "rando_triforce_need" };
+    public static readonly string[] NotYetKeys = { "rando_keys", "rando_dungeon_rewards", "rando_keyrings", "rando_entrances", "rando_entrances_mix", "rando_boss_shuffle", "rando_jabu_adult", "rando_no_logic" };
     public static Color Status(string key) {
         if (Array.IndexOf(NotYetKeys, key) >= 0) return Experimental;
         return Array.IndexOf(ShouldWorkKeys, key) >= 0 ? ShouldWork : Tested;
