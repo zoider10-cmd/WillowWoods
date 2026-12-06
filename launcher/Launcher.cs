@@ -2256,16 +2256,23 @@ class SaveNameForm : Form {
 //  oot-remake-multiplayer, GPL-3.0, by daurosk with DrHammer79 and others): its module hookshot_coop.dll beside the game reads
 //  coop.ini beside it (server, name, password; no server: co-op off), its server coop\coop_server.exe, its puppet tool
 //  coop\puppet_pack\build.py makes the other players' Link from this game folder's own romfs. This class holds the page's
-//  choices, coop\launcher.ini, and the invite: one line "WWCOOP1 <address>:<port> <join password> <seed ID or ->", made by the
-//  host's Copy invite and read by the guest's Paste invite. Nothing of the game is in it)
+//  choices, coop\launcher.ini, and the invite: one line "WWCOOP2 <invite code or -> <home address:port or -> <join password>
+//  <seed ID or ->", made by the host's Copy invite and read by the guest's Paste invite. The invite code is the server's own
+//  (coop_server --invite: this PC's internet address from a public STUN server, and the password), so the invite works from
+//  anywhere: the guest's game joins by it through Squadala!'s join helper (straight in, or through both routers with an answer
+//  code). The older one-network invite, "WWCOOP1 <address>:<port> <password> <seed>", is still read. Nothing of the game is in it)
 static class CoopSetup {
-    public const string InviteTag = "WWCOOP1";
-    public const int DefaultPort = 27570;
+    public const string InviteTag = "WWCOOP2", OldInviteTag = "WWCOOP1";
+    // (Squadala!'s own port: a guest's join helper looks for the host on the home network at the invite's port and at this
+    //  one, so players in one house find the host whatever port the router gave the invite. 27570 was the page's first one)
+    public const int DefaultPort = 27510, FirstPort = 27570;
+    public const string CodeLetters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // (Squadala!'s server/nat_codes.hpp)
     public const string PuppetTitle = "0400486024DEC000";
     public class State {
         public string Mode = "off";        // (off, host, join)
         public string Name = "";
-        public string JoinServer = "";     // (address:port, from the host's invite)
+        public string JoinServer = "";     // (address:port, from the host's invite: the home network's)
+        public string JoinCode = "";       // (the host's invite code, from the invite: over the internet. Then it is joined)
         public string JoinPassword = "";
         public string HostPassword = "";   // (made once, kept: the guests' invites stay good)
         public int Port = DefaultPort;
@@ -2276,6 +2283,7 @@ static class CoopSetup {
         string a = Path.Combine(dir, "coop", "coop_server.exe");
         return File.Exists(a) ? a : Path.Combine(dir, "coop_server.exe");
     }
+    public static string HostWindow(string dir) { return Path.Combine(dir, "coop", "coop_host.py"); }
     public static string PuppetTool(string dir) { return Path.Combine(dir, "coop", "puppet_pack", "build.py"); }
     public static string PuppetDir(string dir) { return Path.Combine(dir, "mods", "contents", PuppetTitle, "coop-puppet"); }
     const string PuppetStampFile = "made_by_launcher.txt";
@@ -2300,10 +2308,11 @@ static class CoopSetup {
         string v;
         if (mine.TryGetValue("mode", out v) && (v == "off" || v == "host" || v == "join")) st.Mode = v;
         if (mine.TryGetValue("join_server", out v)) st.JoinServer = v;
+        if (mine.TryGetValue("join_code", out v) && ValidCode(v)) st.JoinCode = v;
         if (mine.TryGetValue("join_password", out v)) st.JoinPassword = v;
         if (mine.TryGetValue("host_password", out v)) st.HostPassword = v;
         int port;
-        if (mine.TryGetValue("port", out v) && int.TryParse(v, out port) && port > 0 && port < 65536) st.Port = port;
+        if (mine.TryGetValue("port", out v) && int.TryParse(v, out port) && port > 0 && port < 65536 && port != FirstPort) st.Port = port;
         if (ini.TryGetValue("name", out v) && ValidName(v)) st.Name = v;
         if (!File.Exists(StateFile(dir))) {
             // (a folder set up by hand before the page: what its coop.ini says. A server here is a host's own, 127.0.0.1)
@@ -2315,30 +2324,36 @@ static class CoopSetup {
             }
         }
         if (st.Name.Length == 0) st.Name = DefaultName();
-        if (st.HostPassword.Length == 0) st.HostPassword = NewPassword();
+        // (a made password, or one of 20 letters or more: a shorter one keeps the join helper from looking for the host on
+        //  the home network, whose every PC sees that look. The page's first ones had 12 letters: made again, once)
+        if (st.HostPassword.Length < 20) st.HostPassword = NewPassword();
         return st;
     }
     public static void Save(string dir, State st) {
         Directory.CreateDirectory(Path.GetDirectoryName(StateFile(dir)));
         File.WriteAllText(StateFile(dir),
             "# The launcher's Co-op page (Willow Woods). coop.ini beside the game is written from it at Play.\n" +
-            "mode=" + st.Mode + "\njoin_server=" + st.JoinServer + "\njoin_password=" + st.JoinPassword +
+            "mode=" + st.Mode + "\njoin_server=" + st.JoinServer + "\njoin_code=" + st.JoinCode + "\njoin_password=" + st.JoinPassword +
             "\nhost_password=" + st.HostPassword + "\nport=" + st.Port + "\n");
     }
-    // (coop.ini for this Play: the page's server, name and password; every other line, the module's own, kept as it is)
+    // (coop.ini for this Play: the page's server, name and password; every other line, the module's own, kept as it is.
+    //  A guest with the host's invite code has no server line: last_invite and rejoin_once = 1 make the module join by the
+    //  code once the game is up, through its join helper (the module reads no invite code in a server line). Its own
+    //  last_invite, kept from a join, is taken away for Off and Host: the game loads co-op for it (host/coop_bridge.c))
     public static void WriteIni(string dir, State st) {
         var keep = new List<string>();
         try {
             foreach (string raw in File.ReadAllLines(IniFile(dir))) {
                 string k = raw.Trim(); int eq = k.IndexOf('=');
                 k = eq > 0 ? k.Substring(0, eq).Trim().ToLowerInvariant() : "";
-                if (k == "server" || k == "port" || k == "name" || k == "password") continue;
+                if (k == "server" || k == "port" || k == "name" || k == "password" || k == "last_invite" || k == "rejoin_once") continue;
                 keep.Add(raw);
             }
         } catch { }
         var lines = new List<string>();
         if (st.Mode == "host") { lines.Add("server = 127.0.0.1:" + st.Port); lines.Add("password = " + st.HostPassword); }
-        if (st.Mode == "join") { lines.Add("server = " + st.JoinServer); lines.Add("password = " + st.JoinPassword); }
+        if (st.Mode == "join" && st.JoinCode.Length > 0) { lines.Add("last_invite = " + st.JoinCode); lines.Add("rejoin_once = 1"); }
+        else if (st.Mode == "join") { lines.Add("server = " + st.JoinServer); lines.Add("password = " + st.JoinPassword); }
         lines.Add("name = " + st.Name);
         lines.AddRange(keep);
         File.WriteAllText(IniFile(dir), string.Join("\n", lines) + "\n");
@@ -2357,14 +2372,36 @@ static class CoopSetup {
         if (n.Length == 0) n = "Player";
         return n.Length > 16 ? n.Substring(0, 16) : n;
     }
-    // (12 letters and digits from the system's random source: no spaces, so the invite stays one line of words)
+    // (20 of the code letters from the system's random source, 100 bits: Squadala!'s own made password (nat::make_password),
+    //  which the invite code packs short and the join helper may look for on the home network with. 256 is 8 times 32: even)
     public static string NewPassword() {
-        const string abc = "abcdefghjkmnpqrstuvwxyz23456789";
-        var b = new byte[12];
+        var b = new byte[20];
         using (var r = System.Security.Cryptography.RandomNumberGenerator.Create()) r.GetBytes(b);
         var sb = new StringBuilder();
-        foreach (byte x in b) sb.Append(abc[x % abc.Length]);
+        foreach (byte x in b) sb.Append(CodeLetters[x % CodeLetters.Length]);
         return sb.ToString();
+    }
+    // (an invite code as the server prints it: groups of the code letters joined by -)
+    public static bool ValidCode(string c) {
+        if (string.IsNullOrEmpty(c) || c.Length > 200) return false;
+        int letters = 0;
+        foreach (char x in c) {
+            if (x == '-') continue;
+            if (CodeLetters.IndexOf(x) < 0) return false;
+            letters++;
+        }
+        return letters >= 16;
+    }
+    // (coop\invite.txt, written by the host's window (coop\coop_host.py) once the server has its invite code: the code, or
+    //  none and why. null: no such file, the window is not up yet)
+    public static string InviteFile(string dir) { return Path.Combine(Path.GetDirectoryName(ServerExe(dir)), "invite.txt"); }
+    public static bool ReadInviteFile(string dir, out string code, out string why) {
+        code = why = "";
+        var d = ReadKeys(InviteFile(dir));
+        if (!d.ContainsKey("code")) return false;
+        code = ValidCode(d["code"]) ? d["code"] : "";
+        string w; d.TryGetValue("why", out w); why = w ?? "";
+        return true;
     }
     // (this PC's address on the home network: an IPv4 address of a card that is up and has a gateway; a private one first)
     public static string LanAddress() {
@@ -2390,22 +2427,35 @@ static class CoopSetup {
         } catch { }
         return any;
     }
-    public static string MakeInvite(string address, int port, string password, string seedId) {
-        return InviteTag + " " + address + ":" + port + " " + password + " " + (string.IsNullOrEmpty(seedId) ? "-" : seedId);
+    // (code: the server's invite code, or empty when it has none; address: this PC's on the home network, or null)
+    public static string MakeInvite(string code, string address, int port, string password, string seedId) {
+        return InviteTag + " " + (string.IsNullOrEmpty(code) ? "-" : code) + " " + (address == null ? "-" : address + ":" + port) + " " +
+               password + " " + (string.IsNullOrEmpty(seedId) ? "-" : seedId);
     }
-    // (null and the parts, or what is wrong. The invite may sit anywhere in what was pasted, such as a whole chat message)
-    public static string ReadInvite(string text, out string server, out string password, out string seedId) {
-        server = password = seedId = null;
+    // (null and the parts, or what is wrong. The invite may sit anywhere in what was pasted, such as a whole chat message.
+    //  server: the home network's address:port, or empty; code: the invite code, or empty. One of them is there)
+    public static string ReadInvite(string text, out string server, out string code, out string password, out string seedId) {
+        server = code = password = seedId = null;
         if (string.IsNullOrEmpty(text)) return "there is no text in the clipboard";
         string[] w = text.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-        int at = Array.IndexOf(w, InviteTag);
-        if (at < 0) return "it has no co-op invite in it (an invite starts with " + InviteTag + ")";
-        if (at + 3 >= w.Length) return "the invite is cut short: copy all of it";
-        server = w[at + 1]; password = w[at + 2]; seedId = w[at + 3] == "-" ? "" : w[at + 3];
-        int colon = server.LastIndexOf(':'), port;
-        if (colon <= 0 || !int.TryParse(server.Substring(colon + 1), out port) || port < 1 || port > 65535) return "its address has no port";
-        foreach (char c in server.Substring(0, colon))
-            if (!(char.IsLetterOrDigit(c) || c == '.' || c == '-' || c == '_')) return "its address is not one";
+        int at = Array.IndexOf(w, InviteTag), old = Array.IndexOf(w, OldInviteTag);
+        if (at < 0 && old < 0) return "it has no co-op invite in it (an invite starts with " + InviteTag + ")";
+        if (at >= 0) {
+            if (at + 4 >= w.Length) return "the invite is cut short: copy all of it";
+            code = w[at + 1] == "-" ? "" : w[at + 1]; server = w[at + 2] == "-" ? "" : w[at + 2];
+            password = w[at + 3]; seedId = w[at + 4] == "-" ? "" : w[at + 4];
+            if (code.Length > 0 && !ValidCode(code)) return "its invite code is not one: copy all of it";
+            if (code.Length == 0 && server.Length == 0) return "it has no address in it";
+        } else {
+            if (old + 3 >= w.Length) return "the invite is cut short: copy all of it";
+            code = ""; server = w[old + 1]; password = w[old + 2]; seedId = w[old + 3] == "-" ? "" : w[old + 3];
+        }
+        if (server.Length > 0) {
+            int colon = server.LastIndexOf(':'), port;
+            if (colon <= 0 || !int.TryParse(server.Substring(colon + 1), out port) || port < 1 || port > 65535) return "its address has no port";
+            foreach (char c in server.Substring(0, colon))
+                if (!(char.IsLetterOrDigit(c) || c == '.' || c == '-' || c == '_')) return "its address is not one";
+        }
         return null;
     }
     // (the puppet pack: none, made (by this launcher with this tool, or by hand), or made with another copy of the tool)
@@ -8576,13 +8626,14 @@ class LauncherForm : Form {
         if (coopAddr == null || (DateTime.Now - coopAddrAt).TotalSeconds > 5) { coopAddr = CoopSetup.LanAddress() ?? ""; coopAddrAt = DateTime.Now; }
         string seed = CoopSeedId();
         return new[] { (coopAddr.Length > 0 ? coopAddr : "No home network found") + ":" + coop.Port + "   ·   " + (seed.Length > 0 ? "seed " + seed : "Randomizer off"),
-                       "Copy invite and send it to the others: it holds the address, password and seed.",
-                       "Play starts the co-op server (leave its window open), then your game." };
+                       "Copy invite opens the co-op server's window and copies an invite that works from anywhere.",
+                       "Leave that window open while you play: a player's answer code is pasted there." };
     }
     string[] CoopJoinLines() {
-        return new[] { coop.JoinServer.Length > 0 ? "Joining " + coop.JoinServer : "No invite pasted yet",
+        return new[] { coop.JoinCode.Length > 0 ? "Joining the host of your invite (over the internet, or in your home)" :
+                           coop.JoinServer.Length > 0 ? "Joining " + coop.JoinServer : "No invite pasted yet",
                        "Paste invite takes the host's address, password, Randomizer settings and seed.",
-                       "Press Play once the host's game is in play." };
+                       "If your game shows an answer code, send it to the host: it is copied for you." };
     }
     string[] CoopPuppetLines() {
         var ps = CoopSetup.PuppetState(dir);
@@ -8599,27 +8650,52 @@ class LauncherForm : Form {
         coop.Name = n.Trim();
         CoopSave();
     }
+    // (the invite: the server's window is started first when it is not up (its invite code needs the running server: this
+    //  PC's internet address as the router shows the server's port), then the code it wrote is waited for, a few seconds)
     void OnCoopCopyInvite() {
-        string addr = CoopSetup.LanAddress();
-        if (addr == null) {
-            MessageBox.Show(this, "This PC is on no network that the others could join: connect it to your home network first.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-        string invite = CoopSetup.MakeInvite(addr, coop.Port, coop.HostPassword, CoopSeedId());
-        try { Clipboard.SetText(invite); } catch (Exception ex) { MessageBox.Show(this, "The invite could not be copied:\n" + ex.Message, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         if (coop.Mode != "host") { coop.Mode = "host"; coopMode.Set(1, false); }
         CoopSave();
-        MessageBox.Show(this, "The invite is copied:\n\n" + invite + "\n\nSend it to the other players. On their PC: the launcher's Co-op page, Paste invite, then Play once your game is in play.\n\n" +
-                        "Co-op is set to Host here: Play starts the co-op server, then your game. If Windows asks whether coop_server may use the network, " +
-                        "tick Private networks, then Allow (if Windows calls your home network Public, tick Public too, or the others can't join).\n\n" +
-                        "Keep the invite among your players: its password lets them in.",
+        bool running = CoopServerRunning();
+        if (!running) {
+            try { File.Delete(CoopSetup.InviteFile(dir)); } catch { }
+            if (!CoopStartServer() || !CoopServerRunning()) return;
+        }
+        string code = "", why = "";
+        bool known = false;
+        Cursor = Cursors.WaitCursor;
+        try {
+            var until = DateTime.Now.AddSeconds(running ? 1 : 20);
+            while (!(known = CoopSetup.ReadInviteFile(dir, out code, out why)) && DateTime.Now < until && CoopServerRunning()) {
+                Application.DoEvents(); System.Threading.Thread.Sleep(100);
+            }
+        } finally { Cursor = Cursors.Default; }
+        string addr = CoopSetup.LanAddress();
+        if (code.Length == 0 && addr == null) {
+            MessageBox.Show(this, "No invite could be made: this PC is on no network that the others could join" + (why.Length > 0 ? " (" + why + ")" : "") +
+                            ". Connect it to the internet or your home network, close the co-op server's window and press Copy invite again.",
+                            Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        string invite = CoopSetup.MakeInvite(code, addr, coop.Port, coop.HostPassword, CoopSeedId());
+        try { Clipboard.SetText(invite); } catch (Exception ex) { MessageBox.Show(this, "The invite could not be copied:\n" + ex.Message, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        string reach = code.Length > 0
+            ? "It works from anywhere: players over the internet and players in your home. It stops working when the co-op server's window closes; " +
+              "if you start it again, press Copy invite again and send the new invite."
+            : "It works only for players in your home (or on a VPN with you)" +
+              (known ? ": your internet address could not be learned" + (why.Length > 0 ? " (" + why + ")" : "") + "." : ": the co-op server's window gave no internet invite.");
+        MessageBox.Show(this, "The invite is copied:\n\n" + invite + "\n\n" + reach + "\n\n" +
+                        "Send it to the other players in a private message. On their PC: the launcher's Co-op page, Paste invite, then Play once your game is in play.\n\n" +
+                        "If a player's game shows an ANSWER CODE (their router or yours blocked the way in), they send it to you: paste it into the co-op server's window " +
+                        "(right-click) and press Enter.\n\n" +
+                        "If Windows asks whether coop_server may use the network, tick Private networks, then Allow (if Windows calls your home network Public, tick Public too).\n\n" +
+                        "Keep the invite among your players: it holds your internet address, and its password lets them in.",
                         Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
     void OnCoopPasteInvite() {
         string text = "";
         try { text = Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { }
-        string server, password, seedId;
-        string bad = CoopSetup.ReadInvite(text, out server, out password, out seedId);
+        string server, code, password, seedId;
+        string bad = CoopSetup.ReadInvite(text, out server, out code, out password, out seedId);
         int seed = 0; int[] v = null;
         if (bad == null && seedId.Length > 0) {
             var counts = new int[RandoRows.Length - 1];
@@ -8630,14 +8706,14 @@ class LauncherForm : Form {
         if (bad != null) { MessageBox.Show(this, "That is not a co-op invite: " + bad + ".", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         string mine = CoopSeedId();
         bool change = seedId.Length > 0 ? seedId != mine : settings.ContainsKey("rando_on") && settings["rando_on"].Value != 0;
-        if (change && MessageBox.Show(this, "Join " + server + "?\n\n" +
+        if (change && MessageBox.Show(this, (code.Length > 0 ? "Join the host of this invite?" : "Join " + server + "?") + "\n\n" +
                 (seedId.Length > 0 ? "Your Randomizer settings and seed become the host's (seed " + seedId + "): both games must have the same seed. Your own settings are replaced; copy your seed ID first if you want them back later."
                                    : "The host plays without the randomizer: the Randomizer is turned off here.") +
                 "\n\nA save made with another seed asks before Play changes its seed.",
                 Fork.Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
         if (seedId.Length > 0) { if (seedId != mine) ApplySeedId(seed, v); }
         else if (change) { SetSetting("rando_on", 0); SaveOptions(); }
-        coop.JoinServer = server; coop.JoinPassword = password; coop.Mode = "join";
+        coop.JoinServer = server; coop.JoinCode = code; coop.JoinPassword = password; coop.Mode = "join";
         coopMode.Set(2, false);
         CoopSave();
         LoadAll(); Invalidate();
@@ -8695,7 +8771,7 @@ class LauncherForm : Form {
     // (at Play, before the co-op step: coop.ini from the page, and the puppet pack when co-op is on and it is missing or old)
     bool CoopBeforePlay() {
         if (!CoopHere || coop == null) return true;
-        if (coop.Mode == "join" && coop.JoinServer.Length == 0) {
+        if (coop.Mode == "join" && coop.JoinServer.Length == 0 && coop.JoinCode.Length == 0) {
             MessageBox.Show(this, "Co-op is set to Join, but no invite was pasted: the Co-op page's Paste invite, with the host's invite in the clipboard.",
                             Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
             ShowPage(CoopPage);
@@ -8707,17 +8783,42 @@ class LauncherForm : Form {
         return true;
     }
     // (Host: the co-op server, unless one runs already. Its join password goes in its environment, never on its command line)
+    //  The server runs in its own window, coop\coop_host.py with the player's Python: --upnp (the router is asked to forward its
+    //  port while it runs) and --invite (this PC's internet address from a public STUN server, in an invite code; answer codes
+    //  pasted into the window). A game folder without that script starts the server alone, with the same two)
+    bool CoopServerRunning() {
+        try { return Process.GetProcessesByName("coop_server").Length > 0; } catch { return false; }
+    }
     bool CoopStartServer() {
         if (!CoopHere || coop == null || coop.Mode != "host") return true;
-        try { if (Process.GetProcessesByName("coop_server").Length > 0) return true; } catch { }
-        string server = CoopSetup.ServerExe(dir);
+        if (CoopServerRunning()) return true;
+        string server = CoopSetup.ServerExe(dir), window = CoopSetup.HostWindow(dir);
         if (!File.Exists(server)) return Anyway("The co-op server is not in this game folder (coop\\coop_server.exe)", "Without it nobody can join this game.");
-        try {
-            var psi = new ProcessStartInfo(server, "--port " + coop.Port + " --password-env COOP_PW") { WorkingDirectory = Path.GetDirectoryName(server), UseShellExecute = false };
+        string lan = CoopSetup.LanAddress();
+        string problem = null;
+        if (File.Exists(window)) {
+            foreach (string python in Pythons()) {
+                try {
+                    var psi = new ProcessStartInfo(python, "-I \"" + window + "\" --server \"" + server + "\" --port " + coop.Port +
+                                                   (lan != null ? " --lan " + lan + ":" + coop.Port : "") + (CoopSeedId().Length > 0 ? " --seed " + CoopSeedId() : "")) {
+                        WorkingDirectory = Path.GetDirectoryName(server), UseShellExecute = false };
+                    psi.EnvironmentVariables["COOP_PW"] = coop.HostPassword;
+                    var p = Process.Start(psi);
+                    // (its server is up within a moment; a Python that ended at once (Windows' Store shortcut) is not one)
+                    var until = DateTime.Now.AddSeconds(5);
+                    while (!p.HasExited && !CoopServerRunning() && DateTime.Now < until) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+                    if (p.HasExited) { problem = p.ExitCode == StorePython ? NoPython : "the co-op server's window closed at once (" + p.ExitCode + ")"; continue; }
+                    return true;
+                } catch (System.ComponentModel.Win32Exception) { problem = NoPython; }
+                catch (Exception ex) { problem = ex.Message; break; }
+            }
+        }
+        try {   // (no window script, or no Python: the server alone, its own window)
+            var psi = new ProcessStartInfo(server, "--port " + coop.Port + " --password-env COOP_PW --upnp --invite") { WorkingDirectory = Path.GetDirectoryName(server), UseShellExecute = false };
             psi.EnvironmentVariables["COOP_PW"] = coop.HostPassword;
             Process.Start(psi);
             return true;
-        } catch (Exception ex) { return Anyway("The co-op server could not start", ex.Message); }
+        } catch (Exception ex) { return Anyway("The co-op server could not start", (problem != null ? problem + "\n" : "") + ex.Message); }
     }
 
     // (a script of <game folder>\\rando run with the player's Python before the game starts: it makes mods\\<mod> when `on`, and
@@ -8781,10 +8882,14 @@ class LauncherForm : Form {
     //  Mako 4.1's drop of a mod on the window, AllowDrop, then stopped the launcher as it opened)
     [STAThread]
     static void Main(string[] args) {
-        if (args.Length == 2 && args[0] == "--coop-invite") {   // (tests/test_coop_launcher.py: what Paste invite reads, "server|password|seed" or "bad: why")
-            string server, password, seedId;
-            string bad = CoopSetup.ReadInvite(args[1], out server, out password, out seedId);
-            Console.Out.WriteLine(bad != null ? "bad: " + bad : server + "|" + password + "|" + seedId);
+        if (args.Length == 2 && args[0] == "--coop-invite") {   // (tests/test_coop_launcher.py: what Paste invite reads, "server|password|seed|code" or "bad: why")
+            string server, code, password, seedId;
+            string bad = CoopSetup.ReadInvite(args[1], out server, out code, out password, out seedId);
+            Console.Out.WriteLine(bad != null ? "bad: " + bad : server + "|" + password + "|" + seedId + "|" + code);
+            return;
+        }
+        if (args.Length == 6 && args[0] == "--coop-make-invite") {   // (tests/test_coop_launcher.py: Copy invite's line from code, address, port, password, seed)
+            Console.Out.WriteLine(CoopSetup.MakeInvite(args[1], args[2] == "-" ? null : args[2], int.Parse(args[3]), args[4], args[5]));
             return;
         }
         if (args.Length == 2 && args[0] == "--coop-ini") {   // (tests/test_coop_launcher.py: coop.ini as Play writes it from <folder>'s page)

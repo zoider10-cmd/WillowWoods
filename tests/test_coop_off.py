@@ -1,5 +1,5 @@
 """Co-op Off is no co-op at all: the module that ships in every game folder is loaded only when coop.ini names a server
-(host/coop_bridge.c coop_ini_names_server, coop_wanted), and the launcher's Play runs no co-op step (launcher/Launcher.cs
+or a host's invite code to join (last_invite) (host/coop_bridge.c coop_ini_names_server, coop_wanted), and the launcher's Play runs no co-op step (launcher/Launcher.cs
 RunCoop) unless the Co-op page is Host or Join.
 
 The co-op module runs solo steps of its own when loaded with co-op off (split screen, New Game+, the story and map mends,
@@ -38,6 +38,10 @@ int main(void) {
     WANT("servers = x\n", 0);
     WANT("# server = 1.2.3.4\n", 0);
     WANT("join_server = 1.2.3.4\n", 0);
+    WANT("name = B\nlast_invite = ABCDE-FGHJK\nrejoin_once = 1\n", 2);   /* (Join over the internet: the invite code) */
+    WANT("last_invite = ABCDE-FGHJK\nserver = 127.0.0.1:27510\n", 1);       /* (Host: the module's own last_invite left) */
+    WANT("last_invite =\nrejoin_once = 0\n", 0);
+    WANT("last_invites = x\n", 0);
     printf("PASS\n");
     return 0;
 }
@@ -57,7 +61,11 @@ def main():
     launcher = open(os.path.join(ROOT, "launcher", "Launcher.cs"), encoding="utf-8").read()
     text = srccut.block(bridge, "static int coop_ini_names_server(const char *text) {", "coop_bridge.c")
     load = srccut.block(bridge, "static void load(void) {", "coop_bridge.c")
-    need(load.count("if (!coop_wanted(") == 2, "the module is not checked against coop.ini in both platforms' ways")
+    need(load.count("const int wanted = coop_wanted(") == 2 and load.count("if (!wanted) {") == 2,
+         "the module is not checked against coop.ini in both platforms' ways")
+    need(load.count("if (wanted == 2 && !getenv(\"HOS_COOP_MENU\"))") == 2 and 'SetEnvironmentVariableA("HOS_COOP_MENU", "1")' in load
+         and 'setenv("HOS_COOP_MENU", "1", 1)' in load,
+         "a join by invite code does not put the module in its menu mode (without it the module never joins by the code)")
     need(load.index("coop_wanted(_wfopen(") < load.index("LoadLibraryW(wpath)") and
          load.index('coop_wanted(fopen(') < load.index("LoadLibraryA(path)"), "coop.ini is read after the module is loaded")
     need("const int forced = e && (!strcmp(e, \"1\")" in load and load.count("if (!forced) {") == 2,

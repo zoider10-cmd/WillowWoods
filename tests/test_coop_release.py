@@ -66,7 +66,7 @@ def main():
         os.makedirs(os.path.join(mod, "puppet_pack", "__pycache__"))
         shutil.copy(plain, os.path.join(mod, "hookshot_coop.dll"))
         shutil.copy(plain, os.path.join(mod, "coop_server.exe"))
-        for rel in ("tools/coop/coop_prepare.py", "third_party/squadala/LICENSE", "third_party/squadala/tools/puppet_pack/merge_tables.py"):
+        for rel in ("tools/coop/coop_prepare.py", "tools/coop/coop_host.py", "third_party/squadala/LICENSE", "third_party/squadala/tools/puppet_pack/merge_tables.py"):
             os.makedirs(os.path.dirname(os.path.join(tools, rel)), exist_ok=True)
             open(os.path.join(tools, rel), "w").close()
         need(any("__pycache__" in x for x in coop_release.problems(mod)), "a __pycache__ in the folder is not refused")
@@ -75,7 +75,7 @@ def main():
         game = os.path.join(tmp, "game")
         dsts = {os.path.relpath(d, game).replace(os.sep, "/") for _, d in coop_release.staged(tools, game)}
         for want in ("hookshot_coop.dll", "coop/coop_server.exe", "coop/puppet_pack/build.py", "coop/puppet_pack/strings/a.txt",
-                     "coop/source/SOURCE.md", "coop/source/0001-a.patch", "coop/LICENSE.txt", "rando/coop_prepare.py",
+                     "coop/source/SOURCE.md", "coop/source/0001-a.patch", "coop/LICENSE.txt", "rando/coop_prepare.py", "coop/coop_host.py",
                      "coop/squadala/tools/puppet_pack/merge_tables.py", "coop/squadala/LICENSE"):
             need(want in dsts, "%s is not put in the game folder" % want)
         need(not any(d.startswith("coop/squadala/module") for d in dsts), "the module's folder is copied twice (into coop/squadala)")

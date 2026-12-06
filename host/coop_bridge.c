@@ -92,20 +92,30 @@ static void at_exit(void) {
 /* (Willow Woods) Whether coop.ini (the module's settings, beside the game: the launcher's Co-op page writes it) names a
    server: a line "server = <something>". The release puts the module in every game folder; with the Co-op page Off (its
    default) the file names none, and the module is not loaded at all: alone, its own solo steps (split screen, New Game+,
-   the story and map mends, its save folder) would run in every player's game. HOS_COOP=1 (or on) loads it anyway. */
+   the story and map mends, its save folder) would run in every player's game. HOS_COOP=1 (or on) loads it anyway.
+   A player joining over the internet has no server line but "last_invite = <the host's invite code>" (with rejoin_once
+   = 1): 2. The module joins by that code a few seconds after the start, through its join helper (straight in, or through
+   both routers with an answer code), but only in its menu mode (co-op idle until a Host or Join): load() turns that on,
+   HOS_COOP_MENU=1, as this game has no title menu of the module's. 1: a server line (wins over last_invite). 0: neither. */
 static int coop_ini_names_server(const char *text) {
+    int found = 0;
     for (const char *line = text; line && *line; line = strchr(line, '\n'), line = line ? line + 1 : NULL) {
         const char *c = line;
+        int kind;
         while (*c == ' ' || *c == '\t') c++;
-        if (strncmp(c, "server", 6)) continue;
-        c += 6;
+        if (!strncmp(c, "last_invite", 11)) c += 11, kind = 2;
+        else if (!strncmp(c, "server", 6)) c += 6, kind = 1;
+        else continue;
         while (*c == ' ' || *c == '\t') c++;
         if (*c != '=') continue;
         c++;
         while (*c == ' ' || *c == '\t') c++;
-        if (*c && *c != '\r' && *c != '\n' && *c != '#' && *c != ';') return 1;
+        if (*c && *c != '\r' && *c != '\n' && *c != '#' && *c != ';') {
+            if (kind == 1) return 1;
+            found = 2;
+        }
     }
-    return 0;
+    return found;
 }
 static int coop_wanted(FILE *ini) {
     char text[8192];
@@ -149,10 +159,15 @@ static void load(void) {
         wchar_t wini[MAX_PATH + 16];
         memcpy(wini, wpath, (size_t)(wslash + 1 - wpath) * sizeof(wchar_t));
         wcscpy(wini + (wslash + 1 - wpath), L"coop.ini");
-        if (!coop_wanted(_wfopen(wini, L"rb"))) {
+        const int wanted = coop_wanted(_wfopen(wini, L"rb"));
+        if (!wanted) {
             hos_log("coop: off (coop.ini names no server: the launcher's Co-op page is Off); the module is not loaded");
             __atomic_store_n(&state, 3, __ATOMIC_RELEASE);
             return;
+        }
+        if (wanted == 2 && !getenv("HOS_COOP_MENU")) {   /* (before the module's runtime reads the environment) */
+            SetEnvironmentVariableA("HOS_COOP_MENU", "1");
+            hos_log("coop: joining by the host's invite code (coop.ini last_invite): the module's menu mode, HOS_COOP_MENU=1");
         }
     }
     HMODULE m = LoadLibraryW(wpath);
@@ -168,10 +183,15 @@ static void load(void) {
     if (!forced) {
         char ini[MAX_PATH * 3 + 16];
         snprintf(ini, sizeof ini, "%s/coop.ini", game_dir);
-        if (!coop_wanted(fopen(ini, "rb"))) {
+        const int wanted = coop_wanted(fopen(ini, "rb"));
+        if (!wanted) {
             hos_log("coop: off (coop.ini names no server: the launcher's Co-op page is Off); the module is not loaded");
             __atomic_store_n(&state, 3, __ATOMIC_RELEASE);
             return;
+        }
+        if (wanted == 2 && !getenv("HOS_COOP_MENU")) {
+            setenv("HOS_COOP_MENU", "1", 1);
+            hos_log("coop: joining by the host's invite code (coop.ini last_invite): the module's menu mode, HOS_COOP_MENU=1");
         }
     }
     memcpy(slash, "/" COOP_DLL, sizeof "/" COOP_DLL);
