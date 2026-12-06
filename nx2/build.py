@@ -969,7 +969,7 @@ MARK_BITMAP = [] if os.environ.get("RX_MARK_BITMAP", "").strip().lower() in ("0"
 # written (the exact bodies and FPX1's proofs assume it). RX_MARCH=x86-64: the old baseline
 # (issue 363: a Xeon E5-2667 v2 (Ivy Bridge, no AVX2) built the game and then stopped at its first AVX2 instruction,
 # 0xc000001d. The game is built on the PC it runs on: a CPU without x86-64-v3's features gets x86-64-v2, or x86-64)
-from host_cpu import host_march, native_cpu   # (make_game.py asks it too: the AppImage's renderer)
+from host_cpu import host_march, native_cpu, write_cpu_record   # (make_game.py asks it too: the AppImage's renderer)
 
 MARCH = os.environ.get("RX_MARCH") or host_march()
 if os.environ.get("RX_MARCH"):
@@ -1996,6 +1996,7 @@ def main():
             import shutil
             shutil.copyfile(sdl, os.path.join(out, "libSDL2-2.0.so.0"))
         copy_renhdrum(out, "renhdrum.so")
+        write_cpu_record(out, MARCH, _native)   # (what it was built for: the launcher warns when the folder is on another CPU)
     elif a.standalone and not vk_only:
         exe = os.path.join(out, "hookshot.exe")   # (+ hookshot.map: crash offsets -> f_<guest address>)
         t = time.time()
@@ -2041,6 +2042,7 @@ def main():
             import shutil
             shutil.copyfile(sdl3, sdl3_dst)
         copy_renhdrum(out, "renhdrum.dll")
+        write_cpu_record(out, MARCH, _native)   # (what it was built for: the launcher warns when the folder is on another CPU)
     if vk_jobs:   # (hookshot_vk.dll beside the exe: loaded by host/rx_backend.c)
         vdll = os.path.join(out, VK_LIB)
         vrsp = os.path.join(out, "vk_objs.rsp")
