@@ -52,7 +52,21 @@ Everything is on the launcher's **Co-op** page.
 Some internet connections can't be reached this way from either side. Many mobile networks, dorms and some providers
 share one internet address between many homes (CGNAT), or give every address its own port (symmetric NAT). When both
 the host's and a player's connections are like that, the player's game waits 3 minutes for the way through and then
-says it found none. A way for these players (a relay server that carries the game, or a VPN) is being worked out.
+says it found none.
+
+Then use a free VPN, which puts both PCs on one private network over the internet:
+
+1. Both players install the same free VPN: **[Radmin VPN](https://www.radmin-vpn.com/)** or
+   **[Tailscale](https://tailscale.com/)**.
+2. Both join the same network in it: in Radmin VPN, one player makes a network and the other joins it with its name
+   and password; in Tailscale, the host shares their PC with the other player.
+3. The host presses **Copy invite** again and sends the new invite. It now holds the host's VPN address too (the
+   Co-op page shows it beside the home address).
+4. The player presses **Paste invite** and **Play**. The page says "Joining the host through Radmin VPN" (or
+   Tailscale), and the game goes through the VPN by itself.
+
+If Windows asks whether coop_server may use the network, tick both Private and Public networks: Windows often calls
+a VPN's network Public.
 
 If someone's seed doesn't match the host's, the server turns them away. Pasting the invite again fixes it.
 

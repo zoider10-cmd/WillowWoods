@@ -2340,7 +2340,10 @@ static class CoopSetup {
     //  A guest with the host's invite code has no server line: last_invite and rejoin_once = 1 make the module join by the
     //  code once the game is up, through its join helper (the module reads no invite code in a server line). Its own
     //  last_invite, kept from a join, is taken away for Off and Host: the game loads co-op for it (host/coop_bridge.c))
-    public static void WriteIni(string dir, State st) {
+    //  A guest on the same VPN as the host (Radmin VPN or Tailscale: the invite holds the host's VPN address, VpnServer) is
+    //  given that address as its server line instead: the VPN carries the game when the routers let nothing through.
+    public static void WriteIni(string dir, State st) { WriteIni(dir, st, VpnAddress()); }
+    public static void WriteIni(string dir, State st, string ownVpn) {
         var keep = new List<string>();
         try {
             foreach (string raw in File.ReadAllLines(IniFile(dir))) {
@@ -2352,8 +2355,10 @@ static class CoopSetup {
         } catch { }
         var lines = new List<string>();
         if (st.Mode == "host") { lines.Add("server = 127.0.0.1:" + st.Port); lines.Add("password = " + st.HostPassword); }
-        if (st.Mode == "join" && st.JoinCode.Length > 0) { lines.Add("last_invite = " + st.JoinCode); lines.Add("rejoin_once = 1"); }
-        else if (st.Mode == "join") { lines.Add("server = " + st.JoinServer); lines.Add("password = " + st.JoinPassword); }
+        string vpn = st.Mode == "join" ? VpnServer(st.JoinServer, ownVpn) : null;
+        if (vpn != null) { lines.Add("server = " + vpn); lines.Add("password = " + st.JoinPassword); }
+        else if (st.Mode == "join" && st.JoinCode.Length > 0) { lines.Add("last_invite = " + st.JoinCode); lines.Add("rejoin_once = 1"); }
+        else if (st.Mode == "join") { lines.Add("server = " + HomeServer(st.JoinServer)); lines.Add("password = " + st.JoinPassword); }
         lines.Add("name = " + st.Name);
         lines.AddRange(keep);
         File.WriteAllText(IniFile(dir), string.Join("\n", lines) + "\n");
@@ -2427,9 +2432,57 @@ static class CoopSetup {
         } catch { }
         return any;
     }
-    // (code: the server's invite code, or empty when it has none; address: this PC's on the home network, or null)
+    // (the free VPN an address belongs to, by its range: Radmin VPN gives 26.x.x.x, Tailscale 100.64.0.0/10; else null)
+    public static string VpnName(string address) {
+        IPAddress ip;
+        if (string.IsNullOrEmpty(address) || !IPAddress.TryParse(address, out ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return null;
+        byte[] a = ip.GetAddressBytes();
+        if (a[0] == 26) return "Radmin VPN";
+        if (a[0] == 100 && (a[1] & 0xC0) == 64) return "Tailscale";
+        return null;
+    }
+    // (this PC's address on Radmin VPN or Tailscale, when one of them is on: a card that is up, named for it, with an address
+    //  in its range (the name too: a provider's shared address (CGNAT) is in Tailscale's range as well); else null)
+    public static string VpnAddress() {
+        try {
+            foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()) {
+                if (nic.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                string what = (nic.Name + " " + nic.Description).ToLowerInvariant();
+                foreach (var u in nic.GetIPProperties().UnicastAddresses) {
+                    string vpn = VpnName(u.Address.ToString());
+                    if (vpn == null) continue;
+                    if (what.Contains(vpn == "Radmin VPN" ? "radmin" : "tailscale")) return u.Address.ToString();
+                }
+            }
+        } catch { }
+        return null;
+    }
+    // (the invite's addresses: "home:port", "vpn:port" or "home:port,vpn:port". The host's VPN one when this PC is on the same
+    //  VPN (ownVpn, its address there), else null; and the first one, the home network's, for a guest with no invite code)
+    public static string VpnServer(string servers, string ownVpn) {
+        string mine = VpnName(ownVpn);
+        if (mine == null || string.IsNullOrEmpty(servers)) return null;
+        foreach (string s in servers.Split(',')) {
+            int colon = s.LastIndexOf(':');
+            if (colon > 0 && VpnName(s.Substring(0, colon)) == mine) return s;
+        }
+        return null;
+    }
+    public static string HomeServer(string servers) {
+        if (string.IsNullOrEmpty(servers)) return "";
+        foreach (string s in servers.Split(',')) { int colon = s.LastIndexOf(':'); if (colon > 0 && VpnName(s.Substring(0, colon)) == null) return s; }
+        return servers.Split(',')[0];
+    }
+    // (code: the server's invite code, or empty when it has none; address: this PC's on the home network, or null; vpn: its
+    //  address on Radmin VPN or Tailscale, or null)
     public static string MakeInvite(string code, string address, int port, string password, string seedId) {
-        return InviteTag + " " + (string.IsNullOrEmpty(code) ? "-" : code) + " " + (address == null ? "-" : address + ":" + port) + " " +
+        return MakeInvite(code, address, port, password, seedId, null);
+    }
+    public static string MakeInvite(string code, string address, int port, string password, string seedId, string vpn) {
+        var at = new List<string>();
+        if (address != null) at.Add(address + ":" + port);
+        if (vpn != null && vpn != address) at.Add(vpn + ":" + port);
+        return InviteTag + " " + (string.IsNullOrEmpty(code) ? "-" : code) + " " + (at.Count == 0 ? "-" : string.Join(",", at)) + " " +
                password + " " + (string.IsNullOrEmpty(seedId) ? "-" : seedId);
     }
     // (null and the parts, or what is wrong. The invite may sit anywhere in what was pasted, such as a whole chat message.
@@ -2451,10 +2504,12 @@ static class CoopSetup {
             code = ""; server = w[old + 1]; password = w[old + 2]; seedId = w[old + 3] == "-" ? "" : w[old + 3];
         }
         if (server.Length > 0) {
-            int colon = server.LastIndexOf(':'), port;
-            if (colon <= 0 || !int.TryParse(server.Substring(colon + 1), out port) || port < 1 || port > 65535) return "its address has no port";
-            foreach (char c in server.Substring(0, colon))
-                if (!(char.IsLetterOrDigit(c) || c == '.' || c == '-' || c == '_')) return "its address is not one";
+            foreach (string one in server.Split(',')) {   // (the home network's, then the host's VPN address: VpnServer)
+                int colon = one.LastIndexOf(':'), port;
+                if (colon <= 0 || !int.TryParse(one.Substring(colon + 1), out port) || port < 1 || port > 65535) return "its address has no port";
+                foreach (char c in one.Substring(0, colon))
+                    if (!(char.IsLetterOrDigit(c) || c == '.' || c == '-' || c == '_')) return "its address is not one";
+            }
         }
         return null;
     }
@@ -8621,17 +8676,25 @@ class LauncherForm : Form {
         if (coopPuppetBtn != null) coopPuppetBtn.Text = CoopSetup.PuppetState(dir) == CoopSetup.Puppet.None ? "Make" : "Make again";
     }
     string CoopSeedId() { return settings.ContainsKey("rando_on") && settings["rando_on"].Value != 0 && randoSeed != 0 ? SeedId() : ""; }
-    string coopAddr; DateTime coopAddrAt;   // (this PC's address, looked up at most every 5 s: the page paints often)
+    string coopAddr, coopVpn; DateTime coopAddrAt;   // (this PC's addresses, looked up at most every 5 s: the page paints often)
+    void CoopLookUp() {
+        if (coopAddr != null && (DateTime.Now - coopAddrAt).TotalSeconds <= 5) return;
+        coopAddr = CoopSetup.LanAddress() ?? ""; coopVpn = CoopSetup.VpnAddress(); coopAddrAt = DateTime.Now;
+    }
     string[] CoopHostLines() {
-        if (coopAddr == null || (DateTime.Now - coopAddrAt).TotalSeconds > 5) { coopAddr = CoopSetup.LanAddress() ?? ""; coopAddrAt = DateTime.Now; }
+        CoopLookUp();
         string seed = CoopSeedId();
-        return new[] { (coopAddr.Length > 0 ? coopAddr : "No home network found") + ":" + coop.Port + "   ·   " + (seed.Length > 0 ? "seed " + seed : "Randomizer off"),
+        return new[] { (coopAddr.Length > 0 ? coopAddr : "No home network found") + ":" + coop.Port + "   ·   " +
+                           (coopVpn != null ? CoopSetup.VpnName(coopVpn) + " " + coopVpn + "   ·   " : "") + (seed.Length > 0 ? "seed " + seed : "Randomizer off"),
                        "Copy invite opens the co-op server's window and copies an invite that works from anywhere.",
                        "Leave that window open while you play: a player's answer code is pasted there." };
     }
     string[] CoopJoinLines() {
-        return new[] { coop.JoinCode.Length > 0 ? "Joining the host of your invite (over the internet, or in your home)" :
-                           coop.JoinServer.Length > 0 ? "Joining " + coop.JoinServer : "No invite pasted yet",
+        CoopLookUp();
+        string vpn = CoopSetup.VpnServer(coop.JoinServer, coopVpn);
+        return new[] { vpn != null ? "Joining the host through " + CoopSetup.VpnName(vpn.Substring(0, vpn.LastIndexOf(':'))) + " (" + vpn + ")" :
+                           coop.JoinCode.Length > 0 ? "Joining the host of your invite (over the internet, or in your home)" :
+                           coop.JoinServer.Length > 0 ? "Joining " + CoopSetup.HomeServer(coop.JoinServer) : "No invite pasted yet",
                        "Paste invite takes the host's address, password, Randomizer settings and seed.",
                        "If your game shows an answer code, send it to the host: it is copied for you." };
     }
@@ -8669,14 +8732,14 @@ class LauncherForm : Form {
                 Application.DoEvents(); System.Threading.Thread.Sleep(100);
             }
         } finally { Cursor = Cursors.Default; }
-        string addr = CoopSetup.LanAddress();
-        if (code.Length == 0 && addr == null) {
+        string addr = CoopSetup.LanAddress(), vpn = CoopSetup.VpnAddress();
+        if (code.Length == 0 && addr == null && vpn == null) {
             MessageBox.Show(this, "No invite could be made: this PC is on no network that the others could join" + (why.Length > 0 ? " (" + why + ")" : "") +
                             ". Connect it to the internet or your home network, close the co-op server's window and press Copy invite again.",
                             Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        string invite = CoopSetup.MakeInvite(code, addr, coop.Port, coop.HostPassword, CoopSeedId());
+        string invite = CoopSetup.MakeInvite(code, addr, coop.Port, coop.HostPassword, CoopSeedId(), vpn);
         try { Clipboard.SetText(invite); } catch (Exception ex) { MessageBox.Show(this, "The invite could not be copied:\n" + ex.Message, Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         string reach = code.Length > 0
             ? "It works from anywhere: players over the internet and players in your home. It stops working when the co-op server's window closes; " +
@@ -8687,6 +8750,9 @@ class LauncherForm : Form {
                         "Send it to the other players in a private message. On their PC: the launcher's Co-op page, Paste invite, then Play once your game is in play.\n\n" +
                         "If a player's game shows an ANSWER CODE (their router or yours blocked the way in), they send it to you: paste it into the co-op server's window " +
                         "(right-click) and press Enter.\n\n" +
+                        "If a player still can't connect (their game says it found no way in), some internet connections block every way in. " +
+                        "Then you both install the same free VPN, Radmin VPN or Tailscale, and join the same network in it. Press Copy invite again " +
+                        "and send the new invite: it holds your VPN address too, and their game goes through the VPN by itself.\n\n" +
                         "If Windows asks whether coop_server may use the network, tick Private networks, then Allow (if Windows calls your home network Public, tick Public too).\n\n" +
                         "Keep the invite among your players: it holds your internet address, and its password lets them in.",
                         Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -8794,12 +8860,13 @@ class LauncherForm : Form {
         if (CoopServerRunning()) return true;
         string server = CoopSetup.ServerExe(dir), window = CoopSetup.HostWindow(dir);
         if (!File.Exists(server)) return Anyway("The co-op server is not in this game folder (coop\\coop_server.exe)", "Without it nobody can join this game.");
-        string lan = CoopSetup.LanAddress();
+        string home = CoopSetup.LanAddress(), vpnAt = CoopSetup.VpnAddress();
+        string lan = home != null && vpnAt != null && vpnAt != home ? home + ":" + coop.Port + "," + vpnAt : home ?? vpnAt;   // (its invite's addresses: MakeInvite)
         string problem = null;
         if (File.Exists(window)) {
             foreach (string python in Pythons()) {
                 try {
-                    var psi = new ProcessStartInfo(python, "-I \"" + window + "\" --server \"" + server + "\" --port " + coop.Port +
+                    var psi = new ProcessStartInfo(python, "-I -X utf8 \"" + window + "\" --server \"" + server + "\" --port " + coop.Port +
                                                    (lan != null ? " --lan " + lan + ":" + coop.Port : "") + (CoopSeedId().Length > 0 ? " --seed " + CoopSeedId() : "")) {
                         WorkingDirectory = Path.GetDirectoryName(server), UseShellExecute = false };
                     psi.EnvironmentVariables["COOP_PW"] = coop.HostPassword;
@@ -8888,12 +8955,15 @@ class LauncherForm : Form {
             Console.Out.WriteLine(bad != null ? "bad: " + bad : server + "|" + password + "|" + seedId + "|" + code);
             return;
         }
-        if (args.Length == 6 && args[0] == "--coop-make-invite") {   // (tests/test_coop_launcher.py: Copy invite's line from code, address, port, password, seed)
-            Console.Out.WriteLine(CoopSetup.MakeInvite(args[1], args[2] == "-" ? null : args[2], int.Parse(args[3]), args[4], args[5]));
+        if ((args.Length == 6 || args.Length == 7) && args[0] == "--coop-make-invite") {   // (tests/test_coop_launcher.py: Copy invite's line from code, address, port, password, seed[, VPN address])
+            Console.Out.WriteLine(CoopSetup.MakeInvite(args[1], args[2] == "-" ? null : args[2], int.Parse(args[3]), args[4], args[5],
+                                                       args.Length == 7 && args[6] != "-" ? args[6] : null));
             return;
         }
-        if (args.Length == 2 && args[0] == "--coop-ini") {   // (tests/test_coop_launcher.py: coop.ini as Play writes it from <folder>'s page)
-            CoopSetup.WriteIni(args[1], CoopSetup.Load(args[1]));
+        if ((args.Length == 2 || args.Length == 3) && args[0] == "--coop-ini") {   // (tests/test_coop_launcher.py: coop.ini as Play writes it from <folder>'s page[, as if this PC's VPN address were that ("-" none)])
+            var st = CoopSetup.Load(args[1]);
+            if (args.Length == 3) CoopSetup.WriteIni(args[1], st, args[2] == "-" ? null : args[2]);
+            else CoopSetup.WriteIni(args[1], st);
             return;
         }
         if (args.Length == 3 && args[0] == "--seed-id") {   // (tests/test_rando_settings.py: the ID of a seed and its choices, "3,0,0,...")
