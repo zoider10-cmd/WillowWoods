@@ -74,6 +74,12 @@ cp -a third_party/fidelityfx "$T/third_party/"
 # (stb_truetype.h, with its licence at its end: host/posix/gdi_posix.c, found by the build's -I. Without it the first whole build
 # from Willow Woods' AppImage stopped near its end, 2026-11-28: tests/test_appimage_include_paths.py)
 cp -a third_party/stb "$T/third_party/"
+# (RenHDrum's header, which host/rumble_renhdrum.c includes on Linux too, its licences, and renhdrum.so when scripts/renhdrum.py
+# build made it (optional: nx2/build.py copy_renhdrum puts it beside the game; without it every controller keeps its motors).
+# Left out until v0.1.14's check: every player's build would have stopped at renhdrum.h, tests/test_appimage_third_party_paths.py)
+mkdir -p "$T/third_party/renhdrum"
+cp -a third_party/renhdrum/include third_party/renhdrum/LICENSE-APACHE third_party/renhdrum/LICENSE-MIT third_party/renhdrum/NOTICE       third_party/renhdrum/PROVENANCE.md "$T/third_party/renhdrum/"
+[ -f third_party/renhdrum/renhdrum.so ] && cp -a third_party/renhdrum/renhdrum.so "$T/third_party/renhdrum/"
 mkdir -p "$T/third_party/zbic" "$T/third_party/a64-kit"
 # (zbic's single-file zstd too: the player's Vulkan back end builds zstd.c and includes zstd.h; v2.2.0-rc.1
 # carried only zbic.so, and every Linux build with DLSS stopped at FileNotFoundError: zstd.h)
