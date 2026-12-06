@@ -117,6 +117,7 @@ int rx_option(int id, int otherwise) {
     return id == 1 ? menu_open : id == HOS_OPT_WALK_MODE ? walk_mode : id == HOS_OPT_WALK_SPEED ? walk_speed : otherwise;
 }
 static short GetAsyncKeyState(int vk) { return held[vk & 255] ? (short)0x8000 : 0; }
+static int hos_coop_keys_taken(void) { return 0; }   /* (host/coop_bridge.c: co-op's chat box closed, the keys the game's) */
 static int64_t hos_now_ns(void) { return 0; }
 /* read_input's other sources: no script, no Skip title presses, no control bridge, the window as front says */
 static int npresses;
