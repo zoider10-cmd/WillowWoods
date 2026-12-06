@@ -63,7 +63,7 @@ def main():
     load = srccut.block(bridge, "static void load(void) {", "coop_bridge.c")
     need(load.count("const int wanted = coop_wanted(") == 2 and load.count("if (!wanted) {") == 2,
          "the module is not checked against coop.ini in both platforms' ways")
-    need(load.count("if (wanted == 2 && !getenv(\"HOS_COOP_MENU\"))") == 2 and 'SetEnvironmentVariableA("HOS_COOP_MENU", "1")' in load
+    need(load.count("if (wanted == 2 && !env_on(\"HOS_COOP_MENU\"))") == 2 and 'SetEnvironmentVariableA("HOS_COOP_MENU", "1")' in load
          and 'setenv("HOS_COOP_MENU", "1", 1)' in load,
          "a join by invite code does not put the module in its menu mode (without it the module never joins by the code)")
     need(load.index("coop_wanted(_wfopen(") < load.index("LoadLibraryW(wpath)") and

@@ -10,6 +10,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef HOOKSHOT_ENV_H   /* (env_on: the switches' one rule) */
+#include "../gpu/vk/compat/hookshot_env.h"
+#endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -165,7 +168,7 @@ static void load(void) {
             __atomic_store_n(&state, 3, __ATOMIC_RELEASE);
             return;
         }
-        if (wanted == 2 && !getenv("HOS_COOP_MENU")) {   /* (before the module's runtime reads the environment) */
+        if (wanted == 2 && !env_on("HOS_COOP_MENU")) {   /* (before the module's runtime reads the environment) */
             SetEnvironmentVariableA("HOS_COOP_MENU", "1");
             hos_log("coop: joining by the host's invite code (coop.ini last_invite): the module's menu mode, HOS_COOP_MENU=1");
         }
@@ -189,7 +192,7 @@ static void load(void) {
             __atomic_store_n(&state, 3, __ATOMIC_RELEASE);
             return;
         }
-        if (wanted == 2 && !getenv("HOS_COOP_MENU")) {
+        if (wanted == 2 && !env_on("HOS_COOP_MENU")) {
             setenv("HOS_COOP_MENU", "1", 1);
             hos_log("coop: joining by the host's invite code (coop.ini last_invite): the module's menu mode, HOS_COOP_MENU=1");
         }
