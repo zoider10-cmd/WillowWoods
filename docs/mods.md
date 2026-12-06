@@ -9,8 +9,9 @@ not a dump, a seed or a playable mod.
 
 A mod is a folder with a `romfs` subfolder. Paths below it replace or add to the game's RomFS; the game still has to
 understand their contents. There is no file-extension allowlist or format validator. A file mod does not supply host
-code or callbacks. An `exefs` folder is noticed and logged, but its patches are not applied: Hookshot compiles the
-game's instructions ahead of time. Scripts, native libraries and a manifest beside `romfs` are not executed or read
+code or callbacks. An `exefs` folder's `.ips` and `.pchtxt` patches for `main` are applied when the game is built
+(nx2/exefs_patches.py: a patch that takes a place the randomizer changes stops the build); a mod that brings its own code
+module (`subsdk*`, `sdk`) has its patches left out, as that module isn't loaded. Scripts, native libraries and a manifest beside `romfs` are not executed or read
 as a mod interface. This is not a security sandbox or a guarantee that a mod cannot damage a save.
 
 Generate game-derived files from the player's own supported dump and keep them local. A recipe or an authored

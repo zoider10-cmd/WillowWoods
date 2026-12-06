@@ -1,7 +1,7 @@
 # Mods
 
-Hookshot loads mods that replace or add the game's files: textures, models, texts, sounds and other data. It
-doesn't load mods that change the game's code. This page covers installing them, turning them off and checking that
+Hookshot loads mods that replace or add the game's files: textures, models, texts, sounds and other data, and a mod's
+code patches (`.ips` and `.pchtxt`) when the game is built. This page covers installing them, turning them off and checking that
 they loaded.
 
 ## Before you start
@@ -71,17 +71,21 @@ Open `hookshot_log.txt` in the game folder's `logs` folder after a start:
 | `mods: ... <- ...` | The game read that file from a mod |
 | `mods: none in ...` | A `mods` folder with no mod in it: check that each mod has its `romfs` folder |
 | `mods: ... is off (its name starts with _)` | A folder you turned off |
-| `mods: ...: exefs patches are left out` | The mod's code patches aren't used (below) |
+| `mods: ...: ExeFS ...: built into the game` | That code patch is in the game |
+| `mods: ...: ExeFS ...: not in the game yet: it is applied when the game is built again` | A code patch added since the last build: update the game in the builder |
+| `mods: ...: ExeFS ...: cannot be applied` | A code patch the build left out; the builder's log says why |
 
 No `mods:` lines at all means there is no `mods` folder in this version's game folder.
 
 ## What doesn't work
 
-- **Code patches.** A mod's `exefs` folder (`.pchtxt` and `.ips` patches, such as frame rate patches) is left out:
-  Hookshot builds the game's code ahead of time, so patching its instructions would need a new build. Its `romfs`
-  files still load.
-- **Mod managers and installers.** There is no Mods tab and nothing to download or unpack: the `mods` folder is all
-  there is.
+- **Code patches only when the game is built.** A mod's `exefs` patches (`.pchtxt` and `.ips`) are built into the game's
+  code when it is built, so after adding, removing or switching off a mod with code patches, update the game in the
+  builder. A code patch that changes a place the randomizer changes stops the build, saying which.
+- **Mods that bring a code module of their own** (`exefs/subsdk1` to `subsdk9` or `sdk`, such as kuribox's Super Hero
+  Boost): their code patches are left out, as their module can't be loaded yet. Their `romfs` files still load.
+- **Cheats** (a `cheats` folder) are not used.
+- **Mod managers and installers.** There is nothing to download or unpack: the `mods` folder is all there is.
 
 Hookshot rewords one of the game's texts for a PC (a hint that names the console's built-in microphone). A mod that
 has its own copy of that text file wins over the rewording.
