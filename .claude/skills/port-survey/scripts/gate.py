@@ -11,6 +11,7 @@ import sys, os, glob, re, statistics as st
 
 P = "F:/Games/perf-ab/runs"
 LOAD_MS = 150.0   # (a scene load; the Market's worst frames in the window are 20-35 ms)
+STOPPED_S = 120.0   # (a 180 s run logs about 170 s of frames; one that stops before this froze)
 
 
 def one(path, win):
@@ -18,6 +19,11 @@ def one(path, win):
     t = [(float(r[1]), float(r[2])) for r in rows]
     if not t:
         return None
+    # (a frame log that ends long before the run's cutoff: the game stopped drawing, a freeze, while the process ran on
+    # to the timeout. Its window would slide back over the start's loads and read as "left the scene": rtpin_pin_2,
+    # 2026-12-05, froze in the teleport's load at 72 s of a 180 s run, its log ending at 74.5 s)
+    if t[-1][0] < STOPPED_S:
+        return {"stopped": t[-1][0]}
     w = sorted(ms for s, ms in t if s >= t[-1][0] - win)
     if len(w) < 500:
         return None
@@ -31,20 +37,30 @@ def main(a):
     if "--win" in a:
         i = a.index("--win"); win = float(a[i + 1]); del a[i:i + 2]
     name, A, B = a
-    res = {}
+    res, counted = {}, set()
     for v in (A, B):
         res[v] = []
-        for f in sorted(glob.glob(os.path.join(P, "%s_%s_*" % (name, v), "frames.csv"))):
-            r = one(f, win)
-            run = os.path.basename(os.path.dirname(f))
-            if r is not None and "left" in r:
-                print("%-40s left the scene (a %.0f ms load at %.0f s): not counted" % (run, r["worst"], r["left"]))
+        for d in sorted(glob.glob(os.path.join(P, "%s_%s_*" % (name, v)))):
+            run = os.path.basename(d)
+            f = os.path.join(d, "frames.csv")
+            if not os.path.exists(f):   # (the game never drew a frame of play: still preparing shaders at the cutoff)
+                print("%-40s no frame log: it never reached play (shaders still preparing at the cutoff?): not counted" % run)
                 continue
+            r = one(f, win)
+            if r is not None and "stopped" in r:
+                print("%-40s FROZE: no frame drawn after %.0f s of its log (look at its last shots): not counted" % (run, r["stopped"]))
+                continue
+            if r is not None and "left" in r:
+                print("%-40s a %.0f ms frame at %.0f s in its window (a scene load: walked out, or a late load): not counted" % (run, r["worst"], r["left"]))
+                continue
+            counted.add(run)
             print("%-40s %s" % (run, "no good run" if r is None else "%.1f fps, 1%% low %.1f, worst %.1f ms (%d frames)" % (r["fps"], r["low1"], r["worst"], r["n"])))
             res[v].append(r)
     def upscaler(v):   # (what each side's runs actually used, from their logs: two sides set up differently are not comparable)
         out = set()
         for f in glob.glob(os.path.join(P, "%s_%s_*" % (name, v), "stdout.txt")):
+            if os.path.basename(os.path.dirname(f)) not in counted:   # (a run left out above: its log may stop before its setup)
+                continue
             t = open(f, encoding="utf-8", errors="replace").read()
             up = "no FSR 4" if "this build has no FSR 4" in t else "FSR 4" if "AMD FSR 4" in t else "?"
             res = re.search(r"output resolution (\d+x\d+)", t)
