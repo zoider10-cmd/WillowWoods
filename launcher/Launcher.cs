@@ -7208,8 +7208,9 @@ class LauncherForm : Form {
         try {
             foreach (string python in Pythons()) {
                 try {
-                    var psi = new ProcessStartInfo(python, "-I \"" + script + "\" \"" + romfs + "\" --game \"" + dir + "\" --ap-setup \"" + outDir + "\" --ap-name \"" + name + "\"") {
-                        WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                    var psi = new ProcessStartInfo(python, "-I -X utf8 \"" +script + "\" \"" + romfs + "\" --game \"" + dir + "\" --ap-setup \"" + outDir + "\" --ap-name \"" + name + "\"") {
+                        WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                        StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };   // (and -X utf8: a path with Ł or テ stopped the tool under the code page)
                     using (var p = Process.Start(psi)) {
                         var err = p.StandardError.ReadToEndAsync();
                         var output = p.StandardOutput.ReadToEndAsync();
@@ -8659,8 +8660,9 @@ class LauncherForm : Form {
         try {
             foreach (string python in Pythons()) {
                 try {
-                    var psi = new ProcessStartInfo(python, "-I \"" + tool + "\" --romfs \"" + romfs + "\" --mod-dir \"" + CoopSetup.PuppetDir(dir) + "\"") {
-                        WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                    var psi = new ProcessStartInfo(python, "-I -X utf8 \"" +tool + "\" --romfs \"" + romfs + "\" --mod-dir \"" + CoopSetup.PuppetDir(dir) + "\"") {
+                        WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                        StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };   // (and -X utf8: a path with Ł or テ stopped the tool under the code page)
                     var output = new StringBuilder();
                     using (var p = new Process { StartInfo = psi }) {
                         p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (output) output.AppendLine(e.Data); };
@@ -8731,9 +8733,10 @@ class LauncherForm : Form {
         try {
             foreach (string python in Pythons()) {
                 try {
-                    var psi = new ProcessStartInfo(python, "-I \"" + script + "\" \"" + romfs + "\" " + args) {
+                    var psi = new ProcessStartInfo(python, "-I -X utf8 \"" +script + "\" \"" + romfs + "\" " + args) {
                         WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true,
-                        RedirectStandardOutput = true, RedirectStandardError = true };
+                        RedirectStandardOutput = true, RedirectStandardError = true,
+                        StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };   // (and -X utf8: a path with Ł or テ stopped the tool under the code page)
                     var errors = new System.Text.StringBuilder();
                     using (var p = new Process { StartInfo = psi }) {
                         var output = new System.Text.StringBuilder();
