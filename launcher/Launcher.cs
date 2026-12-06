@@ -8542,6 +8542,46 @@ class LauncherForm : Form {
         return sb.Append('"').ToString();
     }
 
+    // (a game folder copied to a PC with another CPU: the game is built for the CPU of the PC that built it (nx2/build.py,
+    // -march=native), and on a CPU without one of its instructions it stopped at once with no word of why. The build notes
+    // what it was built for beside the game (nx2/host_cpu.py write_cpu_record, hookshot_cpu.txt); a folder without the note
+    // (built before it) is played as before. builder/setup/setup.c asks the same when the folder's hookshot.exe starts the game)
+    [DllImport("kernel32.dll")] static extern bool IsProcessorFeaturePresent(int feature);
+    const int PfAvx2 = 40;   // (PF_AVX2_INSTRUCTIONS_AVAILABLE: x86-64-v3, as nx2/host_cpu.py host_march asks)
+
+    // What to say before Play when the game in dir was built for another CPU than thisCpu (its name as Windows gives it), or
+    // null. avx2: this CPU has x86-64-v3's instructions
+    public static string CopiedGame(string dir, string thisCpu, bool avx2) {
+        string note = null;
+        foreach (string at in new[] { Path.Combine(dir, "bin", "hookshot_cpu.txt"), Path.Combine(dir, "hookshot_cpu.txt") })
+            if (File.Exists(at)) { try { note = File.ReadAllText(at, Encoding.UTF8); } catch { } break; }
+        if (note == null) return null;
+        string builtFor = "", cpu = "";
+        foreach (string raw in note.Split('\n')) {
+            string line = raw.Trim();
+            if (line.StartsWith("built_for=")) builtFor = line.Substring(10).Trim();
+            else if (line.StartsWith("cpu=")) cpu = Regex.Replace(line.Substring(4), @"\s+", " ").Trim();
+        }
+        string here = Regex.Replace(thisCpu ?? "", @"\s+", " ").Trim();
+        bool other = builtFor == "native" ? cpu.Length > 0 && here.Length > 0 && !string.Equals(cpu, here, StringComparison.OrdinalIgnoreCase)
+                   : builtFor == "x86-64-v3" && !avx2;
+        if (!other) return null;
+        return "This game was built on another PC" + (cpu.Length > 0 ? " (its processor: " + cpu + ")" : "") + ", and it is made for " +
+               "that PC's processor. On this PC" + (here.Length > 0 ? " (" + here + ")" : "") + " it may close or crash as it starts.\n\n" +
+               "To fix it, build the game again on this PC with the Willow Woods Builder (it needs your game file). Your saves " +
+               "and settings stay.\n\nStart it anyway?";
+    }
+
+    static string ThisCpu() {
+        try {
+            using (var c = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0"))
+                if (c != null) return (c.GetValue("ProcessorNameString") as string) ?? "";
+        } catch { }
+        return "";
+    }
+
+    static bool HasAvx2() { try { return IsProcessorFeaturePresent(PfAvx2); } catch { return true; } }
+
     void OnPlay() { OnPlay(mqMode); }
     void OnPlay(bool masterQuest) {
         if (StopForUpdate()) return;
@@ -8552,6 +8592,9 @@ class LauncherForm : Form {
             return;
         }
         if (GameRunning()) { MessageBox.Show(this, "The game is already running.", Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        string copied = CopiedGame(dir, ThisCpu(), HasAvx2());
+        if (copied != null && MessageBox.Show(this, copied, Fork.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return;
         if (SaveBackup.Found(dir) == null && !BackupMade()) return;   // (its drive can be gone)
         if (!Recovered()) return;
         string twice = SaveSlots.Twice(dir, masterQuest ? "save_mq" : settings.ContainsKey("rando_on") && settings["rando_on"].Value != 0 ? "save_rando" : "save");

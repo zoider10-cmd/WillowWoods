@@ -51,3 +51,40 @@ def native_cpu(cc, flags):
         return None
     feats = hashlib.sha1(" ".join(sorted(feats)).encode(), usedforsecurity=False).hexdigest()[:10]
     return "%s_%s_%s" % (cpu, tune or cpu, feats)
+
+
+CPU_RECORD = "hookshot_cpu.txt"
+
+
+def cpu_name():
+    """This PC's CPU as Windows and Linux name it (Windows' registry ProcessorNameString, as the launcher reads it; Linux's
+    /proc/cpuinfo model name), its spaces collapsed. "" if neither says"""
+    name = ""
+    try:
+        if os.name == "nt":
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                name = winreg.QueryValueEx(k, "ProcessorNameString")[0]
+        else:
+            with open("/proc/cpuinfo", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    if line.startswith("model name"):
+                        name = line.split(":", 1)[1]
+                        break
+    except Exception:
+        pass
+    return " ".join(str(name).split())
+
+
+def write_cpu_record(out, march, native=None, name=None):
+    """The game's own note of the CPU it was built for, beside it (CPU_RECORD): built_for=native (-march=native: this PC's
+    CPU, issue 182) or the x86-64 level, and cpu=<the CPU's name>. A game folder copied to a PC with another CPU stops at its
+    first instruction that CPU lacks, with no word of why: the launcher (LauncherForm.CopiedGame) and the folder's own
+    hookshot.exe (builder/setup/setup.c) read this before Play and say to build the game again on that PC"""
+    text = "built_for=%s\ncpu=%s\n" % ("native" if march == "native" else march, cpu_name() if name is None else name)
+    if native:
+        text += "native=%s\n" % native
+    path = os.path.join(out, CPU_RECORD)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    return path

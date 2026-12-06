@@ -973,6 +973,64 @@ static int play_folder(const wchar_t *args) {
     return (int)code;
 }
 
+/* ---- a game folder copied to a PC with another CPU ----
+   The game is made for the CPU of the PC that built it (nx2/build.py: -march=native, or x86-64-v3), and on a CPU without one
+   of its instructions it stopped as it started with no word of why. The build notes what it was built for beside the game,
+   bin\hookshot_cpu.txt (nx2/host_cpu.py write_cpu_record: built_for=native|x86-64-v3|..., cpu=<its name>). The launcher asks
+   before Play (LauncherForm.CopiedGame); this is the same question when no builder here starts it. */
+static void cpu_squeeze(char *s) {   /* (spaces collapsed and trimmed, as Windows' name has them padded) */
+    char *o = s;
+    for (const char *i = s; *i; i++)
+        if (*i == ' ' || *i == '\t' || *i == '\r') { if (o > s && o[-1] != ' ') *o++ = ' '; }
+        else *o++ = *i;
+    while (o > s && o[-1] == ' ') o--;
+    *o = 0;
+}
+
+/* 1 when the note says the game was built for another CPU than here (its name; "" unknown) or one with AVX2 this lacks.
+   note is changed. The built CPU's name goes to built */
+static int copied_game(char *note, const char *here_in, int avx2, char *built, int nbuilt) {
+    char kind[64] = "", here[256];
+    built[0] = 0;
+    snprintf(here, sizeof here, "%s", here_in ? here_in : "");
+    cpu_squeeze(here);
+    for (char *line = note, *next; line && *line; line = next) {
+        next = strchr(line, '\n');
+        if (next) *next++ = 0;
+        if (!strncmp(line, "built_for=", 10)) snprintf(kind, sizeof kind, "%s", line + 10), cpu_squeeze(kind);
+        else if (!strncmp(line, "cpu=", 4)) snprintf(built, nbuilt, "%s", line + 4), cpu_squeeze(built);
+    }
+    if (!strcmp(kind, "native")) return built[0] && here[0] && _stricmp(built, here) != 0;
+    return !strcmp(kind, "x86-64-v3") && !avx2;
+}
+
+/* 1: start the game (the same CPU, no note, or the player said so) */
+static int copied_game_ok(const wchar_t *folder) {
+    wchar_t path[MAX_PATH];
+    if (swprintf(path, MAX_PATH, L"%ls\\bin\\hookshot_cpu.txt", folder) < 0) return 1;
+    char note[2048];
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 1;
+    DWORD got = 0;
+    ReadFile(f, note, sizeof note - 1, &got, NULL);
+    CloseHandle(f);
+    note[got] = 0;
+    wchar_t wname[256] = L"";
+    DWORD size = sizeof wname;
+    char here[512] = "", built[256];
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString",
+                     RRF_RT_REG_SZ, NULL, wname, &size) == ERROR_SUCCESS)
+        WideCharToMultiByte(CP_UTF8, 0, wname, -1, here, sizeof here, NULL, NULL);
+    if (!copied_game(note, here, IsProcessorFeaturePresent(40 /* PF_AVX2_INSTRUCTIONS_AVAILABLE */), built, sizeof built)) return 1;
+    wchar_t wbuilt[256], msg[1400];
+    MultiByteToWideChar(CP_UTF8, 0, built, -1, wbuilt, 256);
+    swprintf(msg, 1400, L"This game was built on another PC%ls%ls%ls, and it is made for that PC's processor. On this PC%ls%ls%ls it may "
+             L"close or crash as it starts.\n\nTo fix it, build the game again on this PC with the Willow Woods Builder (it needs your "
+             L"game file). Your saves and settings stay.\n\nStart it anyway?",
+             wbuilt[0] ? L" (its processor: " : L"", wbuilt, wbuilt[0] ? L")" : L"", wname[0] ? L" (" : L"", wname, wname[0] ? L")" : L"");
+    return MessageBoxW(NULL, msg, L"Willow Woods", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmdline, int show) {
     (void)prev;
     /* (libraries loaded from here on come from System32 only, never from the folder the setup was downloaded to) */
@@ -998,6 +1056,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmdline, int show) {
             swprintf(g_cmdline, 2047, L"--launch \"%ls\"", self);
             if (launch_installed(g_cmdline)) return 0;
             /* (no builder installed on this PC: the game itself, at once; nothing is downloaded to show a Play button) */
+            if (!copied_game_ok(self)) return 0;
             wchar_t game[MAX_PATH], cmd[MAX_PATH + 4];
             home_path(game, L"%ls\\bin\\hookshot.exe", self);
             swprintf(cmd, MAX_PATH + 4, L"\"%ls\"", game);

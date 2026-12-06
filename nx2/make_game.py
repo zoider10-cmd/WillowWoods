@@ -60,6 +60,7 @@ import object_store as _object_store
 import lift_store as _lift_store
 import game_title
 import log_redact as _log_redact
+from host_cpu import CPU_RECORD   # (the note of the CPU the game was built for: nx2/build.py writes it, the finish places it)
 # (hookshot) RX_TARGET=windows on Linux: the Windows game, with llvm-mingw's Linux release (HOOKSHOT_MINGW, or llvm-mingw
 # beside the builder), to run under Proton or copy to a Windows PC
 LINUX, CROSS = not _toolchain.windows(), _toolchain.windows() and os.name != "nt"
@@ -3532,6 +3533,10 @@ def main(a=None):
         elif n in BESIDE[:2]:   # (left out, the old one would stay, with the new image.bin)
             fail("The new %s is missing from %s, where it was just built. An antivirus program may have removed it: look at what it "
                  "blocked, then retry.%s" % (n, built, UNCHANGED))
+    # (the CPU the game was built for, nx2/host_cpu.py write_cpu_record: read before Play, so a folder copied to another PC says to
+    # build it again there instead of stopping at an instruction that PC's CPU lacks)
+    if os.path.exists(os.path.join(built, CPU_RECORD)):
+        staged.append((os.path.join(built, CPU_RECORD), os.path.join(game_dir, CPU_RECORD)))
     staged.append((os.path.join(work, "sa", "image", "image.bin"), os.path.join(out, "image.bin")))
     if launcher:
         staged.append((launcher, os.path.join(out, BESIDE[0])))
@@ -3614,7 +3619,7 @@ def main(a=None):
                 pass
     if launcher:   # (a folder built before the launcher: its libraries left the folder for bin\; hookshot is the launcher now)
         stale = [] if LINUX else sorted(f for f in os.listdir(out) if f.endswith(".dll") and f.startswith(("av", "sw")))
-        for n in BESIDE[1:] + stale + ["hookshot.map", "hookshot-game.exe"]:
+        for n in BESIDE[1:] + stale + ["hookshot.map", "hookshot-game.exe", CPU_RECORD]:
             try:
                 if os.path.isfile(os.path.join(out, n)):
                     os.remove(os.path.join(out, n))
