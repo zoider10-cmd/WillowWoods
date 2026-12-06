@@ -7585,6 +7585,15 @@ class LauncherForm : Form {
         return true;
     }
 
+    // The newest release in GitHub's list of releases (Fork.Api_Url, newest first) alone: from its tag to the end of its
+    // assets, before the next release's. The whole answer when it names no release
+    public static string NewestRelease(string json) {
+        int first = json.IndexOf("\"tag_name\"");
+        if (first < 0) return json;
+        int end = json.IndexOf("\"tarball_url\"", first);
+        return end > first ? json.Substring(first, end - first) : json.Substring(first);
+    }
+
     void CheckUpdate() {
         if (fetching) return;
         int mine = ++looks;
@@ -7599,12 +7608,7 @@ class LauncherForm : Form {
             try {
                 string json;
                 using (var c = Client()) json = c.DownloadString(Fork.Api_Url);
-                // (the newest release alone: from its tag to the end of its assets, before the next release's)
-                int first = json.IndexOf("\"tag_name\"");
-                if (first >= 0) {
-                    int end = json.IndexOf("\"tarball_url\"", first);
-                    json = end > first ? json.Substring(first, end - first) : json.Substring(first);
-                }
+                json = NewestRelease(json);
                 var m = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
                 tag = m.Success ? m.Groups[1].Value : "";
                 online = true;
