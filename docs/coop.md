@@ -1,7 +1,7 @@
-# Co-op: playing Willow Woods together (coming soon)
+# Co-op: playing Willow Woods together
 
-> **Not in a release yet.** Co-op is being built and tested now. This page says how it will work, so you know what
-> to expect. Steps you can follow will be added when it ships. Until then, no Willow Woods download includes co-op.
+> **New in v0.1.14, a first test version.** It has been tested with two games on our PCs, not yet by many players.
+> Please report what you find in the Discord.
 
 Co-op lets two or more people play the same randomizer seed at the same time, each on their own PC. You see each
 other's Link running around Hyrule, and progress like opened chests is shared.
@@ -16,7 +16,7 @@ and its contributors (GPL-3.0). Most of what co-op does is their work.
 | Who you play with | Others in **the same** Willow Woods seed | Players in any games Archipelago supports, each in their own world |
 | See each other | Yes, the other Links appear in your game | No |
 | Items | Shared progress in one world | Your items can be in their games, and theirs in yours |
-| Available | Coming soon | Now (v0.1.14 and newer) |
+| Available | v0.1.14 and newer (Windows) | v0.1.14 and newer |
 
 ## What you'll need
 
@@ -26,7 +26,7 @@ and its contributors (GPL-3.0). Most of what co-op does is their work.
   settings. Copy the seed's ID from the launcher and share it. Nobody sends seed files or game files, ever.
 - One player runs a small **co-op server** program, and everyone else connects to it.
 
-## How it will work
+## How to play
 
 Everything is on the launcher's **Co-op** page.
 
@@ -73,7 +73,7 @@ If someone's seed doesn't match the host's, the server turns them away. Pasting 
 ## What's shared
 
 - **Each other's Link**, in each player's own tunic colour.
-- **Where everyone is:** each player shows as a coloured dot on the minimap and the Map page (in testing now).
+- **Where everyone is:** each player shows as a coloured dot on the minimap and the Map page.
 - **The world:** opened chests, keys, Gold Skulltulas, one-time pickups and many story scenes.
 - **Item counts** such as hearts and keys.
 - **Enemies and objects** in the map you're in together.
@@ -83,15 +83,16 @@ Each player keeps their own save file. Voice chat is not part of Willow Woods' c
 ## Known limits (for now)
 
 - **Tested with 2 players.** Squadala! allows up to 16.
-- **Opening the same chest, or buying from the same shelf, at the same moment** gave the item to both players. A fix
-  is now working in testing: the chest shows as open, or the shelf as empty, for everyone else as soon as one player
-  takes it.
+- **Opening the same chest, or buying from the same shelf, at the same moment:** the chest shows as open, or the shelf
+  as empty, for everyone else as soon as one player takes it. Seen with two games on one PC; tell us if both players
+  ever get the item.
 - **One game per PC.** Two games on one PC need more graphics memory than most cards have, and only one launcher
   opens at a time.
 - **The Tracker:** chests another player opens and pots they break tick on your Tracker too. That has been checked
   in tests, not yet in a real game on two PCs.
 - **Over the internet:** joining by the invite has been tested with two games on one PC. A test between two homes is
   still to do.
+- **Windows only** for now.
 - **Not with Master Quest**, and **not with Archipelago** in the same game. Neither has been tried.
 
 ## Please don't

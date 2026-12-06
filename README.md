@@ -49,7 +49,7 @@ Updates: the launcher and the builder check this repository's releases.
 - **Seed IDs:** copy a seed's ID from the launcher and share it: the same ID makes the same seed.
 - **Archipelago:** play in a shared multiworld with other players and other games. How to set it up, step by step:
   [docs/archipelago.md](docs/archipelago.md).
-- **Co-op (coming soon):** play the same seed together and see each other's Link, a port of Squadala!:
+- **Co-op (Windows, test version):** play the same seed together and see each other's Link, a port of Squadala!:
   [docs/coop.md](docs/coop.md).
 
 ## Co-op
