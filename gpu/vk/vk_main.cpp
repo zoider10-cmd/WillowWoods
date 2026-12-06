@@ -275,15 +275,15 @@ void module_fault(const VkShaderModuleCreateInfo* ci) {
              "(%d so far)", ci ? (size_t)ci->codeSize : 0, saved[0] ? ", kept as " : "", saved, n);
     if (n != 1 || dev.offscreen || env_on("HOS_HEADLESS")) return;
     std::thread([name = std::string(dev.props.deviceName), old = !dev.mesh_shader] {
-        std::string text = "The graphics driver of your " + name + " crashed while ReLink handed it one of the game's shaders. "
-            "ReLink leaves such shaders out and goes on, but parts of the picture may be missing, and the driver may fail again.";
+        std::string text = "The graphics driver of your " + name + " crashed while Willow Woods handed it one of the game's shaders. "
+            "Willow Woods leaves such shaders out and goes on, but parts of the picture may be missing, and the driver may fail again.";
         if (old)
-            text += "\n\nThis card has no mesh shaders and is below what ReLink supports (NVIDIA GeForce RTX 20 series or newer, "
+            text += "\n\nThis card has no mesh shaders and is below what Willow Woods supports (NVIDIA GeForce RTX 20 series or newer, "
                     "AMD Radeon RX 6000 series or newer, or Intel Arc). Updating its driver is worth a try, but it may not run "
                     "the game.";
-        text += "\n\nIf you report it on ReLink's GitHub page, please attach hookshot_log.txt and the hookshot_driver_fault_1.spv file "
+        text += "\n\nIf you report it on the Willow Woods GitHub page (github.com/zoider10-cmd/WillowWoods), please attach hookshot_log.txt and the hookshot_driver_fault_1.spv file "
                 "from the game folder.";
-        MessageBoxA(nullptr, text.c_str(), "Project ReLink: graphics driver", MB_OK | MB_ICONWARNING | MB_TOPMOST);
+        MessageBoxA(nullptr, text.c_str(), "Willow Woods: graphics driver", MB_OK | MB_ICONWARNING | MB_TOPMOST);
     }).detach();
 }
 VKAPI_ATTR VkResult VKAPI_CALL guarded_create_shader_module(VkDevice d, const VkShaderModuleCreateInfo* ci,
