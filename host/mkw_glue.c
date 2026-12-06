@@ -194,17 +194,17 @@ DWORD WINAPI hos_out_of_memory_box(LPVOID closing) {
     char text[640];
 #ifdef _WIN32
     snprintf(text, sizeof text,
-             "Windows has run out of memory (RAM plus the page file), so Hookshot %s.\n\n"
+             "Windows has run out of memory (RAM plus the page file), so Willow Woods %s.\n\n"
              "Close other programs, and in Windows' System > About > Advanced system settings > Performance > Advanced > Virtual "
              "memory, choose \"Automatically manage paging file size\" (or give it at least 16 GB). A lower Quality preset in the "
              "Insert menu also uses less memory.", closing ? "has to close" : "may close");
 #else
     snprintf(text, sizeof text,
-             "The PC has run out of memory (RAM plus swap), so Hookshot %s.\n\n"
+             "The PC has run out of memory (RAM plus swap), so Willow Woods %s.\n\n"
              "Close other programs, or add swap. A lower Quality preset in the Insert menu also uses less memory.",
              closing ? "has to close" : "may close");
 #endif
-    MessageBoxA(NULL, text, "Hookshot: out of memory", MB_OK | MB_ICONWARNING | MB_TOPMOST);
+    MessageBoxA(NULL, text, "Willow Woods: out of memory", MB_OK | MB_ICONWARNING | MB_TOPMOST);
     return 0;
 }
 

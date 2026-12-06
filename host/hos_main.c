@@ -7628,7 +7628,7 @@ static int memory_notice_text(unsigned long long ram_mb, unsigned long long swap
 #if defined(__linux__) && !defined(_WIN32)
     if (ram_mb < HOS_MEMORY_NEEDED_MB) {
         snprintf(out, cap,
-                 "This PC has %.1f GiB of RAM and %.1f GiB of swap. Hookshot recommends 16 GB of RAM or more; "
+                 "This PC has %.1f GiB of RAM and %.1f GiB of swap. Willow Woods recommends 16 GB of RAM or more; "
                  "the game alone can use more than 13 GiB.\n\n"
                  "Swap can prevent an out-of-memory exit, but heavy swapping can make the game and desktop unresponsive. "
                  "Close other programs before playing. More swap is not a replacement for RAM. The game starts anyway.",
@@ -7681,7 +7681,7 @@ static void memory_notice(void) {
                              "Change, tick \"Automatically manage paging file size for all drives\", OK, then restart the PC. "
                              "Closing other programs while playing helps too.",
                              ram / 1024.0, swap / 1024.0);
-                    MessageBoxA(NULL, said, "Hookshot: out of memory last time", MB_OK | MB_ICONWARNING);
+                    MessageBoxA(NULL, said, "Willow Woods: out of memory last time", MB_OK | MB_ICONWARNING);
                     remove(mark);
                 }
             }
@@ -7704,7 +7704,7 @@ static void memory_notice(void) {
     int hos_sdl_load(void);
     hos_sdl_load();   /* (host/posix MessageBoxA shows it through the SDL already loaded) */
 #endif
-    MessageBoxA(NULL, text, "Hookshot", MB_OK | MB_ICONWARNING);
+    MessageBoxA(NULL, text, "Willow Woods", MB_OK | MB_ICONWARNING);
 }
 #endif
 /* (hookshot, linux) What driver_env_choose did with the driver's environment, said again in the game's own log once it is open
@@ -7737,13 +7737,13 @@ static int narrow_paths_ok(int argc, char **argv) {
     if (!quiet) {
         wchar_t text[MAX_PATH * 2 + 640];
         _snwprintf(text, sizeof text / sizeof text[0],
-                   L"Hookshot can't open its files in this folder:\n\n%ls\n\n"
-                   L"%ls\n\nMove the game folder somewhere with a shorter name of plain letters and digits (for example C:\\Games\\Hookshot), "
+                   L"Willow Woods can't open its files in this folder:\n\n%ls\n\n"
+                   L"%ls\n\nMove the game folder somewhere with a shorter name of plain letters and digits (for example C:\\Games\\Willow Woods), "
                    L"or update Windows.",
                    w, GetACP() == CP_UTF8 ? L"The path is too long."
                                           : L"Its name has characters this Windows can only give the game from Windows 10 version 1903 on.");
         text[sizeof text / sizeof text[0] - 1] = 0;
-        MessageBoxW(NULL, text, L"Hookshot", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+        MessageBoxW(NULL, text, L"Willow Woods", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
     }
     return 0;
 }
