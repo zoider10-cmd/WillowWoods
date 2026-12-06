@@ -8610,7 +8610,8 @@ class LauncherForm : Form {
         CoopSave();
         MessageBox.Show(this, "The invite is copied:\n\n" + invite + "\n\nSend it to the other players. On their PC: the launcher's Co-op page, Paste invite, then Play once your game is in play.\n\n" +
                         "Co-op is set to Host here: Play starts the co-op server, then your game. If Windows asks whether coop_server may use the network, " +
-                        "tick Private networks only, then Allow.\n\nKeep the invite among your players: its password lets them in.",
+                        "tick Private networks, then Allow (if Windows calls your home network Public, tick Public too, or the others can't join).\n\n" +
+                        "Keep the invite among your players: its password lets them in.",
                         Fork.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
     void OnCoopPasteInvite() {
