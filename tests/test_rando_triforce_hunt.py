@@ -122,7 +122,7 @@ def main():
     ids = open(os.path.join(ROOT, "gpu", "vk", "oot_cheat_items.h"), encoding="utf-8").read()
     check('#define OOT_TRIFORCE_ITEM "%s"' % P in host and '"mods/rando-seed/%s"' % S.TRIFORCE_FILE in host,
           "the game's side does not count the seed's own piece, or reads another file than the seed writes")
-    check('#define OOT_TRIFORCE_EVENT "%s"' % S.TRIFORCE_WIN_EVENT in host and "if (seen >= 0 && seen < need && have >= need) winning = 1" in host,
+    check('#define OOT_TRIFORCE_EVENT "%s"' % S.TRIFORCE_WIN_EVENT in host and "if (before >= 0 && before < need && have >= need) winning = 1" in host,
           "the win is not asked for when a piece given takes the count to the number required, by the seed's event")
     check('"Dm_Ending"' in host[host.index("static int oot_cutscene_kept"):][:600], "Skip cutscenes skips the ending: Link lay dead after it")
     check("#define OOT_TRIFORCE_FOUND" in ids and "rx_option_set(OOT_TRIFORCE_FOUND, (have & 0xff) | (need & 0xff) << 8)" in host and

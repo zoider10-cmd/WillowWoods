@@ -4414,21 +4414,32 @@ int hos_oot_triforce(int *need, int *total) {   /* (the pieces Link has, for the
     return have + __atomic_load_n(&oot_ap_pieces, __ATOMIC_ACQUIRE);   /* (and those another world sent: oot_ap_mailbox) */
 }
 static void oot_triforce_hunt(Ctx *c, int64_t now, uint64_t actor) {
-    static int64_t next_at, asked_at, calm_since;
-    static int seen = -1, winning;
+    static int64_t next_at, asked_at, calm_since, open_until;
+    static int seen = -1, winning, before = -1;
     if (oot_check_count <= 0 || now < next_at) return;
     next_at = now + 1000000000LL;   /* (each second) */
     int need = 0, total = 0;
     const int have = hos_oot_triforce(&need, &total);
     if (have < 0) return;
+    void rx_option_set(int id, int value);
     const int64_t gave = __atomic_load_n(&oot_triforce_gave, __ATOMIC_ACQUIRE);
     if (gave) {
         if (now - gave < 500000000LL) return;   /* (the Tracker marks its check in the same add: counted once it has) */
         __atomic_store_n(&oot_triforce_gave, 0, __ATOMIC_RELEASE);
         hos_log("rando: Triforce Hunt: a piece: Link has %d of the %d required (%d in the seed)", have, need, total);
-        void rx_option_set(int id, int value);
         rx_option_set(OOT_TRIFORCE_FOUND, (have & 0xff) | (need & 0xff) << 8);   /* (said on the screen: gpu/vk/vk_menu.cpp draw_triforce_notice) */
-        if (seen >= 0 && seen < need && have >= need) winning = 1, asked_at = calm_since = 0;
+        /* (a Gold Skulltula's drop and a chest whose flag isn't set yet are marked up to OOT_SKULL_WAIT_NS after the add
+           (oot_wait_settle): the count before the give is kept, and a crossing seen until then counts as this give's. Before,
+           the count was taken once, and the win of a last piece marked late was never asked for: v0.1.14's check) */
+        if (!open_until) before = seen;
+        open_until = now + OOT_SKULL_WAIT_NS + 2000000000LL;
+    } else if (open_until && have != seen) {   /* (a late mark: the notice says the count it makes) */
+        hos_log("rando: Triforce Hunt: a piece marked late: Link has %d of the %d required", have, need);
+        rx_option_set(OOT_TRIFORCE_FOUND, (have & 0xff) | (need & 0xff) << 8);
+    }
+    if (open_until) {
+        if (before >= 0 && before < need && have >= need) winning = 1, asked_at = calm_since = 0, open_until = 0, before = -1;
+        else if (now > open_until) open_until = 0, before = -1;
     }
     seen = have;   /* (without a give: a save loaded, its marks its own) */
     if (!winning) return;
