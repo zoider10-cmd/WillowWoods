@@ -15,7 +15,7 @@ It is built on [Mako](https://github.com/Shakoquo/Mako) (a fork of Hookshot), an
 from the other ports of the game as they come.
 
 > [!IMPORTANT]
-> This repository **does not contain the game, keys or an executable**, and it does not explain how to get them. Lost
+> This repository **does not contain the game, keys or an executable**, and it does not explain how to get them. Willow
 > Woods is built **on your PC, from your own copy of the game**. Everything the build makes (`hookshot.exe`, the seed's
 > files, shader caches, saves) stays on your PC: never share those files.
 
@@ -23,6 +23,9 @@ from the other ports of the game as they come.
 
 1. Download **`WillowWoodsBuilder.zip`** from the [latest release](https://github.com/zoider10-cmd/WillowWoods/releases/latest),
    unzip it (right-click > Extract All) and run **`HookshotBuilder.exe`** inside (the Willow Woods Builder).
+   Windows may say **"Windows protected your PC"** the first time, because the builder isn't signed: press **More info**,
+   then **Run anyway**. Keep the whole unzipped folder: the builder uses the tools inside it, and the game's launcher uses
+   them later too.
 2. Pick your game file (the builder lists the `.nup` files it finds; or **Browse…**), choose where the game goes and its
    language.
 3. Press **Build the game**: around 45 minutes, depending on your CPU. You can use your PC meanwhile.
@@ -54,7 +57,8 @@ Updates: the launcher and the builder check this repository's releases.
 Play the randomizer together, each on your own PC, through [Squadala!](https://github.com/daurosk/oot-remake-multiplayer)'s
 co-op: you see each other's Link, items are shared, and so are the checks in the Tracker. In the launcher's **Co-op** tab,
 one player picks **Host** and presses **Copy invite**; the others copy that invite, pick **Join** and press **Paste invite**.
-Everyone plays the host's seed. Co-op is Off unless you turn it on, and a game with it Off plays as without it.
+Everyone plays the host's seed. Co-op is Off unless you turn it on, and a game with it Off plays as without it. Co-op is
+for Windows for now (not yet in the Linux version).
 
 ## What you need
 
@@ -91,7 +95,8 @@ License: GPL-3.0 (see LICENSE). Code from each project keeps its own license, na
 
 # The engine: Mako
 
-What follows is Mako's own README, the engine Willow Woods is built on.
+What follows is Mako's own README, the engine Willow Woods is built on. Its install and update steps are Mako's (its
+builder, its releases): to play Willow Woods, use the [Install](#install) steps at the top of this page.
 
 <p align="center">
   <img src="launcher/mako_logo.png" alt="Mako" width="420">
