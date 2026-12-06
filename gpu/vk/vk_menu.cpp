@@ -3449,6 +3449,10 @@ bool tracker_key_held(int n, bool boss, std::string* missing) {
 // done, the temples done, the checks read again (tracker_loads). tests/test_tracker_logic_kept.py
 signed char tracker_logic_kept[kTrackerChecks];
 int tracker_logic(const TrackerCheck& k) {
+    // (no menu drawn yet, or none at all: no Dear ImGui context, so no frame to keep an answer for. The Tracker's readings for
+    //  its window and the minimap ask this too; GetFrameCount then read a null pointer, a crash as a randomizer save loaded:
+    //  tests/test_tracker_logic_no_menu.py)
+    if (!ImGui::GetCurrentContext()) return tracker_in_logic(k);
     static int seen_frame = -1;
     static uint64_t seen = 0;
     if (const int now = ImGui::GetFrameCount(); now != seen_frame) {

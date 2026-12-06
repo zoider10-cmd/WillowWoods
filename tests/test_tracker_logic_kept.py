@@ -67,7 +67,8 @@ def main():
         return 1
     # (no caller that wants the answer alone works it out itself; those that want the words too still do)
     calls = [line.strip() for line in menu.split("\n") if re.search(r"\btracker_in_logic\((?!const)[^;]*\)", line.split("//")[0]) and "&missing" not in line]
-    own = ["if (at >= sizeof tracker_checks) return tracker_in_logic(k);",
+    own = ["if (!ImGui::GetCurrentContext()) return tracker_in_logic(k);",   # (no menu drawn: no frame to keep it for)
+           "if (at >= sizeof tracker_checks) return tracker_in_logic(k);",
            "if (!tracker_logic_kept[i]) tracker_logic_kept[i] = (signed char)(tracker_in_logic(k) + 2);"]
     if sorted(calls) != sorted(own):
         print("FAIL: worked out each time: %s" % calls)
