@@ -170,7 +170,7 @@ Still on **Hookshot AMD fix 2.x**? Follow [New player? Install](#new-player-inst
 - Windows 10 or 11 (64-bit), a CPU with AVX2, 16 GB of RAM, about 60 GB free while building.
 - A graphics card with Vulkan 1.3 and mesh shaders and an up-to-date driver: AMD Radeon RX 6000 or newer, NVIDIA RTX 20 or newer,
   Intel Arc. 8 GB of video memory recommended.
-- If the builder says the Windows SDK is missing: install **Visual Studio Build Tools** with "Desktop development with C++".
+- Nothing else to install: the Willow Woods builder brings its own compiler and Python (no Visual Studio, no Windows SDK).
 
 ## The launcher
 
@@ -186,7 +186,7 @@ The **Mako** shortcut opens the launcher:
   Deku Scrubs, dungeon rewards and keys), **New seed**, and the seed's ID to copy or paste. **Chests, Gold Skulltulas
   and Quest rewards work**: **Play** shuffles them as a mod, and with **Major items** on the big items too, placed so
   the game can be finished by rules written from the original game and not yet checked against the remake
-  ([tools/rando](tools/rando/README.md)). It needs Python 3 with `zstandard`, and a game built from this source. The
+  ([tools/rando](tools/rando/README.md)). It runs on the builder's own Python (nothing to install), with a game built from this source. The
   other settings are not placed yet. **Cosmetics**: the colours of the tunics, the hearts, the magic meter, the shields and the swords, and each shield shown as another's model.
 - **Fixes**: blue light flashes, Basic controller mode (tip by Ducky), Quick first start, AMD FSR Redstone frame generation.
 - **FSR**: checks your card and downloads AMD's FSR files in one click.
